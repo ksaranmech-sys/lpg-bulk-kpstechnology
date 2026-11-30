@@ -31,6 +31,21 @@ function findVehicleSuffix(value, targetVehicleNumber = '') {
   return matches.at(-1)?.[0] || '';
 }
 
+function getVehicleIdentifier(value, targetVehicleNumber, preserveFullVehicleNumbers) {
+  const text = String(value || '');
+  const fullVehicleNumber = getVehicleNumber(value);
+  if (fullVehicleNumber) {
+    return preserveFullVehicleNumbers ? fullVehicleNumber : getLastFourVehicleDigits(fullVehicleNumber);
+  }
+  if (preserveFullVehicleNumbers) {
+    const digits = text.trim();
+    if (/^\d{4}$/.test(digits)) return digits;
+    const labeledSuffix = text.match(/\b(?:vehicle|registration|reg)\s*(?:number|no)?\s*[:#-]?\s*(\d{4})\b/i);
+    return labeledSuffix?.[1] || '';
+  }
+  return findVehicleSuffix(value, targetVehicleNumber);
+}
+
 function normalizeHeader(value) {
   return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -42,7 +57,19 @@ function getCellValue(cell) {
     : value;
 }
 
-function findHeader(worksheet) {
+function findHeader(worksheet, { includeTollHeaders = false } = {}) {
+  const tollAmountHeaders = [
+    'transactionvalue',
+    'chargeamount',
+    'tollamount',
+    'tollcharge',
+    'tollcharges',
+    'tollfee',
+    'tollfees',
+    'tollfare',
+    'tagamount',
+  ];
+  const tollDebitHeaders = ['tolldebit', 'tagdebit'];
   const maxRow = Math.min(worksheet.rowCount, 100);
   for (let rowNumber = 1; rowNumber <= maxRow; rowNumber += 1) {
     let dateColumn = 0;
@@ -77,7 +104,9 @@ function findHeader(worksheet) {
         'paidamount',
         'withdrawalamt',
         'debitamt',
-      ].includes(header)) amountColumn = columnNumber;
+      ].includes(header) || (includeTollHeaders && tollAmountHeaders.includes(header))) {
+        amountColumn = columnNumber;
+      }
       if ([
         'debit',
         'debitamount',
@@ -87,11 +116,14 @@ function findHeader(worksheet) {
         'withdrawalvalue',
         'withdrawalamt',
         'debitamt',
-      ].includes(header)) debitColumn = columnNumber;
+      ].includes(header) || (includeTollHeaders && tollDebitHeaders.includes(header))) {
+        debitColumn = columnNumber;
+      }
       if ([
         'vehicle',
         'vehicleno',
         'vehiclenumber',
+        'vehicleregno',
         'vehicleregistration',
         'registrationno',
         'registrationnumber',
@@ -173,9 +205,13 @@ function findPdfMobileValue(values, isAfterAmount) {
   return null;
 }
 
-function parseWorksheetRecords(worksheet, targetVehicleNumber) {
+function parseWorksheetRecords(
+  worksheet,
+  targetVehicleNumber,
+  { preserveFullVehicleNumbers = false, includeTollHeaders = false } = {}
+) {
   const records = [];
-  const header = findHeader(worksheet);
+  const header = findHeader(worksheet, { includeTollHeaders });
   if (!header) return { foundHeaders: false, records };
 
   for (let rowNumber = header.rowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
@@ -187,8 +223,12 @@ function parseWorksheetRecords(worksheet, targetVehicleNumber) {
       : '';
     const rowText = narration == null ? '' : String(narration);
     const rowVehicleNumber = (header.vehicleColumn
-      ? getLastFourVehicleDigits(getCellValue(row.getCell(header.vehicleColumn)))
-      : '') || findVehicleSuffix(rowText, targetVehicleNumber);
+      ? getVehicleIdentifier(
+        getCellValue(row.getCell(header.vehicleColumn)),
+        targetVehicleNumber,
+        preserveFullVehicleNumbers
+      )
+      : '') || getVehicleIdentifier(rowText, targetVehicleNumber, preserveFullVehicleNumbers);
     const driverMobileNumber = (header.driverMobileColumn
       ? normalizeMobileNumber(getCellValue(row.getCell(header.driverMobileColumn)))
       : '') || findMobileNumber(rowText);
@@ -204,7 +244,11 @@ function parseWorksheetRecords(worksheet, targetVehicleNumber) {
       date,
       amount: parseAmount(amountValue, `Row ${rowNumber} in "${worksheet.name}"`),
       ...(rowVehicleNumber || !driverMobileNumber
-        ? { vehicleNumber: rowVehicleNumber || getLastFourVehicleDigits(targetVehicleNumber) }
+        ? {
+          vehicleNumber: rowVehicleNumber || (preserveFullVehicleNumbers
+            ? getVehicleNumber(targetVehicleNumber) || targetVehicleNumber
+            : getLastFourVehicleDigits(targetVehicleNumber)),
+        }
         : {}),
       ...(driverMobileNumber ? { driverMobileNumber } : {}),
     });
@@ -212,7 +256,11 @@ function parseWorksheetRecords(worksheet, targetVehicleNumber) {
   return { foundHeaders: true, records };
 }
 
-async function parsePdfRecords(buffer, targetVehicleNumber) {
+async function parsePdfRecords(
+  buffer,
+  targetVehicleNumber,
+  { preserveFullVehicleNumbers = false, recordLabel = 'advance', includeTollHeaders = false } = {}
+) {
   const parser = new PDFParse({ data: buffer });
   let text;
   try {
@@ -225,9 +273,24 @@ async function parsePdfRecords(buffer, targetVehicleNumber) {
 
   const lines = String(text || '').replace(/\u00a0/g, ' ').split(/\r?\n/);
   const normalizedHeaders = normalizeHeader(lines.slice(0, 40).join(' '));
-  const hasValueHeader = ['amount', 'debit', 'withdrawal'].some((header) => normalizedHeaders.includes(header));
+  const valueHeaders = ['amount', 'debit', 'withdrawal'];
+  if (includeTollHeaders) {
+    valueHeaders.push(
+      'tollamount',
+      'tollcharge',
+      'tollfee',
+      'tollfare',
+      'tagamount',
+      'transactionvalue',
+      'chargeamount'
+    );
+  }
+  const hasValueHeader = valueHeaders.some((header) => normalizedHeaders.includes(header));
+  const amountColumns = includeTollHeaders
+    ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
+    : 'an Amount, Debit, or Withdrawal column';
   if (!normalizedHeaders.includes('date') || !hasValueHeader) {
-    throw new Error('The PDF must contain selectable text with a Date and Amount, Debit, or Withdrawal column.');
+    throw new Error(`The PDF must contain selectable text with a Date and ${amountColumns}.`);
   }
   const vehicleHeaderPosition = Math.max(
     normalizedHeaders.indexOf('vehiclenumber'),
@@ -235,11 +298,11 @@ async function parsePdfRecords(buffer, targetVehicleNumber) {
     normalizedHeaders.indexOf('vehicle')
   );
   const valueHeaderPosition = Math.max(
-    normalizedHeaders.indexOf('debit'),
-    normalizedHeaders.indexOf('debitamount'),
-    normalizedHeaders.indexOf('withdrawal'),
-    normalizedHeaders.indexOf('withdrawalamount'),
-    normalizedHeaders.indexOf('amount')
+    ...valueHeaders.flatMap((header) => [
+      normalizedHeaders.indexOf(header),
+      normalizedHeaders.indexOf(`${header}s`),
+      normalizedHeaders.indexOf(`${header}amount`),
+    ])
   );
   const vehicleIsAfterAmount = vehicleHeaderPosition > valueHeaderPosition;
   const driverMobileHeaderPosition = Math.max(
@@ -258,7 +321,9 @@ async function parsePdfRecords(buffer, targetVehicleNumber) {
   const datePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ]\d{2,4})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)?/i;
   const numberPattern = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
   const records = [];
-  const defaultVehicleNumber = getLastFourVehicleDigits(targetVehicleNumber);
+  const defaultVehicleNumber = preserveFullVehicleNumbers
+    ? getVehicleNumber(targetVehicleNumber) || targetVehicleNumber
+    : getLastFourVehicleDigits(targetVehicleNumber);
 
   lines.forEach((line, index) => {
     const dateMatch = datePattern.exec(line);
@@ -307,7 +372,9 @@ async function parsePdfRecords(buffer, targetVehicleNumber) {
     if (amountText == null) {
       throw new Error(`PDF row ${index + 1} needs a non-negative Amount value.`);
     }
-    const vehicleNumber = getLastFourVehicleDigits(fullVehicleNumber)
+    const vehicleNumber = (preserveFullVehicleNumbers
+      ? fullVehicleNumber
+      : getLastFourVehicleDigits(fullVehicleNumber))
       || numericVehicleNumber
       || (!driverMobileNumber && defaultVehicleNumber);
     records.push({
@@ -318,12 +385,21 @@ async function parsePdfRecords(buffer, targetVehicleNumber) {
     });
   });
 
-  if (!records.length) throw new Error('No dated advance records were found in the PDF.');
+  if (!records.length) throw new Error(`No dated ${recordLabel} records were found in the PDF.`);
   return records;
 }
 
-async function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber = '') {
-  if (format === 'pdf') return parsePdfRecords(buffer, targetVehicleNumber);
+async function parseStatementRecords(
+  buffer,
+  format = 'xlsx',
+  targetVehicleNumber = '',
+  { preserveFullVehicleNumbers = false, recordLabel = 'statement', includeTollHeaders = false } = {}
+) {
+  const options = { preserveFullVehicleNumbers, recordLabel, includeTollHeaders };
+  const amountColumns = includeTollHeaders
+    ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
+    : 'an Amount, Debit, or Withdrawal column';
+  if (format === 'pdf') return parsePdfRecords(buffer, targetVehicleNumber, options);
 
   if (format === 'csv') {
     const ExcelJS = require('exceljs');
@@ -332,11 +408,11 @@ async function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber 
       dateFormats: [],
       parserOptions: { delimiter: ',', ignoreEmpty: true, trim: true },
     });
-    const result = parseWorksheetRecords(worksheet, targetVehicleNumber);
+    const result = parseWorksheetRecords(worksheet, targetVehicleNumber, options);
     if (!result.foundHeaders) {
-      throw new Error('The CSV must contain a Date column and an Amount, Debit, or Withdrawal column.');
+      throw new Error(`The CSV must contain a Date column and ${amountColumns}.`);
     }
-    if (!result.records.length) throw new Error('No dated advance records were found in the CSV.');
+    if (!result.records.length) throw new Error(`No dated ${recordLabel} records were found in the CSV.`);
     return result.records;
   }
 
@@ -347,15 +423,27 @@ async function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber 
   const records = [];
   let hasExpectedHeaders = false;
   workbook.worksheets.forEach((worksheet) => {
-    const result = parseWorksheetRecords(worksheet, targetVehicleNumber);
+    const result = parseWorksheetRecords(worksheet, targetVehicleNumber, options);
     hasExpectedHeaders ||= result.foundHeaders;
     records.push(...result.records);
   });
   if (!hasExpectedHeaders) {
-    throw new Error('The workbook must contain a Date column and an Amount, Debit, or Withdrawal column.');
+    throw new Error(`The workbook must contain a Date column and ${amountColumns}.`);
   }
-  if (!records.length) throw new Error('No dated advance records were found in the workbook.');
+  if (!records.length) throw new Error(`No dated ${recordLabel} records were found in the workbook.`);
   return records;
 }
 
-module.exports = { parseAdvanceRecords };
+function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber = '') {
+  return parseStatementRecords(buffer, format, targetVehicleNumber, { recordLabel: 'advance' });
+}
+
+function parseTollChargeRecords(buffer, format = 'xlsx') {
+  return parseStatementRecords(buffer, format, '', {
+    preserveFullVehicleNumbers: true,
+    recordLabel: 'toll',
+    includeTollHeaders: true,
+  });
+}
+
+module.exports = { parseAdvanceRecords, parseTollChargeRecords };

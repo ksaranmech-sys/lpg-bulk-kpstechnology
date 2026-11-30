@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
+import TollChargeCalculationSection from './TollChargeCalculationSection';
 
 function currentMonth() {
   const date = new Date();
@@ -22,7 +23,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
   if (loading) {
     return (
       <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF &amp; Advance Verification</h3>
+        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
         <p>Loading vehicles...</p>
       </section>
     );
@@ -31,7 +32,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
   if (vehicles.length === 0) {
     return (
       <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF &amp; Advance Verification</h3>
+        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
         <p>No vehicles available for verification.</p>
       </section>
     );
@@ -39,7 +40,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
 
   return (
     <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF &amp; Advance Verification</h3>
+      <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
       <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 220 }}>
           <label htmlFor="verification-vehicle">Select Vehicle</label>
@@ -92,6 +93,8 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         hideMonthSelector
         hideHeading
       />
+
+      <TollChargeCalculationSection />
     </section>
   );
 }

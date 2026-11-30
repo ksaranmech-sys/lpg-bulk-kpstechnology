@@ -229,5 +229,9 @@ export function createEndpoints(api) {
     downloadAdvanceVerificationFile: (verificationId) =>
       api.get(`/advance-verifications/${verificationId}/file`, { responseType: 'blob' }),
     deleteAdvanceVerification: (verificationId) => api.delete(`/advance-verifications/${verificationId}`),
+
+    // ---- Document-only toll charge calculation ----
+    calculateTollCharges: (file) =>
+      api.post('/toll-charge-calculations', buildFormData({}, file, 'file'), multipart),
   };
 }

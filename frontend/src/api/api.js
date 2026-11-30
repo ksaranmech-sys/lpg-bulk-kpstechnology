@@ -83,6 +83,7 @@ export const {
   deleteDieselVerification,
   listAdvanceVerifications, createAdvanceVerification, downloadAdvanceVerificationFile,
   deleteAdvanceVerification,
+  calculateTollCharges,
 } = client;
 
 // Helper: grab the browser's current GPS position (used before RTO/diesel/expense uploads)
