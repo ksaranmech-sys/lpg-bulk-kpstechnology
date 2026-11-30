@@ -1253,28 +1253,32 @@ tbody tr:hover { background: #f7fbfa; }
 
 .monthly-income-section {
   margin-top: 24px !important;
-  padding: 16px !important;
-  border: 1px solid #1f4d2b !important;
-  border-radius: 0 !important;
+  max-width: 100%;
+  padding: clamp(14px, 2vw, 22px) !important;
+  border: 1px solid #d5e1d8 !important;
+  border-radius: 14px !important;
   background: #fff !important;
-  box-shadow: none !important;
+  box-shadow: 0 8px 24px rgba(24, 59, 75, 0.08) !important;
   color: #111 !important;
   font-family: Arial, 'Segoe UI', sans-serif;
 }
 
 .monthly-income-section:hover {
-  box-shadow: none !important;
+  box-shadow: 0 10px 28px rgba(24, 59, 75, 0.1) !important;
 }
 
 .monthly-income-section .section-title {
   display: block;
-  width: 100%;
-  padding: 7px 9px;
+  flex: 1 1 260px;
+  width: auto;
+  padding: 10px 14px;
   margin: 0 !important;
-  border-bottom: 1px solid #1f4d2b;
-  background: #f3f6f3;
-  color: #111;
-  font-size: 18px;
+  border: 0;
+  border-left: 4px solid #176f78;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #eaf4ed, #f7faf8);
+  color: #183b4b;
+  font-size: 19px;
   font-weight: 700;
 }
 
@@ -1287,81 +1291,141 @@ tbody tr:hover { background: #f7fbfa; }
 }
 
 .monthly-income-section .income-corporation {
-  margin-top: 14px !important;
+  margin-top: 18px !important;
 }
 
 .monthly-income-section .income-corporation > h4 {
-  padding: 4px 6px 5px !important;
-  border-bottom: 1px solid #1f4d2b !important;
-  color: #111;
+  padding: 7px 10px !important;
+  border-bottom: 2px solid #2aa6a1 !important;
+  border-radius: 7px 7px 0 0;
+  background: #f3f8f5;
+  color: #183b4b;
   font-size: 15px !important;
 }
 
 .monthly-income-section .income-period {
-  margin-top: 8px !important;
-  padding: 7px 8px !important;
-  border: 1px solid #1f4d2b !important;
-  border-radius: 0 !important;
-  background: #fff !important;
+  margin-top: 12px !important;
+  padding: 10px !important;
+  border: 1px solid #d5e1d8 !important;
+  border-radius: 10px !important;
+  background: #fcfdfc !important;
 }
 
 .monthly-income-section .income-period > h5 {
-  padding: 4px 6px;
-  border-bottom: 1px solid #9aaa9d;
-  background: #f5f7f5;
-  color: #111;
+  padding: 7px 9px;
+  border: 1px solid #e0e9e2;
+  border-radius: 6px;
+  background: #f2f7f3;
+  color: #183b4b;
   font-size: 14px !important;
 }
 
 .monthly-income-section .income-group {
-  margin-top: 8px !important;
+  margin-top: 12px !important;
 }
 
 .monthly-income-section .income-group > h6 {
-  margin: 4px 0 3px !important;
-  padding: 2px 5px;
-  border-bottom: 1px solid #c5d0c7;
-  color: #111 !important;
+  margin: 5px 0 5px !important;
+  padding: 4px 7px;
+  border-bottom: 1px solid #d5e1d8;
+  color: #285663 !important;
   font-size: 13px !important;
 }
 
 .monthly-income-section table.trip-km-table {
-  min-width: 1000px !important;
   width: 100% !important;
   margin: 0;
-  border: 1px solid #1f4d2b !important;
+  border: 1px solid #c5d4c9 !important;
   border-collapse: collapse !important;
   border-spacing: 0;
   background: #fff;
   color: #111;
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.monthly-income-section table.income-trip-table {
+  min-width: 1240px !important;
+  table-layout: fixed !important;
+}
+
+.monthly-income-section table.income-totals-table {
+  min-width: 720px !important;
+  table-layout: auto !important;
 }
 
 .monthly-income-section table.trip-km-table th,
 .monthly-income-section table.trip-km-table td {
-  padding: 5px 6px !important;
-  border: 1px solid #8b9a8e !important;
+  padding: 8px 9px !important;
+  border: 1px solid #d2ded5 !important;
   vertical-align: middle !important;
   color: #111 !important;
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
 .monthly-income-section table.trip-km-table thead th {
-  background: #edf2ee !important;
+  background: #eaf2ec !important;
   color: #111 !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   font-weight: 700;
   letter-spacing: 0 !important;
   text-transform: none !important;
 }
 
-.monthly-income-section table.trip-km-table tbody tr:hover {
-  background: #fff !important;
+.monthly-income-section table.income-trip-table tbody tr:nth-child(even):not(:last-child) td {
+  background: #f8fbf8;
+}
+
+.monthly-income-section table.income-trip-table tbody tr:last-child td {
+  background: #eef5f0;
+  font-weight: 700;
+}
+
+.monthly-income-section table.income-trip-table tbody tr:hover:not(:last-child) td {
+  background: #edf7f0 !important;
 }
 
 .monthly-income-section table.trip-km-table td.num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.monthly-income-section table.income-trip-table td:nth-child(2) a {
+  color: #176f78 !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.monthly-income-section table.income-trip-table td:nth-child(2) a:hover {
+  text-decoration: underline;
+}
+
+.monthly-income-section .income-edit-input {
+  display: block;
+  width: 100%;
+  min-width: 56px;
+  max-width: 96px;
+  margin: 0 auto;
+  padding: 7px 8px;
+  border: 1px solid #a9beb0;
+  border-radius: 7px;
+  background: #fff;
+  color: #183b4b;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.monthly-income-section .income-edit-input:focus {
+  border-color: #176f78;
+  box-shadow: 0 0 0 3px rgba(42, 166, 161, 0.16);
+}
+
+.monthly-income-section .income-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  scrollbar-color: #9ab5a1 #eef4ef;
 }
 
 .monthly-income-section .salary-archive-footer {
@@ -1379,5 +1443,9 @@ tbody tr:hover { background: #f7fbfa; }
 
   .monthly-income-section .monthly-income-header > div {
     justify-content: flex-start;
+  }
+
+  .monthly-income-section table.income-trip-table {
+    min-width: 1160px !important;
   }
 }

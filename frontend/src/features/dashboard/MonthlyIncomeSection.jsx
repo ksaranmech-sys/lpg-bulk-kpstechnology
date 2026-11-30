@@ -41,7 +41,6 @@ function recentMonths(today = new Date()) {
 const cell = { padding: '8px 10px', border: '1px solid #1f4d2b', verticalAlign: 'top' };
 const right = { ...cell, textAlign: 'right' };
 const head = { ...cell, textAlign: 'left', fontSize: 12 };
-const incomeInputStyle = { width: '100%', minWidth: 62, boxSizing: 'border-box', textAlign: 'right' };
 
 function incomeNumberText(value) {
   return value == null ? '' : String(value);
@@ -74,7 +73,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td style={cell}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`Load weight for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0.01"
@@ -82,7 +81,6 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
             value={loadingWeight}
             disabled={saving}
             onChange={(event) => onDraftChange(row, 'loadingWeightTons', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : (
           <span className="no-print">{Number.isFinite(row.loadingWeightTons)
@@ -97,7 +95,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td className="num" style={right}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`KM for income for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0.01"
@@ -106,7 +104,6 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
             value={incomeKm}
             disabled={saving}
             onChange={(event) => onDraftChange(row, 'incomeKm', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : <span className="no-print">{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</span>}
         <span className="print-only">{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</span>
@@ -114,7 +111,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td className="num" style={right}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`Rate used for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0"
@@ -123,7 +120,6 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
             value={incomeRate}
             disabled={saving}
             onChange={(event) => onDraftChange(row, 'incomeRate', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : <span className="no-print">{Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}</span>}
         <span className="print-only">{Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}</span>
@@ -137,7 +133,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td className="num" style={right}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`Shortage for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0"
@@ -145,7 +141,6 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
             value={shortage}
             disabled={saving}
             onChange={(event) => onDraftChange(row, 'shortage', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : <span className="no-print">{formatMoney(row.shortage)}</span>}
         <span className="print-only">{formatMoney(row.shortage)}</span>
@@ -153,14 +148,13 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td className="num" style={right}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`Recovery or Extra for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             step="0.01"
             value={recoveryExtra}
             disabled={saving}
             onChange={(event) => onDraftChange(row, 'recoveryExtra', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : <span className="no-print">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>}
         <span className="print-only">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>
@@ -168,7 +162,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       <td className="num" style={right}>
         {editing ? (
           <input
-            className="no-print"
+            className="no-print income-edit-input"
             aria-label={`TDS for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0"
@@ -177,7 +171,6 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
             value={tds}
             disabled={saving || !Number.isFinite(row.tripIncome)}
             onChange={(event) => onDraftChange(row, 'tds', event.target.value)}
-            style={incomeInputStyle}
           />
         ) : <span className="no-print">{formatMoney(row.tds)}</span>}
         <span className="print-only">{formatMoney(row.tds)}</span>
@@ -199,10 +192,10 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
         {group.state}{routeNote}
         <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
       </h6>
-      <div style={{ overflowX: 'auto' }}>
-        <table className="trip-km-table income-trip-table" style={{ width: '100%', minWidth: 1600, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+      <div className="income-table-scroll">
+        <table className="trip-km-table income-trip-table">
           <colgroup>
-            {[3, 7, 8, 8, 7, 7, 7, 5, 5, 8, 7, 8, 5, 6, 9].map((width, index) => (
+            {[3, 8, 8, 8, 7, 7, 7, 6, 6, 8, 7, 8, 5, 6, 6].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -277,7 +270,7 @@ function TotalsRow({ label, sub, totals, strong = false }) {
 function TotalsTable({ label, sub, totals, strong }) {
   return (
     <div style={{ marginTop: 10, overflowX: 'auto' }}>
-      <table className="trip-km-table" style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', tableLayout: 'auto' }}>
+      <table className="trip-km-table income-totals-table">
         <tbody>
           <TotalsRow label={label} sub={sub} totals={totals} strong={strong} />
         </tbody>
