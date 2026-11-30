@@ -69,7 +69,7 @@ function splitIncome(income, shortage = 0, recoveryExtra = 0, tdsOverride = null
   return {
     tds,
     diesel: round2(net * DIESEL_SHARE),
-    amount: round2(net * AMOUNT_SHARE - shortageAmount + adjustment),
+    amount: round2(net * AMOUNT_SHARE - shortageAmount - adjustment),
   };
 }
 

@@ -199,7 +199,7 @@ test('calculates shortage only above 40 kg and subtracts it from 60% of gross tr
   assert.equal(toleranceRow.amount, Math.round(toleranceRow.tripIncome * 0.98 * 0.6 * 100) / 100);
 });
 
-test('income rows expose KM and rate and apply per-leg shortage overrides and signed recovery extras', () => {
+test('income rows expose KM and rate and subtract recovery while adding signed extras', () => {
   const trip = {
     _id: 'adjusted',
     vehicle: { vehicleNumber: 'TN01BB0006', corporation: 'IOC' },
@@ -234,11 +234,11 @@ test('income rows expose KM and rate and apply per-leg shortage overrides and si
   assert.equal(loadRow.diesel, Math.round((loadRow.tripIncome - 500) * 0.4 * 100) / 100);
   assert.equal(loadRow.shortage, 250);
   assert.equal(loadRow.recoveryExtra, 80);
-  assert.equal(loadRow.amount, Math.round(((loadRow.tripIncome - 500) * 0.6 - 250 + 80) * 100) / 100);
+  assert.equal(loadRow.amount, Math.round(((loadRow.tripIncome - 500) * 0.6 - 250 - 80) * 100) / 100);
   assert.equal(divertRow.incomeKm, 200);
   assert.equal(divertRow.shortage, null);
   assert.equal(divertRow.recoveryExtra, -30);
-  assert.equal(divertRow.amount, Math.round((divertRow.tripIncome * 0.98 * 0.6 - 30) * 100) / 100);
+  assert.equal(divertRow.amount, Math.round((divertRow.tripIncome * 0.98 * 0.6 - (-30)) * 100) / 100);
   assert.equal(result.totals.recoveryExtra, 50);
 });
 
