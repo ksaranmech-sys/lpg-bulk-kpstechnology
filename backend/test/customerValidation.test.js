@@ -35,6 +35,28 @@ test('createCustomer accepts a company name of letters and spaces', async () => 
   assert.equal(await run(rules.createCustomer, validCreate), null);
 });
 
+test('monthly income row edits validate weight, shortage overrides, and signed recovery extras', async () => {
+  const params = {
+    customerId: '507f1f77bcf86cd799439011',
+    tripId: '507f1f77bcf86cd799439012',
+  };
+  assert.equal(await run(rules.incomeRowUpdate, {
+    leg: 'load',
+    loadingWeightTons: 17.5,
+    shortageOverride: 250,
+    recoveryExtra: -100,
+  }, params), null);
+  assert.equal((await run(rules.incomeRowUpdate, {
+    leg: 'load',
+    loadingWeightTons: 0,
+  }, params))?.field, 'loadingWeightTons');
+  assert.equal((await run(rules.incomeRowUpdate, {
+    leg: 'divert',
+    recoveryExtra: 50,
+    unexpected: true,
+  }, params))?.field, 'leg');
+});
+
 test('usernames may contain hyphens but no other special characters', async () => {
   assert.equal(await run(rules.createCustomer, { ...validCreate, adminUsername: 'aravinth-01' }), null);
   for (const adminUsername of ['aravinth_01', 'aravinth.01', 'aravinth 01', 'ab']) {

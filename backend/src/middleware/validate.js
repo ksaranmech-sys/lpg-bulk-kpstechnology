@@ -133,6 +133,20 @@ const rules = {
     body('adminPassword').optional({ values: 'falsy' }).isString().isLength({ min: 6, max: 128 }).withMessage('adminPassword must be 6-128 characters'),
   ]),
   customerId: validate([objectId('customerId')]),
+  incomeRowUpdate: validate([
+    objectId('customerId'),
+    objectId('tripId'),
+    body('leg').isIn(['load', 'divert']).withMessage('leg must be load or divert')
+      .bail()
+      .custom((leg, { req }) => {
+        const allowed = new Set(['leg', 'loadingWeightTons', 'shortageOverride', 'recoveryExtra']);
+        const keys = Object.keys(req.body || {});
+        return keys.some((key) => key !== 'leg') && keys.every((key) => allowed.has(key));
+      }).withMessage('At least one valid income field must be provided'),
+    body('loadingWeightTons').optional().isFloat({ min: 0.01 }).withMessage('loadingWeightTons must be greater than 0'),
+    body('shortageOverride').optional({ values: 'null' }).isFloat({ min: 0 }).withMessage('shortageOverride must be non-negative'),
+    body('recoveryExtra').optional().isFloat({ min: -1000000000, max: 1000000000 }).withMessage('recoveryExtra is outside the allowed range'),
+  ]),
   addVehicle: validate([
     objectId('customerId'),
     vehicleNumber(),

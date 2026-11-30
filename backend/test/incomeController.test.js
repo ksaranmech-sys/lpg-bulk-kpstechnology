@@ -1,0 +1,64 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Trip = require('../src/models/Trip');
+const { updateCustomerMonthlyIncomeRow } = require('../src/controllers/incomeController');
+
+test('monthly income edits update trip weight and per-leg overrides', async () => {
+  const originalFindOne = Trip.findOne;
+  const trip = {
+    isDiverted: true,
+    divertUnloadingLocation: 'Salem',
+    divertDate: new Date('2026-09-04T09:00:00Z'),
+    incomeAdjustments: [],
+    save: async () => {},
+  };
+  Trip.findOne = async (filter) => {
+    assert.deepEqual(filter, { _id: 'trip-1', customer: 'customer-1' });
+    return trip;
+  };
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; },
+  };
+
+  try {
+    await updateCustomerMonthlyIncomeRow({
+      params: { customerId: 'customer-1', tripId: 'trip-1' },
+      body: { leg: 'load', loadingWeightTons: 17.5, shortageOverride: 250, recoveryExtra: -100 },
+    }, response);
+  } finally {
+    Trip.findOne = originalFindOne;
+  }
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body, { success: true });
+  assert.equal(trip.loadingWeightTons, 17.5);
+  assert.deepEqual(trip.incomeAdjustments.map((entry) => ({
+    leg: entry.leg,
+    shortageOverride: entry.shortageOverride,
+    recoveryExtra: entry.recoveryExtra,
+  })), [{ leg: 'load', shortageOverride: 250, recoveryExtra: -100 }]);
+});
+
+test('monthly income edits reject a divert adjustment for a non-diverted trip', async () => {
+  const originalFindOne = Trip.findOne;
+  Trip.findOne = async () => ({ isDiverted: false, incomeAdjustments: [], save: async () => {} });
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; },
+  };
+
+  try {
+    await updateCustomerMonthlyIncomeRow({
+      params: { customerId: 'customer-1', tripId: 'trip-1' },
+      body: { leg: 'divert', recoveryExtra: 100 },
+    }, response);
+  } finally {
+    Trip.findOne = originalFindOne;
+  }
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.error, 'Divert income adjustments require a diverted trip');
+});

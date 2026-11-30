@@ -6,7 +6,7 @@
 // months. Each row carries that leg's income:
 //   TDS    = Trip Income x 2%
 //   Diesel = (Trip Income - TDS) x 40%
-//   Amount = (Trip Income - TDS) x 60% - Shortage
+//   Amount = (Trip Income - TDS) x 60% - Shortage + Recovery/Extra adjustment
 // Shortage is weight loss above 40 kg times the configured Rs/Kg rate, reported only on the Load
 // leg to avoid double-counting diverted trips.
 // The month cut-off depends on the vehicle's corporation (Vehicle.corporation): IOC / HPC bill
@@ -59,12 +59,17 @@ function monthBounds(month) {
   return { start: new Date(`${month}-01T00:00:00${IST_OFFSET}`), end: new Date(`${next}-01T00:00:00${IST_OFFSET}`) };
 }
 
-function splitIncome(income, shortage = 0) {
+function splitIncome(income, shortage = 0, recoveryExtra = 0) {
   if (!Number.isFinite(income)) return { tds: null, diesel: null, amount: null };
   const tds = round2(income * TDS_RATE);
   const net = income - tds;
   const shortageAmount = Number.isFinite(shortage) ? shortage : 0;
-  return { tds, diesel: round2(net * DIESEL_SHARE), amount: round2(net * AMOUNT_SHARE - shortageAmount) };
+  const adjustment = Number.isFinite(recoveryExtra) ? recoveryExtra : 0;
+  return {
+    tds,
+    diesel: round2(net * DIESEL_SHARE),
+    amount: round2(net * AMOUNT_SHARE - shortageAmount + adjustment),
+  };
 }
 
 function sumRows(rows) {
@@ -78,6 +83,7 @@ function sumRows(rows) {
     shortage: shortageRows.length
       ? round2(shortageRows.reduce((sum, row) => sum + row.shortage, 0))
       : null,
+    recoveryExtra: round2(rows.reduce((sum, row) => sum + (Number.isFinite(row.recoveryExtra) ? row.recoveryExtra : 0), 0)),
     tds: total('tds'),
     diesel: total('diesel'),
     amount: total('amount'),
@@ -157,14 +163,19 @@ function unloadingRows(trip, income, shortageRatePerKg) {
   const legs = income.legs || [];
   const legRow = (leg, from, to, unloadingDate) => {
     const legIncome = Number.isFinite(leg?.income) ? leg.income : null;
+    const adjustment = (trip.incomeAdjustments || []).find((entry) => entry.leg === leg?.leg);
     const hasShortageWeights = leg?.leg === 'load' &&
       Number.isFinite(trip.loadingWeightTons) &&
       Number.isFinite(trip.unloadingWeightTons) &&
       Number.isFinite(shortageRatePerKg) &&
       shortageRatePerKg >= 0;
-    const shortage = hasShortageWeights
+    const calculatedShortage = hasShortageWeights
       ? round2(Math.max(0, (trip.loadingWeightTons - trip.unloadingWeightTons) * 1000 - 40) * shortageRatePerKg)
       : null;
+    const shortage = adjustment?.shortageOverride != null
+      ? Number(adjustment.shortageOverride)
+      : calculatedShortage;
+    const recoveryExtra = Number.isFinite(adjustment?.recoveryExtra) ? adjustment.recoveryExtra : 0;
     return {
       ...base,
       leg: leg?.leg || 'load',
@@ -174,9 +185,12 @@ function unloadingRows(trip, income, shortageRatePerKg) {
       unloadingLocation: to || '',
       unloadingDate,
       incomeKm: Number.isFinite(leg?.km) ? leg.km : null,
+      incomeRate: Number.isFinite(leg?.rate) ? leg.rate : null,
+      incomeRateLabel: leg?.rateLabel || null,
       tripIncome: legIncome,
       shortage,
-      ...splitIncome(legIncome, shortage ?? 0),
+      recoveryExtra,
+      ...splitIncome(legIncome, shortage ?? 0, recoveryExtra),
     };
   };
 

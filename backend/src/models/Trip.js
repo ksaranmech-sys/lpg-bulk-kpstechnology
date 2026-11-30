@@ -70,6 +70,15 @@ const otherExpenseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const incomeAdjustmentSchema = new mongoose.Schema(
+  {
+    leg: { type: String, enum: ['load', 'divert'], required: true },
+    shortageOverride: { type: Number, min: 0, default: null },
+    recoveryExtra: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const tripSchema = new mongoose.Schema(
   {
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
@@ -83,6 +92,7 @@ const tripSchema = new mongoose.Schema(
     loadingLocation: { type: String, trim: true },
     loadingDate: { type: Date },
     loadingWeightTons: { type: Number, default: null, min: 0.01 },
+    incomeAdjustments: { type: [incomeAdjustmentSchema], default: [] },
     loadingExpense: { type: Number, default: 0, min: 0 },
     parkingExpense: { type: Number, default: 0, min: 0 },
     parkingPhoto: photoSchema,

@@ -198,6 +198,46 @@ test('calculates shortage only above 40 kg and subtracts it from 60% of gross tr
   assert.equal(toleranceRow.amount, Math.round(toleranceRow.tripIncome * 0.98 * 0.6 * 100) / 100);
 });
 
+test('income rows expose KM and rate and apply per-leg shortage overrides and signed recovery extras', () => {
+  const trip = {
+    _id: 'adjusted',
+    vehicle: { vehicleNumber: 'TN01BB0006', corporation: 'IOC' },
+    status: 'closed',
+    loadingLocation: 'IPPL, Chennai',
+    unloadingLocation: 'Chengalpattu',
+    loadingWeightTons: 18.2,
+    unloadingWeightTons: 18,
+    loadingDate: new Date('2026-09-01T03:00:00Z'),
+    unloadingDate: new Date('2026-09-03T09:00:00Z'),
+    isDiverted: true,
+    divertUnloadingLocation: 'Salem',
+    manualKmDivert: 100,
+    divertDate: new Date('2026-09-04T09:00:00Z'),
+    incomeAdjustments: [
+      { leg: 'load', shortageOverride: 250, recoveryExtra: 80 },
+      { leg: 'divert', recoveryExtra: -30 },
+    ],
+  };
+  const result = monthlyIncome.buildMonthlyIncome([trip], '2026-09', routeKmTable, {
+    ...opts,
+    shortageRatePerKg: 5,
+  });
+  const rows = result.groups[0].periods[0].states[0].rows;
+  const loadRow = rows.find((row) => row.leg === 'load');
+  const divertRow = rows.find((row) => row.leg === 'divert');
+
+  assert.equal(loadRow.incomeKm, 120);
+  assert.ok(Number.isFinite(loadRow.incomeRate));
+  assert.equal(loadRow.shortage, 250);
+  assert.equal(loadRow.recoveryExtra, 80);
+  assert.equal(loadRow.amount, Math.round((loadRow.tripIncome * 0.98 * 0.6 - 250 + 80) * 100) / 100);
+  assert.equal(divertRow.incomeKm, 200);
+  assert.equal(divertRow.shortage, null);
+  assert.equal(divertRow.recoveryExtra, -30);
+  assert.equal(divertRow.amount, Math.round((divertRow.tripIncome * 0.98 * 0.6 - 30) * 100) / 100);
+  assert.equal(result.totals.recoveryExtra, 50);
+});
+
 test('month helpers: default is the previous month; future months are rejected', () => {
   assert.equal(monthlyIncome.defaultIncomeMonth(now), '2026-09');
   assert.equal(monthlyIncome.previousMonthKey('2026-01'), '2025-12');
@@ -233,6 +273,7 @@ test('unloadings are split by vehicle corporation, then by route corporation, wi
     pricedTrips: 2,
     tripIncome: Math.round((incomeA + incomeB) * 100) / 100,
     shortage: null,
+    recoveryExtra: 0,
     tds: Math.round((ka.rows[0].tds + ka.rows[1].tds) * 100) / 100,
     diesel: Math.round((ka.rows[0].diesel + ka.rows[1].diesel) * 100) / 100,
     amount: Math.round((ka.rows[0].amount + ka.rows[1].amount) * 100) / 100,
@@ -345,5 +386,5 @@ test('a diverted trip\'s Divert leg is billed in the month of the new unloading,
 test('a month with no unloadings returns empty groups and zero totals', () => {
   const result = monthlyIncome.buildMonthlyIncome(trips, '2026-07', routeKmTable, opts);
   assert.deepEqual(result.groups, []);
-  assert.deepEqual(result.totals, { trips: 0, pricedTrips: 0, tripIncome: 0, shortage: null, tds: 0, diesel: 0, amount: 0 });
+  assert.deepEqual(result.totals, { trips: 0, pricedTrips: 0, tripIncome: 0, shortage: null, recoveryExtra: 0, tds: 0, diesel: 0, amount: 0 });
 });

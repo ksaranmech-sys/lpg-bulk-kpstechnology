@@ -174,6 +174,8 @@ export function createEndpoints(api) {
     // Monthly Income (admins): trips loaded in `month` (YYYY-MM) grouped by corporation.
     getCustomerMonthlyIncome: (customerId, month) =>
       api.get(`/customers/${customerId}/income`, { params: month ? { month } : {} }),
+    updateCustomerMonthlyIncomeRow: (customerId, tripId, data) =>
+      api.patch(`/customers/${customerId}/income/${tripId}`, data),
     getDriverMonthlySalary: (customerId, driverId, month) =>
       api.get(`/customers/${customerId}/users/${driverId}/salary`, { params: { month } }),
     downloadDriverMonthlySummary: (customerId, driverId, month, which = 'regular') =>

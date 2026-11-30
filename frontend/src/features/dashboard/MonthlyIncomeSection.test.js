@@ -6,6 +6,7 @@ import * as api from '../../api/api';
 
 jest.mock('../../api/api', () => ({
   getCustomerMonthlyIncome: jest.fn(),
+  updateCustomerMonthlyIncomeRow: jest.fn(),
 }));
 
 const rates = { tds: 0.02, diesel: 0.4, amount: 0.6, shortagePerKg: 5 };
@@ -22,10 +23,14 @@ const row = (overrides) => ({
   loadingDate: '2026-09-05T03:00:00Z',
   loadingWeightTons: 18,
   unloadingDate: '2026-09-07T03:00:00Z',
+  incomeKm: 76,
+  incomeRate: 3.25,
+  incomeRateLabel: 'Rate label',
   status: 'closed',
   corporation: 'IOC-KA',
   tripIncome: 10000,
   shortage: null,
+  recoveryExtra: 0,
   tds: 200,
   diesel: 3920,
   amount: 5880,
@@ -148,16 +153,22 @@ test('shows last month by default, split by vehicle corporation then route corpo
 
   const headers = Array.from(ka.querySelectorAll('thead th')).map((th) => th.textContent);
   expect(headers).toEqual([
-    'S.No', 'Vehicle Number', 'Loading location', 'Unloading location', 'Loading date', 'Load weight (tons)', 'Unloading date', 'Trip Income',
-    'Shortage', 'TDS', 'Diesel', 'Amount',
+    'S.No', 'Vehicle Number', 'Loading location', 'Unloading location', 'Loading date', 'Load weight (tons)', 'Unloading date',
+    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery / Extra', 'TDS', 'Diesel', 'Amount', 'Actions',
   ]);
   expect(ka.querySelector('thead').textContent).not.toMatch(/loss above 40|trip income x|\(trip income - tds\)/i);
   const kaRows = Array.from(ka.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent));
-  expect(kaRows[0]).toEqual(['1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05 Sept 2026', '18 t', '07 Sept 2026', '10,000.00', '100.00', '200.00', '3,920.00', '5,780.00']);
-  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '201', '3,921', '5,780']);
+  expect(kaRows[0]).toEqual([
+    '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05 Sept 2026', '18 t', '07 Sept 2026',
+    '76.00', 'Rate label3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00', 'Save',
+  ]);
+  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780', '']);
   expect(kaRows[1].slice(1).join('')).not.toContain('₹');
   expect(ka.querySelector('tbody tr td a').getAttribute('href')).toBe('/trips/t1');
   expect(ka.querySelector('tbody tr td:nth-child(2)').textContent).not.toContain('IOC');
+  expect(ka.querySelector('[aria-label="Load weight for KA01AA0001 load"]').value).toBe('18');
+  expect(ka.querySelector('[aria-label="Shortage for KA01AA0001 load"]').value).toBe('100');
+  expect(ka.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]').value).toBe('0');
 
   expect(tn.textContent).toContain('NA');
   expect(tn.textContent).toContain('Loading weight (tons) is required');
@@ -170,7 +181,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(divertCells[4]).toBe('05 Sept 2026');
   expect(divertCells[5]).toBe('18 t');
   expect(divertCells[6]).toBe('12 Sept 2026');
-  expect(divertCells[7]).toBe('5,000.00');
+  expect(divertCells[9]).toBe('5,000.00');
   const openRow = Array.from(tn.querySelectorAll('tbody tr')).find((tr) => tr.textContent.includes('TN01BB0001'));
   expect(openRow.querySelector('td:nth-child(2)').textContent).toContain('Open');
   await unmount();
@@ -250,6 +261,59 @@ test('the three most recent completed months are one click away; older months ar
   await click(buttonByText(container, 'Hide archived income'));
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-09');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (September 2026)');
+  await unmount();
+});
+
+test('saves editable loading weight, shortage, and signed recovery/extra adjustments', async () => {
+  const report = (incomeRow) => {
+    const totals = {
+      trips: 1,
+      pricedTrips: 1,
+      tripIncome: incomeRow.tripIncome,
+      shortage: incomeRow.shortage,
+      recoveryExtra: incomeRow.recoveryExtra,
+      tds: incomeRow.tds,
+      diesel: incomeRow.diesel,
+      amount: incomeRow.amount,
+    };
+    const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [incomeRow], totals };
+    return response('2026-09', [{
+      vehicleCorporation: 'IOC',
+      known: true,
+      cutoffDay: 0,
+      halfMonth: false,
+      periods: [{ key: 'month', label: '1 - 30', states: [state], totals }],
+      totals,
+    }]);
+  };
+  const initialRow = row({ loadingWeightTons: 18, shortage: 100, recoveryExtra: 0 });
+  const updatedRow = row({ loadingWeightTons: 17.5, shortage: 160, recoveryExtra: 300 });
+  api.getCustomerMonthlyIncome
+    .mockResolvedValueOnce(report(initialRow))
+    .mockResolvedValueOnce(report(updatedRow));
+  api.updateCustomerMonthlyIncomeRow.mockResolvedValue({});
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  const tableRow = container.querySelector('.income-trip-table tbody tr');
+  await setInputValue(tableRow.querySelector('[aria-label="Load weight for KA01AA0001 load"]'), '17.5');
+  await setInputValue(tableRow.querySelector('[aria-label="Shortage for KA01AA0001 load"]'), '160');
+  await setInputValue(tableRow.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]'), '300');
+  await act(async () => {
+    tableRow.querySelector('button').click();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(api.updateCustomerMonthlyIncomeRow).toHaveBeenCalledWith('c1', 't1', {
+    leg: 'load',
+    loadingWeightTons: 17.5,
+    shortageOverride: 160,
+    recoveryExtra: 300,
+  });
+  expect(api.getCustomerMonthlyIncome).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('[aria-label="Load weight for KA01AA0001 load"]').value).toBe('17.5');
+  expect(container.querySelector('[aria-label="Shortage for KA01AA0001 load"]').value).toBe('160');
+  expect(container.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]').value).toBe('300');
   await unmount();
 });
 

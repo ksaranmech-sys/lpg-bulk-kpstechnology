@@ -41,9 +41,147 @@ function recentMonths(today = new Date()) {
 const cell = { padding: '8px 10px', border: '1px solid #1f4d2b', verticalAlign: 'top' };
 const right = { ...cell, textAlign: 'right' };
 const head = { ...cell, textAlign: 'left', fontSize: 12 };
+const incomeInputStyle = { width: '100%', minWidth: 62, boxSizing: 'border-box', textAlign: 'right' };
+
+function incomeNumberText(value) {
+  return value == null ? '' : String(value);
+}
+
+function IncomeTableRow({ row, onSaveRow, saving }) {
+  const [loadingWeight, setLoadingWeight] = useState(incomeNumberText(row.loadingWeightTons));
+  const [shortage, setShortage] = useState(incomeNumberText(row.shortage));
+  const [recoveryExtra, setRecoveryExtra] = useState(incomeNumberText(row.recoveryExtra ?? 0));
+  const [rowError, setRowError] = useState('');
+
+  useEffect(() => {
+    setLoadingWeight(incomeNumberText(row.loadingWeightTons));
+    setShortage(incomeNumberText(row.shortage));
+    setRecoveryExtra(incomeNumberText(row.recoveryExtra ?? 0));
+  }, [row.loadingWeightTons, row.shortage, row.recoveryExtra]);
+
+  const weightChanged = loadingWeight !== incomeNumberText(row.loadingWeightTons);
+  const shortageChanged = shortage !== incomeNumberText(row.shortage);
+  const recoveryChanged = recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0);
+  const hasChanges = weightChanged || shortageChanged || recoveryChanged;
+
+  async function save() {
+    const changes = { leg: row.leg };
+    if (weightChanged) {
+      const value = Number(loadingWeight);
+      if (!Number.isFinite(value) || value <= 0) {
+        setRowError('Load weight must be greater than 0.');
+        return;
+      }
+      changes.loadingWeightTons = value;
+    }
+    if (shortageChanged) {
+      const value = shortage === '' ? null : Number(shortage);
+      if (value !== null && (!Number.isFinite(value) || value < 0)) {
+        setRowError('Shortage must be non-negative.');
+        return;
+      }
+      changes.shortageOverride = value;
+    }
+    if (recoveryChanged) {
+      const value = recoveryExtra === '' ? 0 : Number(recoveryExtra);
+      if (!Number.isFinite(value)) {
+        setRowError('Recovery / Extra must be a valid number.');
+        return;
+      }
+      changes.recoveryExtra = value;
+    }
+    setRowError('');
+    try {
+      await onSaveRow(row, changes);
+    } catch (err) {
+      setRowError(err.response?.data?.error || 'Failed to save income changes.');
+    }
+  }
+
+  return (
+    <tr>
+      <td className="num" style={right}>{row.sNo}</td>
+      <td style={{ ...cell, fontWeight: 600 }}>
+        <Link to={`/trips/${row.tripId}`}>{row.vehicleNumber || '-'}</Link>
+        {row.status !== 'closed' && (
+          <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>
+            {row.status === 'open' ? 'Open' : 'Closing'}
+          </div>
+        )}
+      </td>
+      <td style={cell}>{row.loadingLocation || '-'}</td>
+      <td style={cell}>
+        {row.unloadingLocation || '-'}
+        {row.leg === 'divert' && <div style={{ fontSize: 11, color: '#4b5f52' }}>Divert (new unloading)</div>}
+      </td>
+      <td style={cell}>{row.loadingDate ? formatDateLong(row.loadingDate) : '-'}</td>
+      <td style={cell}>
+        <input
+          className="no-print"
+          aria-label={`Load weight for ${row.vehicleNumber} ${row.leg}`}
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={loadingWeight}
+          onChange={(event) => setLoadingWeight(event.target.value)}
+          style={incomeInputStyle}
+        />
+        <span className="print-only">{Number.isFinite(row.loadingWeightTons)
+          ? `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(row.loadingWeightTons)} t`
+          : '-'}</span>
+      </td>
+      <td style={cell}>{row.unloadingDate ? formatDateLong(row.unloadingDate) : '-'}</td>
+      <td className="num" style={right}>{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</td>
+      <td className="num" style={right}>
+        {row.incomeRateLabel && <div style={{ fontSize: 11 }}>{row.incomeRateLabel}</div>}
+        {Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}
+      </td>
+      <td className="num" style={right}>
+        {formatMoneyNumber(row.tripIncome)}
+        {row.tripIncome == null && row.notes?.length > 0 && (
+          <div style={{ fontWeight: 400, fontSize: 11, color: '#8a5a00', textAlign: 'left', whiteSpace: 'normal' }}>{row.notes[0]}</div>
+        )}
+      </td>
+      <td className="num" style={right}>
+        <input
+          className="no-print"
+          aria-label={`Shortage for ${row.vehicleNumber} ${row.leg}`}
+          type="number"
+          min="0"
+          step="0.01"
+          value={shortage}
+          onChange={(event) => setShortage(event.target.value)}
+          style={incomeInputStyle}
+        />
+        <span className="print-only">{formatMoney(row.shortage)}</span>
+      </td>
+      <td className="num" style={right}>
+        <input
+          className="no-print"
+          aria-label={`Recovery or Extra for ${row.vehicleNumber} ${row.leg}`}
+          type="number"
+          step="0.01"
+          value={recoveryExtra}
+          onChange={(event) => setRecoveryExtra(event.target.value)}
+          style={incomeInputStyle}
+        />
+        <span className="print-only">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>
+      </td>
+      <td className="num" style={right}>{formatMoney(row.tds)}</td>
+      <td className="num" style={right}>{formatMoney(row.diesel)}</td>
+      <td className="num" style={right}>{formatMoney(row.amount)}</td>
+      <td style={cell}>
+        <button type="button" className="btn secondary no-print" onClick={save} disabled={!hasChanges || saving}>
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+        {rowError && <div className="error-text no-print" role="alert">{rowError}</div>}
+      </td>
+    </tr>
+  );
+}
 
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
-function IncomeTable({ vehicleCorporation, group }) {
+function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
   const { rows, totals } = group;
   const routeNote = group.corporations?.length ? ` (${group.corporations.join(', ')} routes)` : '';
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
@@ -54,9 +192,9 @@ function IncomeTable({ vehicleCorporation, group }) {
         <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
       </h6>
       <div style={{ overflowX: 'auto' }}>
-        <table className="trip-km-table income-trip-table" style={{ width: '100%', minWidth: 1100, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <table className="trip-km-table income-trip-table" style={{ width: '100%', minWidth: 1600, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
           <colgroup>
-            {[4, 9, 11, 11, 9, 9, 8, 10, 7, 7, 7, 8].map((width, index) => (
+            {[3, 7, 8, 8, 7, 7, 7, 5, 5, 8, 7, 7, 5, 6, 7, 3].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -69,49 +207,28 @@ function IncomeTable({ vehicleCorporation, group }) {
               <th style={head}>Loading date</th>
               <th style={head}>Load weight (tons)</th>
               <th style={head}>Unloading date</th>
+              <th style={{ ...right, fontSize: 12 }}>KM for income</th>
+              <th style={{ ...right, fontSize: 12 }}>Rate used</th>
               <th style={{ ...right, fontSize: 12 }}>Trip Income</th>
               <th style={{ ...right, fontSize: 12 }}>Shortage</th>
+              <th style={{ ...right, fontSize: 12 }}>Recovery / Extra</th>
               <th style={{ ...right, fontSize: 12 }}>TDS</th>
               <th style={{ ...right, fontSize: 12 }}>Diesel</th>
               <th style={{ ...right, fontSize: 12 }}>Amount</th>
+              <th className="no-print" style={head}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={`${row.tripId}-${row.leg}`}>
-                <td className="num" style={right}>{row.sNo}</td>
-                <td style={{ ...cell, fontWeight: 600 }}>
-                  <Link to={`/trips/${row.tripId}`}>{row.vehicleNumber || '-'}</Link>
-                  {row.status !== 'closed' && (
-                    <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>
-                      {row.status === 'open' ? 'Open' : 'Closing'}
-                    </div>
-                  )}
-                </td>
-                <td style={cell}>{row.loadingLocation || '-'}</td>
-                <td style={cell}>
-                  {row.unloadingLocation || '-'}
-                  {row.leg === 'divert' && <div style={{ fontSize: 11, color: '#4b5f52' }}>Divert (new unloading)</div>}
-                </td>
-                <td style={cell}>{row.loadingDate ? formatDateLong(row.loadingDate) : '-'}</td>
-                <td style={cell}>{Number.isFinite(row.loadingWeightTons)
-                  ? `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(row.loadingWeightTons)} t`
-                  : '-'}</td>
-                <td style={cell}>{row.unloadingDate ? formatDateLong(row.unloadingDate) : '-'}</td>
-                <td className="num" style={right}>
-                  {formatMoneyNumber(row.tripIncome)}
-                  {row.tripIncome == null && row.notes?.length > 0 && (
-                    <div style={{ fontWeight: 400, fontSize: 11, color: '#8a5a00', textAlign: 'left', whiteSpace: 'normal' }}>{row.notes[0]}</div>
-                  )}
-                </td>
-                <td className="num" style={right}>{formatMoney(row.shortage)}</td>
-                <td className="num" style={right}>{formatMoney(row.tds)}</td>
-                <td className="num" style={right}>{formatMoney(row.diesel)}</td>
-                <td className="num" style={right}>{formatMoney(row.amount)}</td>
-              </tr>
+              <IncomeTableRow
+                key={`${row.tripId}-${row.leg}`}
+                row={row}
+                onSaveRow={onSaveRow}
+                saving={savingRowKey === `${row.tripId}-${row.leg}`}
+              />
             ))}
             <tr>
-              <td style={{ ...right, fontWeight: 700 }} colSpan={7}>
+              <td style={{ ...right, fontWeight: 700 }} colSpan={9}>
                 ₹Total {routeCorporation}
                 {totals.pricedTrips < totals.trips && (
                   <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>{totals.trips - totals.pricedTrips} unloading(s) without income not included</div>
@@ -119,9 +236,11 @@ function IncomeTable({ vehicleCorporation, group }) {
               </td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.tripIncome)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.shortage)}</td>
+              <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.recoveryExtra ?? 0)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.tds)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.diesel)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.amount)}</td>
+              <td className="no-print" style={cell} />
             </tr>
           </tbody>
         </table>
@@ -139,6 +258,7 @@ function TotalsRow({ label, sub, totals, strong = false }) {
       </td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Trip Income {formatTotal(totals.tripIncome)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Shortage {formatTotal(totals.shortage)}</td>
+      <td className="num" style={{ ...right, fontWeight: 700 }}>Recovery / Extra {formatTotal(totals.recoveryExtra ?? 0)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>TDS {formatTotal(totals.tds)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Diesel {formatTotal(totals.diesel)}</td>
       <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>Amount {formatTotal(totals.amount)}</td>
@@ -160,7 +280,7 @@ function TotalsTable({ label, sub, totals, strong }) {
 
 // One billing period of a vehicle corporation: IOC / HPC have "1 - 15" and "16 - 30" blocks,
 // everyone else a single block covering the whole (cut-off adjusted) month.
-function PeriodBlock({ group, period, monthLabel }) {
+function PeriodBlock({ group, period, monthLabel, onSaveRow, savingRowKey }) {
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
   return (
     <div
@@ -174,7 +294,13 @@ function PeriodBlock({ group, period, monthLabel }) {
       </h5>
       {period.states.length === 0 && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#4b5f52' }}>No unloadings in this period.</p>}
       {period.states.map((state) => (
-        <IncomeTable key={state.corporation || state.state} vehicleCorporation={`${group.vehicleCorporation}-${period.key}`} group={state} />
+        <IncomeTable
+          key={state.corporation || state.state}
+          vehicleCorporation={`${group.vehicleCorporation}-${period.key}`}
+          group={state}
+          onSaveRow={onSaveRow}
+          savingRowKey={savingRowKey}
+        />
       ))}
       {period.states.length > 1 && (
         <TotalsTable label={`Total ${title}`} sub={`${period.totals.pricedTrips} of ${period.totals.trips} unloadings priced`} totals={period.totals} />
@@ -185,7 +311,7 @@ function PeriodBlock({ group, period, monthLabel }) {
 
 // Main split: one block per vehicle corporation (IOC, BPC, HPC, ...), then per billing period,
 // then a table per KM-table route corporation.
-function CorporationBlock({ group, monthLabel }) {
+function CorporationBlock({ group, monthLabel, onSaveRow, savingRowKey }) {
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
@@ -195,7 +321,14 @@ function CorporationBlock({ group, monthLabel }) {
         <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {group.totals.trips} unloading{group.totals.trips === 1 ? '' : 's'} - {billing} - {cutoff}</span>
       </h4>
       {group.periods.map((period) => (
-        <PeriodBlock key={period.key} group={group} period={period} monthLabel={monthLabel} />
+        <PeriodBlock
+          key={period.key}
+          group={group}
+          period={period}
+          monthLabel={monthLabel}
+          onSaveRow={onSaveRow}
+          savingRowKey={savingRowKey}
+        />
       ))}
       {group.periods.length > 1 && (
         <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} />
@@ -216,6 +349,8 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const [income, setIncome] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [savingRowKey, setSavingRowKey] = useState('');
 
   useEffect(() => {
     if (!customerId || !month) return undefined;
@@ -228,6 +363,22 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [customerId, month]);
+
+  async function saveIncomeRow(row, changes) {
+    const rowKey = `${row.tripId}-${row.leg}`;
+    setSavingRowKey(rowKey);
+    setSaveError('');
+    try {
+      await api.updateCustomerMonthlyIncomeRow(customerId, row.tripId, changes);
+      const response = await api.getCustomerMonthlyIncome(customerId, month);
+      setIncome(response.data);
+    } catch (err) {
+      setSaveError(err.response?.data?.error || 'Failed to save monthly income changes');
+      throw err;
+    } finally {
+      setSavingRowKey('');
+    }
+  }
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
   const monthButton = (key) => (
@@ -436,12 +587,19 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       </p>
 
       {error && <p className="error-text">{error}</p>}
+      {saveError && <p className="error-text" role="alert">{saveError}</p>}
       {loading && <p>Loading monthly income...</p>}
       {!loading && !error && income && income.groups.length === 0 && (
         <p>No unloadings in {formatMonthLabel(month)}.</p>
       )}
       {!loading && !error && income && income.groups.map((group) => (
-        <CorporationBlock key={group.vehicleCorporation} group={group} monthLabel={formatMonthLabel(month)} />
+        <CorporationBlock
+          key={group.vehicleCorporation}
+          group={group}
+          monthLabel={formatMonthLabel(month)}
+          onSaveRow={saveIncomeRow}
+          savingRowKey={savingRowKey}
+        />
       ))}
       {!loading && !error && income && income.groups.length > 1 && (
         <div style={{ marginTop: 20, overflowX: 'auto' }}>
