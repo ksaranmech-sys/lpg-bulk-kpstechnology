@@ -836,13 +836,13 @@ test('driver KM and short-trip charges split leg by leg when a temporary driver 
   assert.equal(customerController.getTempKmShare(regularOnly, joining, returning, routeKmTable), 0);
   assert.equal(customerController.getTempKmShare(tempOnly, joining, returning, routeKmTable), 1);
 
-  // Diverted trip: load leg (50) on the 14th -> driver; divert leg (30) on the 16th and return
-  // leg (Route->Divert reused, 30) on the 18th -> temp. Temp share = 60 / 110.
+  // Diverted trip: load leg (50) on the 14th -> driver, divert leg (30) on the 16th -> temp,
+  // and the Load Turn return leg is zero because its location is already Route.
   const diverted = {
     loadingLocation: 'Short', unloadingLocation: 'Route', fillingOrderLocation: 'Route', isDiverted: true, divertUnloadingLocation: 'Divert',
     loadingDate: new Date('2026-08-13'), unloadingDate: new Date('2026-08-14'), divertDate: new Date('2026-08-16'), turnDate: new Date('2026-08-18'), dieselEntries: [],
   };
-  assert.equal(customerController.getTempKmShare(diverted, joining, returning, routeKmTable), 60 / 110);
+  assert.equal(customerController.getTempKmShare(diverted, joining, returning, routeKmTable), 30 / 80);
 
   const tempShareOf = (trip) => customerController.getTempKmShare(trip, joining, returning, routeKmTable);
   const driverShareOf = (trip) => 1 - tempShareOf(trip);
@@ -961,6 +961,35 @@ test('Corporation KM uses the same route for both weighted legs when filling mat
   assert.deepEqual(customerController.getTripCorporationKm(trip, routes), 610);
 });
 
+test('Driver salary KM uses the editable trip KM override instead of the route default', () => {
+  const trip = {
+    loadingLocation: 'MRPL',
+    unloadingLocation: 'Belgaum',
+    fillingOrderLocation: 'MRPL',
+    tripKmOverride: 720,
+  };
+  const routes = [{ loadingLocation: 'MRPL', unloadingLocation: 'Belgaum', km: 880 }];
+
+  const details = getCorporationKmDetails(trip, routes);
+  assert.equal(details.value, 720);
+  assert.deepEqual(details.legs.map((leg) => leg.km), [360, 360]);
+  assert.equal(customerController.sumRouteTableKm([trip], routes), 720);
+});
+
+test('salary short-trip charge uses the editable trip KM override', () => {
+  const trip = {
+    loadingLocation: 'MRPL',
+    unloadingLocation: 'Belgaum',
+    tripKmOverride: 180,
+  };
+  const routes = [{ loadingLocation: 'MRPL', unloadingLocation: 'Belgaum', km: 250 }];
+
+  assert.deepEqual(customerController.calculateSpecialTripCharges([trip], routes, 300), {
+    specialTripCount: 1,
+    specialTripCharges: 300,
+  });
+});
+
 test('Corporation KM uses weighted normal legs without location groups', () => {
   const trip = {
     loadingLocation: 'IPPL, Chennai',
@@ -986,6 +1015,11 @@ test('vehicleController exposes updateVehicle and deleteVehicle endpoints', () =
 test('trip schema supports an optional manualKm field for unloading details', () => {
   const trip = new Trip({ manualKm: 240 });
   assert.equal(trip.manualKm, 240);
+});
+
+test('trip schema supports an optional trip KM override for salary calculations', () => {
+  const trip = new Trip({ tripKmOverride: 720 });
+  assert.equal(trip.tripKmOverride, 720);
 });
 
 test('trip schema supports optional manualKmDivert and manualKmReturn fields', () => {
@@ -1015,10 +1049,12 @@ test('diverted Driver KM weights all three route legs at 50 percent', () => {
   const routes = [
     { loadingLocation: 'Loading', unloadingLocation: 'Unloading', km: 100 },
     { loadingLocation: 'Unloading', unloadingLocation: 'New Unloading', km: 40 },
-    { loadingLocation: 'Filling Order', unloadingLocation: 'New Unloading', km: 60 },
+    { loadingLocation: 'Filling Order', unloadingLocation: 'Unloading', km: 60 },
   ];
 
-  assert.equal(getCorporationKmDetails(trip, routes).value, 100);
+  const details = getCorporationKmDetails(trip, routes);
+  assert.equal(details.value, 100);
+  assert.deepEqual(details.legs.map((leg) => leg.km), [50, 20, 30]);
 });
 
 test('Divert route calculation takes priority over Manual KM fallback', () => {
@@ -1033,7 +1069,7 @@ test('Divert route calculation takes priority over Manual KM fallback', () => {
   const routes = [
     { loadingLocation: 'Loading', unloadingLocation: 'Unloading', km: 100 },
     { loadingLocation: 'Unloading', unloadingLocation: 'New Unloading', km: 40 },
-    { loadingLocation: 'Filling Order', unloadingLocation: 'New Unloading', km: 60 },
+    { loadingLocation: 'Filling Order', unloadingLocation: 'Unloading', km: 60 },
   ];
 
   assert.equal(getCorporationKmDetails(trip, routes).value, 100);
@@ -1051,7 +1087,7 @@ test('diverted Driver KM falls back to Manual KM Divert when the divert leg is m
   };
   const routes = [
     { loadingLocation: 'Loading', unloadingLocation: 'Unloading', km: 100 },
-    { loadingLocation: 'Filling Order', unloadingLocation: 'New Unloading', km: 60 },
+    { loadingLocation: 'Filling Order', unloadingLocation: 'Unloading', km: 60 },
   ];
 
   assert.equal(getCorporationKmDetails(trip, routes).value, 380);
@@ -1071,7 +1107,7 @@ test('Manual KM Return reuses Manual KM Load when filling order location equals 
   assert.equal(details.source, 'manual');
 });
 
-test('diverted trip with turn location matching loading location still requires Manual KM Return for the divert leg', () => {
+test('diverted trip reuses the load route when the Load Turn location matches loading', () => {
   const trip = {
     loadingLocation: 'IPPL, Chennai',
     unloadingLocation: 'namakkal',
@@ -1083,8 +1119,8 @@ test('diverted trip with turn location matching loading location still requires 
   };
 
   const details = getCorporationKmDetails(trip, []);
-  assert.equal(details.value, null);
-  assert.equal(details.source, 'manual_required');
+  assert.equal(details.value, 900);
+  assert.deepEqual(details.legs.map((leg) => leg.km), [400, 100, 400]);
 });
 
 test('Manual KM Return reuses a table-resolved Load leg without any manual entry', () => {
@@ -1102,7 +1138,7 @@ test('Manual KM Return reuses a table-resolved Load leg without any manual entry
   assert.equal(details.source, 'km_table_weighted');
 });
 
-test('Manual KM Return reuses Manual KM Divert when filling order location equals unloading location, doubling one-way entries', () => {
+test('Load Turn at the unloading location adds zero return KM on a diverted trip', () => {
   const trip = {
     loadingLocation: 'Loading',
     unloadingLocation: 'Unloading',
@@ -1114,8 +1150,25 @@ test('Manual KM Return reuses Manual KM Divert when filling order location equal
   };
 
   const details = getCorporationKmDetails(trip, []);
-  assert.equal(details.value, (200 * 0.5) + (80 * 0.5) + (80 * 0.5));
+  assert.equal(details.value, 140);
+  assert.equal(details.legs[2].km, 0);
   assert.equal(details.source, 'manual');
+});
+
+test('diverted Load Turn at unloading has zero return KM with normalized location matching', () => {
+  const trip = {
+    loadingLocation: 'Loading',
+    unloadingLocation: 'Unloading',
+    divertUnloadingLocation: 'Diverted',
+    fillingOrderLocation: ' unloading ',
+    isDiverted: true,
+    tripKmOverride: 200,
+    manualKmDivert: 50,
+  };
+
+  const details = getCorporationKmDetails(trip, []);
+  assert.equal(details.value, 150);
+  assert.equal(details.legs[2].km, 0);
 });
 
 test('trip KM for an unsettled trip uses the next trip first Tank Fill odometer, and is unavailable until it exists', () => {

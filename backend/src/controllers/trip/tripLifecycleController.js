@@ -10,7 +10,11 @@ const { TRIP_STATUS, ROLES } = require('../../config/constants');
 const { removeExpiredClosedTrips } = require('../../utils/tripRetention');
 const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
 const metaRoutes = require('../../routes/metaRoutes');
-const { getCorporationKmDetails, findRouteKm } = require('../../utils/corporationKm');
+const {
+  getCorporationKmDetails,
+  findRouteKm,
+  normalizeLocation,
+} = require('../../utils/corporationKm');
 const { computeTripIncome, resolveCorporation } = require('../../utils/tripIncome');
 const { isClosedTripEditable } = require('../../utils/tripEditPolicy');
 const { isTripWithinDeletionWindow } = require('../../utils/tripSalaryDate');
@@ -260,6 +264,7 @@ async function setUnloading(req, res) {
     unloadingDate,
     unloadingExpense,
     manualKm,
+    tripKmOverride,
     manualKmDivert,
     isDiverted,
     divertUnloadingLocation,
@@ -292,12 +297,27 @@ async function setUnloading(req, res) {
     }
     trip.manualKm = km;
   }
-  if (manualKmDivert != null && manualKmDivert !== '') {
-    const km = Number(manualKmDivert);
-    if (!Number.isFinite(km) || km < 0) {
-      return res.status(400).json({ error: 'manualKmDivert must be a non-negative number' });
+  if (tripKmOverride !== undefined) {
+    if (tripKmOverride === null || tripKmOverride === '') {
+      trip.tripKmOverride = null;
+    } else {
+      const km = Number(tripKmOverride);
+      if (!Number.isFinite(km) || km < 0) {
+        return res.status(400).json({ error: 'tripKmOverride must be a non-negative number' });
+      }
+      trip.tripKmOverride = km;
     }
-    trip.manualKmDivert = km;
+  }
+  if (manualKmDivert !== undefined) {
+    if (manualKmDivert === null || manualKmDivert === '') {
+      trip.manualKmDivert = null;
+    } else {
+      const km = Number(manualKmDivert);
+      if (!Number.isFinite(km) || km < 0) {
+        return res.status(400).json({ error: 'manualKmDivert must be a non-negative number' });
+      }
+      trip.manualKmDivert = km;
+    }
   }
   // Once loading + unloading location are both known, the route must be resolvable from the KM
   // table or the driver/admin must supply Manual KM Load - otherwise Driver KM would silently be wrong.
@@ -323,20 +343,18 @@ async function setUnloading(req, res) {
       }
       trip.divertUnloadingLocation = location;
       trip.divertDate = date;
-      // Same rule for the divert leg: unloading -> new unloading must resolve from the KM
-      // table, or its own Manual KM Divert fallback must be supplied.
+      // Use the KM-table default when available; otherwise require the manual one-way fallback.
       if (trip.manualKmDivert == null) {
         const divertRouteKm = findRouteKm(metaRoutes.loadRouteKmTable(), trip.unloadingLocation, trip.divertUnloadingLocation);
         if (divertRouteKm == null) {
           return res.status(400).json({
-            error: 'Please enter Manual KM Divert between the unloading location and divert location (Round trip).',
+            error: 'Enter Manual KM Divert when no KM-table route is available.',
           });
         }
       }
     } else {
       trip.divertUnloadingLocation = null;
       trip.divertDate = null;
-      // Manual KM Divert only applies to the divert leg - clear it once diverting is undone.
       trip.manualKmDivert = null;
     }
   }
@@ -347,7 +365,7 @@ async function setUnloading(req, res) {
   res.json({ trip });
 }
 
-// PATCH /api/v1/trips/:tripId/turn   body: { turnNumber, turnDate, fillingOrderLocation, manualKmReturn }
+// PATCH /api/v1/trips/:tripId/turn   body: { turnNumber, turnDate, fillingOrderLocation }
 async function setTurnDetails(req, res) {
   const trip = await getOpenTripOr404(req, res);
   if (!trip) return;
@@ -378,26 +396,30 @@ async function setTurnDetails(req, res) {
     }
     trip.manualKmReturn = km;
   }
-  // Manual KM Return requirement: diverted trips check filling order -> divert location;
-  // non-diverted trips check filling order -> unloading location instead. Reuse only applies
-  // when the reused leg targets the same destination as the return leg - Manual KM Load
-  // (Loading -> Unloading) only matches when the trip isn't diverted (return target is the
-  // same Unloading location); Manual KM Divert (Unloading -> divertUnloading) always matches
-  // the diverted return leg's destination, so it can reuse regardless.
+  // The Load Turn return KM targets the normal unloading location, including on diverted trips.
   if (trip.manualKmReturn == null) {
+    if (!trip.fillingOrderLocation) {
+      return res.status(400).json({
+        error: 'Filling Order Location is required to calculate return KM from the KM table.',
+      });
+    }
     const routeKmTable = metaRoutes.loadRouteKmTable();
-    const isDivertedReturn = trip.isDiverted && trip.divertUnloadingLocation;
-    const returnTarget = isDivertedReturn ? trip.divertUnloadingLocation : trip.unloadingLocation;
+    const returnTarget = trip.unloadingLocation;
     if (trip.fillingOrderLocation && returnTarget) {
       const returnRouteKm = findRouteKm(routeKmTable, trip.fillingOrderLocation, returnTarget);
       if (returnRouteKm == null) {
-        const reusesLoadLeg = !isDivertedReturn && trip.fillingOrderLocation === trip.loadingLocation;
-        const reusesDivertLeg = isDivertedReturn && trip.fillingOrderLocation === trip.unloadingLocation;
-        if (!reusesLoadLeg && !reusesDivertLeg) {
+        const sameAsUnloading = normalizeLocation(trip.fillingOrderLocation) === normalizeLocation(trip.unloadingLocation);
+        const reusesLoadLeg = !sameAsUnloading
+          && normalizeLocation(trip.fillingOrderLocation) === normalizeLocation(trip.loadingLocation);
+        const loadRouteKm = findRouteKm(routeKmTable, trip.loadingLocation, trip.unloadingLocation);
+        const reusedRouteKm = sameAsUnloading
+          ? 0
+          : reusesLoadLeg
+          ? trip.tripKmOverride ?? loadRouteKm ?? (trip.manualKm != null ? Number(trip.manualKm) * 2 : null)
+          : null;
+        if (reusedRouteKm == null) {
           return res.status(400).json({
-            error: isDivertedReturn
-              ? 'Please enter Manual KM Return between the filling order location and divert location (Round trip).'
-              : 'Please enter Manual KM Return between the filling order location and unloading location (Round trip).',
+            error: 'Add the route between the filling order location and unloading location to the KM table.',
           });
         }
       }

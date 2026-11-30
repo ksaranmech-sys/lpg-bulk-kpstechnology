@@ -1,13 +1,51 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
+
+function normalizeLocation(value) {
+  return String(value || '')
+    .trim()
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase();
+}
+
+function findRoute(routeKmTable, loadingLocation, unloadingLocation, corporation) {
+  const normalizedLoadingLocation = normalizeLocation(loadingLocation);
+  const normalizedUnloadingLocation = normalizeLocation(unloadingLocation);
+  const routes = (routeKmTable || []).filter((row) => (
+    normalizeLocation(row?.loadingLocation) === normalizedLoadingLocation &&
+    normalizeLocation(row?.unloadingLocation) === normalizedUnloadingLocation
+  ));
+  if (!corporation) return routes[0] || null;
+  return routes.find((row) => normalizeLocation(row?.corporation) === normalizeLocation(corporation)) || null;
+}
+
+function findRouteKm(routeKmTable, loadingLocation, unloadingLocation, corporation) {
+  const route = findRoute(routeKmTable, loadingLocation, unloadingLocation, corporation);
+  if (route?.km == null || route.km === '') return null;
+  const km = Number(route.km);
+  return Number.isFinite(km) && km >= 0 ? km : null;
+}
+
+function roundTripToOneWayKm(value) {
+  if (value == null || value === '') return null;
+  const km = Number(value);
+  return Number.isFinite(km) && km >= 0 ? km / 2 : null;
+}
 
 export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOptions, onSaved }) {
   const [unloadingLocation, setLoc] = useState(trip.unloadingLocation || '');
   const [unloadingWeightTons, setWeightTons] = useState(trip.unloadingWeightTons != null ? String(trip.unloadingWeightTons) : '');
   const [unloadingDate, setDate] = useState(trip.unloadingDate ? new Date(trip.unloadingDate).toISOString().slice(0, 10) : '');
+  const [tripKm, setTripKm] = useState(
+    roundTripToOneWayKm(trip.tripKmOverride ?? trip.corpKm)?.toString() || ''
+  );
+  const [tripKmEdited, setTripKmEdited] = useState(false);
   const [manualKm, setManualKm] = useState(trip.manualKm != null ? String(trip.manualKm) : '');
-  const [manualKmDivert, setManualKmDivert] = useState(trip.manualKmDivert != null ? String(trip.manualKmDivert) : '');
+  const [manualKmDivert, setManualKmDivert] = useState(
+    trip.manualKmDivert != null ? String(trip.manualKmDivert) : ''
+  );
   const [error, setError] = useState('');
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
@@ -16,7 +54,8 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     (() => {
       const currentLocation = trip.unloadingLocation || unloadingLocation;
       if (!currentLocation) return '';
-      const match = (meta.routeKmTable || []).find((row) => String(row?.unloadingLocation || '').trim() === String(currentLocation).trim());
+      const match = findRoute(meta.routeKmTable, trip.loadingLocation, currentLocation)
+        || (meta.routeKmTable || []).find((row) => normalizeLocation(row?.unloadingLocation) === normalizeLocation(currentLocation));
       return match?.corporation || '';
     })()
   );
@@ -29,20 +68,52 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     );
   });
 
-  const hasFirstLegInTable = (meta.routeKmTable || []).some((row) => (
-    String(row?.loadingLocation || '').trim() === String(trip.loadingLocation || '').trim() &&
-    String(row?.unloadingLocation || '').trim() === String(unloadingLocation || '').trim()
-  ));
-  const hasSecondLegInTable = (meta.routeKmTable || []).some((row) => (
-    String(row?.loadingLocation || '').trim() === String(unloadingLocation || '').trim() &&
-    String(row?.unloadingLocation || '').trim() === String(divertUnloadingLocation || '').trim()
-  ));
-  // The two manual KM fields cover different legs and are required independently of each other.
+  const tableTripKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, selectedCorporation);
+  const defaultDivertTripKm = findRouteKm(
+    meta.routeKmTable,
+    unloadingLocation,
+    divertUnloadingLocation,
+    selectedCorporation
+  );
+  const defaultTripKm = tableTripKm != null
+    ? tableTripKm / 2
+    : String(unloadingLocation || '').trim() === String(trip.unloadingLocation || '').trim()
+      && roundTripToOneWayKm(trip.corpKm) != null
+      ? roundTripToOneWayKm(trip.corpKm)
+      : null;
+  const tripKmInputVisible = Boolean(String(unloadingLocation || '').trim());
+
+  useEffect(() => {
+    if (!tripKmEdited && trip.tripKmOverride == null && defaultTripKm != null) {
+      setTripKm(String(defaultTripKm));
+    }
+  }, [defaultTripKm, trip.tripKmOverride, tripKmEdited]);
+
+  const hasFirstLegInTable = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, selectedCorporation) != null
+    || defaultTripKm != null;
+  // Manual KM Load is required only when the load route is missing from the KM table.
   const manualKmLoadRequired = trip.manualKm == null && Boolean(String(unloadingLocation || '').trim()) && !hasFirstLegInTable;
-  const manualKmDivertRequired = trip.manualKmDivert == null && isDiverted && Boolean(String(divertUnloadingLocation || '').trim()) && !hasSecondLegInTable;
   // Once a manual KM value has been saved, keep the field visible so it stays editable.
   const manualKmLoadVisible = manualKmLoadRequired || trip.manualKm != null;
-  const manualKmDivertVisible = isDiverted && (manualKmDivertRequired || trip.manualKmDivert != null);
+  const formFieldCount = 4 + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
+  const tripKmDivertVisible = isDiverted && Boolean(String(divertUnloadingLocation || '').trim());
+  const manualKmDivertRequired = tripKmDivertVisible && defaultDivertTripKm == null;
+
+  function changeUnloadingLocation(nextLocation) {
+    setLoc(nextLocation);
+    setTripKmEdited(false);
+    if (String(nextLocation || '').trim() === String(trip.unloadingLocation || '').trim()) {
+      const savedTripKm = roundTripToOneWayKm(
+        trip.tripKmOverride
+          ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, selectedCorporation)
+          ?? trip.corpKm
+      );
+      setTripKm(savedTripKm == null ? '' : String(savedTripKm));
+    } else {
+      const nextDefaultKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, selectedCorporation);
+      setTripKm(nextDefaultKm == null ? '' : String(nextDefaultKm / 2));
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -50,22 +121,38 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
       setError('Please enter Manual KM Load between the loading and unloading location (Round trip).');
       return;
     }
-    if (manualKmDivertRequired && manualKmDivert === '') {
-      setError('Please enter Manual KM Divert between the unloading location and divert location (Round trip).');
-      return;
-    }
     if (unloadingWeightTons === '' || !Number.isFinite(Number(unloadingWeightTons)) || !(Number(unloadingWeightTons) > 0)) {
       setError('Please enter the unloading weight in tons.');
       return;
     }
+    if (tripKmInputVisible && tripKm !== '' && (!Number.isFinite(Number(tripKm)) || Number(tripKm) < 0)) {
+      setError('Trip KM must be a non-negative number.');
+      return;
+    }
+    if (manualKmDivertRequired) {
+      const manualDivertKm = Number(manualKmDivert);
+      if (manualKmDivert.trim() === '' || !Number.isFinite(manualDivertKm) || manualDivertKm < 0) {
+        setError('Please enter Manual KM Divert between the unloading and divert location (One Way).');
+        return;
+      }
+    }
     setError('');
     try {
+      const numericTripKm = tripKm === '' ? null : Number(tripKm);
+      const nextTripKmOverride = tripKmInputVisible
+        ? numericTripKm == null || (defaultTripKm != null && numericTripKm === defaultTripKm)
+          ? null
+          : numericTripKm * 2
+        : String(unloadingLocation || '').trim() !== String(trip.unloadingLocation || '').trim()
+          ? null
+          : undefined;
       await api.setUnloading(tripId, {
         unloadingLocation,
         unloadingWeightTons: Number(unloadingWeightTons),
         unloadingDate,
+        tripKmOverride: nextTripKmOverride,
         manualKm: manualKm === '' ? undefined : Number(manualKm),
-        manualKmDivert: manualKmDivert === '' ? undefined : Number(manualKmDivert),
+        manualKmDivert: manualKmDivertRequired ? Number(manualKmDivert) : undefined,
         isDiverted,
         divertUnloadingLocation: isDiverted ? divertUnloadingLocation : undefined,
         divertDate: isDiverted ? divertDate : undefined,
@@ -80,7 +167,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     <form className="card" onSubmit={submit}>
       <h3 className="section-title">Unloading Details</h3>
       {error && <div className="error-text">{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: manualKmLoadVisible ? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto', gap: 14, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${formFieldCount}, minmax(0, 1fr)) auto auto`, gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}>
           <label>Corporation</label>
           <select
@@ -89,6 +176,8 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
               const nextCorporation = e.target.value;
               setSelectedCorporation(nextCorporation);
               setLoc('');
+              setTripKm('');
+              setTripKmEdited(false);
             }}
           >
             <option value="">Select corporation...</option>
@@ -101,7 +190,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
           <label>Unloading Location</label>
           <ComboBoxInput
             value={unloadingLocation}
-            onChange={setLoc}
+            onChange={changeUnloadingLocation}
             options={filteredUnloadingOptions}
             placeholder="Select or enter unloading location"
           />
@@ -132,6 +221,23 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             />
           </div>
         )}
+        {tripKmInputVisible && (
+          <div className="field" style={{ margin: 0 }}>
+            <label>Trip KM (One Way)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={tripKm}
+              onChange={(e) => {
+                setTripKm(e.target.value);
+                setTripKmEdited(true);
+              }}
+              title="One-way Trip KM; saved as a round-trip value for driver salary KM"
+            />
+            {defaultTripKm == null && <small>No matching route KM default</small>}
+          </div>
+        )}
         <div className="field" style={{ margin: 0 }}>
           <label>Date</label>
           <input
@@ -152,9 +258,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
               onChange={(e) => {
                 const checked = e.target.checked;
                 setIsDiverted(checked);
-                // Manual KM Divert only applies while diverted - clear the stale value once undone.
                 if (!checked) {
-                  setManualKmDivert('');
                   setDivertUnloadingLocation('');
                   setDivertDate('');
                 }
@@ -162,7 +266,13 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             />
           </div>
         </div>
-        <button className="btn" style={{ marginBottom: 1, whiteSpace: 'nowrap' }} disabled={(manualKmLoadRequired && manualKm === '') || (manualKmDivertRequired && manualKmDivert === '')}>Save</button>
+        <button
+          className="btn"
+          style={{ marginBottom: 1, whiteSpace: 'nowrap' }}
+          disabled={(manualKmLoadRequired && manualKm === '') || (manualKmDivertRequired && manualKmDivert === '')}
+        >
+          Save
+        </button>
       </div>
       {isDiverted && (
         <div className="divert-fields" style={{ marginTop: 12 }}>
@@ -176,18 +286,29 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
               required
             />
           </div>
-          {manualKmDivertVisible && (
+          {tripKmDivertVisible && (
             <div className="field">
-              <label>Manual KM Divert{manualKmDivertRequired ? ' (required)' : ''}</label>
-              <input
-                type="number"
-                min="0"
-                value={manualKmDivert}
-                onChange={(e) => setManualKmDivert(e.target.value)}
-                placeholder={manualKmDivertRequired ? 'Required' : 'Optional'}
-                title={`Enter KM between ${unloadingLocation || 'unloading location'} and ${divertUnloadingLocation || 'divert location'} (One Way)`}
-                required={manualKmDivertRequired}
-              />
+              {defaultDivertTripKm != null ? (
+                <>
+                  <label>Trip KM Divert (One Way)</label>
+                  <input type="number" value={defaultDivertTripKm / 2} readOnly />
+                </>
+              ) : (
+                <>
+                  <label htmlFor="manual-km-divert">Manual KM Divert (One Way) (Required)</label>
+                  <input
+                    id="manual-km-divert"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={manualKmDivert}
+                    onChange={(e) => setManualKmDivert(e.target.value)}
+                    placeholder="Required"
+                    title={`Enter KM between ${unloadingLocation || 'unloading location'} and ${divertUnloadingLocation || 'divert location'} (One Way)`}
+                    required
+                  />
+                </>
+              )}
             </div>
           )}
           <div className="field">

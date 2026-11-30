@@ -58,10 +58,8 @@ export default function TripDetail() {
   const hasUnloadingDetails = Boolean(trip.unloadingLocation && trip.unloadingDate);
   const hasTurnDetails = trip.turnNumber != null && trip.turnDate;
   const hasUnloadingTurnDetails = trip.unTurnNumber != null && trip.unTurnDate;
-  // Keep the editable Load Turn form (and its Manual KM Return field) visible whenever KM
-  // couldn't be resolved from the table, even if turn number/date were already saved, so it's
-  // never hidden behind the read-only "Load Turn Added" summary.
-  const manualKmMissingForClose = trip.corporationKmSource === 'manual_required' && trip.manualKmReturn == null;
+  // Keep the editable Load Turn form visible until all salary KM routes are resolvable.
+  const returnKmMissingForClose = trip.corporationKmSource === 'manual_required';
   const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
   const loadingDateText = formatDate(trip.loadingDate);
   const unloadingDateText = formatDate(trip.unloadingDate);
@@ -163,8 +161,8 @@ export default function TripDetail() {
           </div>
         </div>
         <div ref={sectionRef('turn')}>
-          {hasTurnDetails && !manualKmMissingForClose && <TurnDetailsSummary trip={trip} onEdit={() => setEditingTurnDetails(true)} />}
-          {(!hasTurnDetails || editingTurnDetails || manualKmMissingForClose) && (
+          {hasTurnDetails && !returnKmMissingForClose && <TurnDetailsSummary trip={trip} meta={meta} onEdit={() => setEditingTurnDetails(true)} />}
+          {(!hasTurnDetails || editingTurnDetails || returnKmMissingForClose) && (
             <TurnDetailsForm
               tripId={tripId}
               trip={trip}

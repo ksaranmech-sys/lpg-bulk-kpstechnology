@@ -54,7 +54,7 @@ function buildTripRow(trip, routeKmTable) {
   return {
     ...trip,
     balance: calculateTripBalance(trip),
-    corpKm: findRouteKm(routeKmTable, trip.loadingLocation, trip.unloadingLocation),
+    corpKm: trip.tripKmOverride ?? findRouteKm(routeKmTable, trip.loadingLocation, trip.unloadingLocation),
     corporationKm: corporationKm || 0,
     corporationKmSource,
     advanceTotal: (trip.driverAdvances || []).reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
@@ -322,7 +322,8 @@ function calculateSpecialTripCharges(trips, routeKmTable, lessThan200Charge = 0,
       String(row.loadingLocation || '').trim() === String(trip.loadingLocation || '').trim() &&
       String(row.unloadingLocation || '').trim() === String(trip.unloadingLocation || '').trim()
     ));
-    if (!route || !(Number(route.km) < 200)) return;
+    const routeKm = trip.tripKmOverride ?? Number(route?.km);
+    if (!route || !Number.isFinite(Number(routeKm)) || !(Number(routeKm) < 200)) return;
     const share = shareOf(trip);
     if (share <= 0) return;
     shortTripCount += 1;
@@ -491,7 +492,7 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
         'loadingLocation loadingDate unloadingLocation unloadingDate fillingOrderLocation turnDate unTurnDate closedAt status ' +
         'dieselEntries.filledAt dieselEntries.amount dieselEntries.volumeLitres dieselEntries.paymentMethod dieselEntries.odometerKm dieselEntries.loadingPointTankFill ' +
         'settlement.balance settlement.totalKm settlement.mileageKmPerLitre settlement.totalDieselLitres ' +
-        'driverAdvances loadingExpense parkingExpense turnExpense unloadingExpense rtoEntries otherExpenses manualKm manualKmDivert manualKmReturn ' +
+        'driverAdvances loadingExpense parkingExpense turnExpense unloadingExpense rtoEntries otherExpenses manualKm tripKmOverride manualKmDivert manualKmReturn ' +
         'isDiverted divertUnloadingLocation divertDate'
       )
       .sort('-loadingDate -closedAt')

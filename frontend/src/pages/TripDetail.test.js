@@ -251,6 +251,10 @@ test('shows Trip Income KM and Trip Income for admins between Load Turn Added an
   expect(card.textContent).toContain('18 t x 1044.9114');
   expect(card.textContent).toContain('Rate/KM/Ton - KA (18MT) - Oct-26');
   expect(card.textContent).toContain('62,551.50');
+  const kmTypeTable = Array.from(container.querySelectorAll('.trip-km-table'))
+    .find((table) => table.querySelector('th')?.textContent === 'KM Type');
+  expect(kmTypeTable.textContent).toContain('Driver KM');
+  expect(kmTypeTable.textContent).not.toContain('Manual KM');
   const tripRoute = container.querySelector('.trip-details-print-area .trip-overview-table').textContent;
   expect(tripRoute).toContain('17.5 t');
   expect(tripRoute).toContain('18 t');

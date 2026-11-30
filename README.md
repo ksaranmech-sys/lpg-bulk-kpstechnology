@@ -201,7 +201,7 @@ app automatically talks to the backend running on your PC (port 5001); set
 | POST/PATCH/DELETE | `/trips/:id/diesel[/:i]` | multipart: volume (> 5 L), total (> Rs 50 / L), odometer, photo, `lat`/`lng` (required) |
 | POST/PATCH | `/trips/:id/rto[/:i]` | multipart: amount, date, photo |
 | POST/PATCH/DELETE | `/trips/:id/other-expenses[/:i]` | multipart: description, amount, date, photo |
-| PATCH | `/trips/:id/loading` · `/unloading` · `/turn` · `/unloading-turn` | trip stages (`/unloading` requires `unloadingWeightTons` > 0) |
+| PATCH | `/trips/:id/loading` · `/unloading` · `/turn` · `/unloading-turn` | trip stages (`/unloading` requires `unloadingWeightTons` > 0; it shows route-table Trip KM values and requires one-way Manual KM Load/Divert entries when their route defaults are missing; it accepts a per-trip round-trip load KM override for driver salary and requires a Load Turn return KM from the table or a manual one-way value when no table default exists) |
 | POST | `/trips/:id/close` | close (settle) a trip |
 | GET / POST | `/trips/:id/report` · `/send-report` | settlement PDF / email it |
 | GET/POST/PATCH/DELETE | `/leaves[/:id]` | driver leave entries |

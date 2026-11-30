@@ -113,10 +113,12 @@ const tripSchema = new mongoose.Schema(
     // Manual fallback KM for the loading->unloading leg, used only when the route KM table
     // has no exact match for that leg.
     manualKm: { type: Number, default: null, min: 0 },
+    // Per-trip round-trip KM override for the loading->unloading route, used in driver salary KM.
+    tripKmOverride: { type: Number, default: null, min: 0 },
     // Manual fallback KM for the unloading->divertUnloading leg (divert case only), used only
     // when the route KM table has no exact match for that leg.
     manualKmDivert: { type: Number, default: null, min: 0 },
-    // Manual fallback KM for the fillingOrder->(divertUnloading or unloading) return leg, used
+    // Manual fallback KM for the fillingOrder->unloading return leg, used
     // only when the route KM table has no exact match for that leg.
     manualKmReturn: { type: Number, default: null, min: 0 },
     isDiverted: { type: Boolean, default: false },

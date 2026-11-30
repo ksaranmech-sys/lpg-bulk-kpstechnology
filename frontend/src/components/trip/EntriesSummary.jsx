@@ -245,9 +245,6 @@ export default function EntriesSummary({ trip, corporationKm, calculatedCorporat
                       </thead>
                       <tbody>
                         {[
-                          ...(trip.manualKm != null && trip.manualKm !== '' ? [['Manual KM Load', `${trip.manualKm} km (One Way)`, `${trip.loadingLocation || '-'} \u2192 ${trip.unloadingLocation || '-'}`]] : []),
-                          ...(trip.manualKmDivert != null && trip.manualKmDivert !== '' ? [['Manual KM Divert', `${trip.manualKmDivert} km (One Way)`, `${trip.unloadingLocation || '-'} \u2192 ${trip.divertUnloadingLocation || '-'}`]] : []),
-                          ...(trip.manualKmReturn != null && trip.manualKmReturn !== '' ? [['Manual KM Return', `${trip.manualKmReturn} km (One Way)`, `${trip.fillingOrderLocation || '-'} \u2192 ${(trip.isDiverted && trip.divertUnloadingLocation) ? trip.divertUnloadingLocation : (trip.unloadingLocation || '-')}`]] : []),
                           ['Driver KM', calculatedCorporationKm != null ? `${calculatedCorporationKm} km` : 'NA', null],
                         ].map(([label, value, locations]) => (
                           <tr key={label}>
