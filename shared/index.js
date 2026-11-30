@@ -16,3 +16,4 @@ export {
   formatAdvanceVerificationAmount,
   getAdvanceVerificationDateRange,
 } from './advanceVerificationData.js';
+export { buildTollVerificationRows } from './tollChargeData.js';

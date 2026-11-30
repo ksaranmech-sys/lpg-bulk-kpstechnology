@@ -94,7 +94,11 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         hideHeading
       />
 
-      <TollChargeCalculationSection />
+      <TollChargeCalculationSection
+        vehicles={vehicles}
+        selectedVehicleId={selectedVehicleId}
+        month={month}
+      />
     </section>
   );
 }

@@ -38,7 +38,7 @@ function response() {
   };
 }
 
-test('calculates document-only toll totals grouped by vehicle and date', async () => {
+test('returns toll transactions with dates and vehicle identifiers for trip matching', async () => {
   const req = {
     file: {
       originalname: 'toll-statement.csv',
@@ -57,12 +57,12 @@ test('calculates document-only toll totals grouped by vehicle and date', async (
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body, {
-    rows: [
-      { date: '2026-11-10', vehicleNumber: 'KA01AB1234', transactionCount: 2, amount: 145.75 },
-      { date: '2026-11-11', vehicleNumber: 'KA02CD5678', transactionCount: 1, amount: 80 },
-      { date: '2026-11-12', vehicleNumber: 'Unknown vehicle', transactionCount: 1, amount: 50 },
+    records: [
+      { date: '2026-11-10', amount: 120.5, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-11-10', amount: 25.25, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-11-11', amount: 80, vehicleNumber: 'KA02CD5678' },
+      { date: '2026-11-12', amount: 50 },
     ],
-    totals: { transactionCount: 4, amount: 275.75 },
   });
 });
 

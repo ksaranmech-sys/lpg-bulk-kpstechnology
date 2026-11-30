@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
+import { buildTollVerificationRows } from '@kps/shared';
 import { formatVerificationDate } from './dieselVerificationData';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
@@ -9,20 +10,67 @@ const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
 });
 
-function errorMessage(error) {
-  return error.response?.data?.error || 'Failed to calculate toll charges from this document.';
+function errorMessage(error, fallback = 'Failed to calculate toll charges from this document.') {
+  return error.response?.data?.error
+    || (error.name !== 'AxiosError' && error.message)
+    || fallback;
 }
 
-export default function TollChargeCalculationSection() {
+export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month }) {
   const [file, setFile] = useState(null);
-  const [result, setResult] = useState(null);
+  const [documentRecords, setDocumentRecords] = useState(null);
+  const [trips, setTrips] = useState([]);
+  const [tripsLoading, setTripsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tripError, setTripError] = useState('');
   const fileInputRef = useRef(null);
+
+  const vehicleId = selectedVehicleId
+    && vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
+    ? selectedVehicleId
+    : String(vehicles[0]?._id || '');
+  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(vehicleId));
+
+  useEffect(() => {
+    let active = true;
+    if (!vehicleId) {
+      setTrips([]);
+      setTripsLoading(false);
+      setTripError('');
+      return () => {
+        active = false;
+      };
+    }
+
+    setTrips([]);
+    setTripsLoading(true);
+    setTripError('');
+    api.listTripsForVehicle(vehicleId)
+      .then((response) => {
+        if (active) setTrips(response.data.trips || []);
+      })
+      .catch((requestError) => {
+        if (active) setTripError(errorMessage(requestError, 'Failed to load trips for toll calculation.'));
+      })
+      .finally(() => {
+        if (active) setTripsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [vehicleId]);
+
+  const rows = useMemo(() => (
+    documentRecords
+      ? buildTollVerificationRows(trips, month, documentRecords, selectedVehicle?.vehicleNumber)
+      : []
+  ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber]);
 
   function clearFile() {
     setFile(null);
-    setResult(null);
+    setDocumentRecords(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
@@ -32,10 +80,13 @@ export default function TollChargeCalculationSection() {
 
     setBusy(true);
     setError('');
-    setResult(null);
+    setDocumentRecords(null);
     try {
       const response = await api.calculateTollCharges(file);
-      setResult(response.data);
+      if (!Array.isArray(response.data.records)) {
+        throw new Error('The toll statement response did not contain transaction records.');
+      }
+      setDocumentRecords(response.data.records);
     } catch (requestError) {
       setError(errorMessage(requestError));
     } finally {
@@ -49,8 +100,8 @@ export default function TollChargeCalculationSection() {
         Toll Charge Calculation
       </h4>
       <p>
-        Upload a toll statement to total charges by vehicle and date. The document is processed
-        for this calculation only; no driver or trip records are changed.
+        Upload a toll statement to compare its charges with {selectedVehicle?.vehicleNumber || 'the selected vehicle'}&apos;s trips
+        for {month}. The document is processed for this calculation only; no driver or trip records are changed.
       </p>
       <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 260 }}>
@@ -63,7 +114,7 @@ export default function TollChargeCalculationSection() {
             required
             onChange={(event) => {
               setFile(event.target.files?.[0] || null);
-              setResult(null);
+              setDocumentRecords(null);
               setError('');
             }}
           />
@@ -83,31 +134,38 @@ export default function TollChargeCalculationSection() {
       </form>
 
       {error && <p className="error-text" role="alert">{error}</p>}
-      {result && (
+      {tripError && <p className="error-text" role="alert">{tripError}</p>}
+      {documentRecords && (
         <div className="toll-calculation-results" role="status" aria-live="polite">
-          <h5>Document totals</h5>
-          <p>
-            {result.totals.transactionCount} transactions · Total toll charges:{' '}
-            <strong>{tollAmountFormatter.format(result.totals.amount)}</strong>
-          </p>
-          {result.rows.length === 0 ? <p>No dated toll transactions were found.</p> : (
+          <h5>Trip comparison — {selectedVehicle?.vehicleNumber}</h5>
+          <small className="verification-comparison-note">
+            Document charges are summed from the previous trip&apos;s Load Turn date (inclusive) through the day before
+            the current trip&apos;s Load Turn date. A vehicle&apos;s first recorded trip starts from the earliest dated toll record.
+          </small>
+          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : rows.length === 0 ? (
+            <p>No trips found for this vehicle in {month}.</p>
+          ) : (
             <div className="verification-comparison-scroll">
               <table className="verification-comparison-table toll-calculation-table">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Vehicle Number</th>
-                    <th>Transactions</th>
-                    <th>Toll Charges</th>
+                    <th>S.No</th>
+                    <th>Loading</th>
+                    <th>Unloading</th>
+                    <th>Unloading Date</th>
+                    <th>Toll Calculation (Document)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {result.rows.map((row) => (
-                    <tr key={`${row.date}-${row.vehicleNumber}`}>
-                      <td data-label="Date">{formatVerificationDate(row.date)}</td>
-                      <td data-label="Vehicle Number">{row.vehicleNumber}</td>
-                      <td data-label="Transactions">{row.transactionCount}</td>
-                      <td data-label="Toll Charges">{tollAmountFormatter.format(row.amount)}</td>
+                  {rows.map((row, index) => (
+                    <tr key={row.id}>
+                      <td data-label="S.No">{index + 1}</td>
+                      <td data-label="Loading">{row.loading || '—'}</td>
+                      <td data-label="Unloading">{row.unloading || '—'}</td>
+                      <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
+                      <td data-label="Toll Calculation (Document)">
+                        {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
