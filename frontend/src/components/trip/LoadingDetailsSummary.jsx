@@ -8,7 +8,7 @@ export default function LoadingDetailsSummary({ trip, onEdit }) {
           <strong>{trip.loadingLocation || '-'}</strong>
         </span>
         <span style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 14, color: '#64748b' }}>
-          {trip.loadingDate ? new Date(trip.loadingDate).toLocaleDateString('en-IN') : '-'}
+          {trip.loadingDate ? new Date(trip.loadingDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}
         </span>
         {trip.loadingWeightTons != null && trip.loadingWeightTons !== '' && (
           <span style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 14 }}>

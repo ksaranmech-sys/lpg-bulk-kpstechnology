@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { formatDate, toDateInputValue } from '@kps/shared';
+import { toDateInputValue, toTimeInputValue } from '@kps/shared';
 import { api, errorMessage } from '../api';
-import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput } from '../ui';
+import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, TimeField } from '../ui';
 import { spacing } from '../theme';
 import { ButtonRow, LocationPicker, SummaryChips, trimText } from './common';
 
@@ -12,6 +12,7 @@ function TurnForm({ trip, meta, onCancel }) {
   const table = meta.routeKmTable || [];
   const [turnNumber, setTurnNumber] = useState(trip.turnNumber != null ? String(trip.turnNumber) : '');
   const [turnDate, setTurnDate] = useState(toDateInputValue(trip.turnDate) || '');
+  const [turnTime, setTurnTime] = useState(toTimeInputValue(trip.turnDate));
   const [fillingOrderLocation, setFillingOrderLocation] = useState(trip.fillingOrderLocation || '');
   const [manualKmReturn, setManualKmReturn] = useState(trip.manualKmReturn != null ? String(trip.manualKmReturn) : '');
   const [busy, setBusy] = useState(false);
@@ -43,7 +44,7 @@ function TurnForm({ trip, meta, onCancel }) {
   // Once a manual KM value has been saved, keep the field visible so it stays editable.
   const manualKmReturnVisible = manualKmReturnRequired || trip.manualKmReturn != null;
   const turnDateFloor = isDivertedReturn ? trip.divertDate : trip.unloadingDate;
-  const closeDisabled = missingCloseFields.length > 0 || (manualKmReturnRequired && manualKmReturn === '') || !turnNumber || !turnDate;
+  const closeDisabled = missingCloseFields.length > 0 || (manualKmReturnRequired && manualKmReturn === '') || !turnNumber || !turnDate || !turnTime;
 
   async function closeTrip() {
     setBusy(true);
@@ -51,7 +52,7 @@ function TurnForm({ trip, meta, onCancel }) {
     try {
       await api.setTurnDetails(trip._id, {
         turnNumber: Number(turnNumber),
-        turnDate,
+        turnDate: new Date(`${turnDate}T${turnTime}`).toISOString(),
         fillingOrderLocation: fillingOrderLocation || undefined,
         manualKmReturn: manualKmReturn === '' ? undefined : Number(manualKmReturn),
       });
@@ -102,6 +103,7 @@ function TurnForm({ trip, meta, onCancel }) {
       )}
       <Field label="Turn Number"><NumberInput value={turnNumber} onChangeText={setTurnNumber} keyboardType="number-pad" /></Field>
       <DateField label="Turn Date" value={turnDate} onChange={setTurnDate} min={toDateInputValue(turnDateFloor)} />
+      <TimeField label="Turn Time" value={turnTime} onChange={setTurnTime} />
       {missingCloseFields.length > 0 && (
         <ErrorText>{`Add ${missingCloseFields.join(', ')} before closing this trip.`}</ErrorText>
       )}
@@ -120,7 +122,7 @@ function TurnSummary({ trip, onEdit }) {
       <SummaryChips
         items={[
           { label: 'Turn', value: String(trip.turnNumber) },
-          { value: formatDate(trip.turnDate), muted: true },
+          { value: trip.turnDate ? new Date(trip.turnDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-', muted: true },
           trip.fillingOrderLocation && { label: 'Filling order', value: trip.fillingOrderLocation },
           hasManualKmReturn && { label: 'Manual KM Return', value: `${trip.manualKmReturn} km` },
         ]}

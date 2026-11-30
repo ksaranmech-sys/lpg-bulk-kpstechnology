@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { formatDate, toDateInputValue } from '@kps/shared';
+import { toDateInputValue, toTimeInputValue } from '@kps/shared';
 import { api, assetToUploadFile, errorMessage } from '../api';
-import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker } from '../ui';
+import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker, TimeField } from '../ui';
 import { spacing } from '../theme';
 import { ButtonRow, LocationPicker, SummaryChips } from './common';
 
 function LoadingForm({ trip, meta, onSaved, onCancel }) {
   const [loadingLocation, setLocation] = useState(trip.loadingLocation || '');
   const [loadingDate, setDate] = useState(toDateInputValue(trip.loadingDate) || '');
+  const [loadingTime, setTime] = useState(toTimeInputValue(trip.loadingDate));
   const [loadingWeightTons, setLoadingWeightTons] = useState(trip.loadingWeightTons != null ? String(trip.loadingWeightTons) : '');
   const [cleanerExpense, setCleanerExpense] = useState(trip.loadingExpense ? String(trip.loadingExpense) : '');
   const [turn, setTurn] = useState(trip.turnExpense ? String(trip.turnExpense) : '');
@@ -31,7 +32,7 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
         trip._id,
         {
           loadingLocation,
-          loadingDate,
+          loadingDate: new Date(`${loadingDate}T${loadingTime}`).toISOString(),
           loadingWeightTons: loadingWeightTons === '' ? null : Number(loadingWeightTons),
           loadingExpense: Number(cleanerExpense || 0),
           turnExpense: Number(turn || 0),
@@ -59,13 +60,14 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
         placeholder="Select or enter loading location"
       />
       <DateField label="Date of Loading" value={loadingDate} onChange={setDate} min={toDateInputValue(trip.entryMinDate)} />
+      <TimeField label="Time of Loading" value={loadingTime} onChange={setTime} />
       <Field label="Loading Weight (tons) *"><NumberInput value={loadingWeightTons} onChangeText={setLoadingWeightTons} placeholder="e.g. 17.8" /></Field>
       <Field label="Loading Cleaner Expense (Rs)"><NumberInput value={cleanerExpense} onChangeText={setCleanerExpense} /></Field>
       <Field label="Turn (Rs)"><NumberInput value={turn} onChangeText={setTurn} /></Field>
       <Field label="Parking (Rs)"><NumberInput value={parking} onChangeText={setParking} /></Field>
       <PhotoPicker label="Parking Photo" asset={photo} onChange={setPhoto} />
       <ButtonRow>
-        <Button title="Save" onPress={submit} loading={busy} disabled={!loadingDate} style={{ flex: 1 }} />
+        <Button title="Save" onPress={submit} loading={busy} disabled={!loadingDate || !loadingTime} style={{ flex: 1 }} />
         {onCancel && <Button title="Cancel" variant="secondary" onPress={onCancel} disabled={busy} style={{ flex: 1 }} />}
       </ButtonRow>
     </View>
@@ -78,7 +80,7 @@ function LoadingSummary({ trip, onEdit }) {
       <SummaryChips
         items={[
           { value: trip.loadingLocation || '-' },
-          { value: trip.loadingDate ? formatDate(trip.loadingDate) : '-', muted: true },
+          { value: trip.loadingDate ? new Date(trip.loadingDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-', muted: true },
           { label: 'Cleaner', value: `Rs ${trip.loadingExpense || 0}` },
           { label: 'Turn', value: `Rs ${trip.turnExpense || 0}` },
           { label: 'Parking', value: `Rs ${trip.parkingExpense || 0}` },

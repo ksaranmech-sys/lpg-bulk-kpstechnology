@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { toDateInputValue } from '@kps/shared';
+import { toDateTimeLocalInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
 export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   const [loadingLocation, setLocation] = useState(trip.loadingLocation || '');
-  const [loadingDate, setDate] = useState(trip.loadingDate ? new Date(trip.loadingDate).toISOString().slice(0, 10) : '');
+  const [loadingDate, setDate] = useState(toDateTimeLocalInputValue(trip.loadingDate));
   const [loadingWeightTons, setLoadingWeightTons] = useState(trip.loadingWeightTons != null ? String(trip.loadingWeightTons) : '');
   const [cleanerExpense, setCleanerExpense] = useState(trip.loadingExpense || '');
   const [turn, setTurn] = useState(trip.turnExpense || '');
@@ -26,7 +26,7 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
         tripId,
         {
           loadingLocation,
-          loadingDate,
+          loadingDate: new Date(loadingDate).toISOString(),
           loadingWeightTons: loadingWeightTons === '' ? null : Number(loadingWeightTons),
           loadingExpense: Number(cleanerExpense || 0),
           turnExpense: Number(turn || 0),
@@ -55,8 +55,15 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
           />
         </div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Date of Loading</label>
-          <input type="date" value={loadingDate} onChange={(e) => setDate(e.target.value)} min={toDateInputValue(trip.entryMinDate)} required />
+          <label>Date &amp; Time of Loading</label>
+          <input
+            type="datetime-local"
+            step="900"
+            value={loadingDate}
+            onChange={(e) => setDate(e.target.value)}
+            min={trip.entryMinDate ? toDateTimeLocalInputValue(trip.entryMinDate) : undefined}
+            required
+          />
         </div>
         <div className="field" style={{ margin: 0 }}>
           <label>Loading Weight (tons) *</label>

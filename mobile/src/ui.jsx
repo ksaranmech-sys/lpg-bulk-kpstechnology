@@ -87,6 +87,39 @@ export function DateField({
   );
 }
 
+export function TimeField({ label, value, onChange, placeholder = 'Select time', fieldStyle, inputStyle, textStyle }) {
+  const [open, setOpen] = useState(false);
+  const [hours, minutes] = (value || '').split(':').map(Number);
+  const date = new Date();
+  if (Number.isInteger(hours) && Number.isInteger(minutes)) date.setHours(hours, minutes, 0, 0);
+  return (
+    <Field label={label} style={fieldStyle}>
+      <Pressable style={[styles.input, inputStyle]} onPress={() => setOpen(true)}>
+        <Text style={[{ color: value ? colors.ink : '#94a3b8' }, textStyle]}>{value || placeholder}</Text>
+      </Pressable>
+      {open && (
+        <DateTimePicker
+          value={date}
+          mode="time"
+          minuteInterval={15}
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(event, selected) => {
+            setOpen(Platform.OS === 'ios');
+            if (event.type === 'set' && selected) {
+              const snappedTime = new Date(selected);
+              snappedTime.setMinutes(Math.round(snappedTime.getMinutes() / 15) * 15, 0, 0);
+              onChange(`${String(snappedTime.getHours()).padStart(2, '0')}:${String(snappedTime.getMinutes()).padStart(2, '0')}`);
+            }
+          }}
+        />
+      )}
+      {open && Platform.OS === 'ios' && (
+        <Button title="Done" variant="secondary" onPress={() => setOpen(false)} style={{ marginTop: spacing.sm }} />
+      )}
+    </Field>
+  );
+}
+
 export function Select({ label, value, options, onChange, placeholder = 'Select...', dropdown = false }) {
   const [open, setOpen] = useState(false);
   if (dropdown) {

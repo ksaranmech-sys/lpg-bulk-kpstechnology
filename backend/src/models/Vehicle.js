@@ -11,7 +11,7 @@ const reminderDocumentSchema = new mongoose.Schema(
 
 const tyrePositionSchema = new mongoose.Schema(
   {
-    position: { type: Number, required: true, min: 1, max: 7 },
+    position: { type: Number, required: true, min: 1, max: 9 },
     tyreNumber: { type: String, trim: true, maxlength: 50, default: '' },
     tyreNumber2: { type: String, trim: true, maxlength: 50, default: '' },
     installedOdometerKm: { type: Number, min: 0, default: null },
@@ -55,7 +55,7 @@ const vehicleSchema = new mongoose.Schema(
     lastKnownOdometer: { type: Number, default: null },
     tyres: {
       type: [tyrePositionSchema],
-      default: () => Array.from({ length: 7 }, (_, index) => ({ position: index + 1 })),
+      default: () => Array.from({ length: 9 }, (_, index) => ({ position: index + 1 })),
     },
     maintenanceComponents: { type: [maintenanceComponentSchema], default: [] },
     warrantyDetails: { type: [warrantyDetailSchema], default: [] },

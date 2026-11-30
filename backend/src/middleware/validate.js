@@ -210,7 +210,7 @@ const rules = {
       .isFloat({ min: 0 }).withMessage('startOdometerKm must be a non-negative number'),
   ]),
   updateVehicleTyres: validate([
-    body('tyres').isArray({ min: 7, max: 7 }).withMessage('Exactly 7 tyre positions are required')
+    body('tyres').isArray({ min: 9, max: 9 }).withMessage('Exactly 9 tyre positions are required')
       .bail()
       .custom((tyres) => {
         const positions = new Set();
@@ -221,7 +221,7 @@ const rules = {
           const odometer = tyre?.installedOdometerKm;
           const manualMileage = tyre?.manualMileageKm;
           const expectedMileage = tyre?.expectedMileageKm;
-          if (!Number.isInteger(position) || position < 1 || position > 7 || positions.has(position)) return false;
+          if (!Number.isInteger(position) || position < 1 || position > 9 || positions.has(position)) return false;
           if (typeof tyreNumber !== 'string' || tyreNumber.trim().length > 50) return false;
           if (typeof tyreNumber2 !== 'string' || tyreNumber2.trim().length > 50) return false;
           if (odometer !== null && odometer !== undefined && odometer !== ''
@@ -232,7 +232,7 @@ const rules = {
             && (!Number.isFinite(Number(expectedMileage)) || Number(expectedMileage) < 0)) return false;
           positions.add(position);
         }
-        return positions.size === 7;
+        return positions.size === 9;
       })
       .withMessage('Each tyre position must include a valid tyre number and odometer value'),
   ]),

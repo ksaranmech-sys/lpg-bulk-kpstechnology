@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toDateTimeLocalInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
 export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
   const navigate = useNavigate();
   const [turnNumber, setTurnNumber] = useState(trip.turnNumber != null ? String(trip.turnNumber) : '');
-  const [turnDate, setTurnDate] = useState(trip.turnDate ? new Date(trip.turnDate).toISOString().slice(0, 10) : '');
+  const [turnDate, setTurnDate] = useState(toDateTimeLocalInputValue(trip.turnDate));
   const [fillingOrderLocation, setFillingOrderLocation] = useState(trip.fillingOrderLocation || '');
   const [manualKmReturn, setManualKmReturn] = useState(trip.manualKmReturn != null ? String(trip.manualKmReturn) : '');
   const [error, setError] = useState('');
@@ -21,6 +22,7 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
   // unloading location for diverted trips, or the primary unloading location otherwise.
   const isDivertedReturn = Boolean(trip.isDiverted && trip.divertUnloadingLocation);
   const returnTargetLocation = isDivertedReturn ? trip.divertUnloadingLocation : trip.unloadingLocation;
+  const turnDateFloor = isDivertedReturn ? trip.divertDate : trip.unloadingDate;
   const hasReturnLegInTable = (meta.routeKmTable || []).some((row) => (
     String(row?.loadingLocation || '').trim() === String(fillingOrderLocation || '').trim() &&
     String(row?.unloadingLocation || '').trim() === String(returnTargetLocation || '').trim()
@@ -57,7 +59,7 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
     try {
       await api.setTurnDetails(tripId, {
         turnNumber: Number(turnNumber),
-        turnDate,
+        turnDate: new Date(turnDate).toISOString(),
         fillingOrderLocation: fillingOrderLocation || undefined,
         manualKmReturn: manualKmReturn === '' ? undefined : Number(manualKmReturn),
       });
@@ -102,15 +104,13 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
           <input type="number" min="0" step="1" value={turnNumber} onChange={(e) => setTurnNumber(e.target.value)} required />
         </div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Turn Date</label>
+          <label>Turn Date &amp; Time</label>
           <input
-            type="date"
+            type="datetime-local"
+            step="900"
             value={turnDate}
             onChange={(e) => setTurnDate(e.target.value)}
-            min={(() => {
-              const floor = (trip.isDiverted && trip.divertUnloadingLocation) ? trip.divertDate : trip.unloadingDate;
-              return floor ? new Date(floor).toISOString().slice(0, 10) : undefined;
-            })()}
+            min={turnDateFloor ? toDateTimeLocalInputValue(turnDateFloor) : undefined}
             required
           />
         </div>

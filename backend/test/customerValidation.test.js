@@ -155,8 +155,8 @@ test('trip start odometer is optional but must be non-negative when provided', a
   assert.equal((await run(rules.createTrip, { startOdometerKm: -1 }))?.field, 'startOdometerKm');
 });
 
-test('vehicle tyre updates require exactly seven valid positions', async () => {
-  const tyres = Array.from({ length: 7 }, (_, index) => ({
+test('vehicle tyre updates require exactly nine valid positions', async () => {
+  const tyres = Array.from({ length: 9 }, (_, index) => ({
     position: index + 1,
     tyreNumber: `T-${index + 1}`,
     tyreNumber2: `T2-${index + 1}`,
@@ -179,10 +179,10 @@ test('vehicle tyre updates require exactly seven valid positions', async () => {
   )) }))?.field, 'tyres');
 });
 
-test('vehicles initialize seven tyre positions', () => {
+test('vehicles initialize nine tyre positions', () => {
   const vehicle = new Vehicle({ customer: '507f1f77bcf86cd799439011', vehicleNumber: 'KA01AB1234' });
-  assert.equal(vehicle.tyres.length, 7);
-  assert.deepEqual(vehicle.tyres.map((tyre) => tyre.position), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(vehicle.tyres.length, 9);
+  assert.deepEqual(vehicle.tyres.map((tyre) => tyre.position), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.deepEqual(vehicle.warrantyDetails, []);
 });
 

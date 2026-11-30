@@ -101,10 +101,12 @@ export const VEHICLE_TYRE_POSITIONS = Object.freeze([
   'Front Tyre',
   'Right Center',
   'Left Center',
-  'Front Right Running',
-  'Front Left Running',
-  'Rear Right Running',
-  'Rear Left Running',
+  '1Axle Right',
+  '1Axle Left',
+  '2Axle Right',
+  '2Axle left',
+  '3Axle Right',
+  '3Axle Left',
 ]);
 
 export const VEHICLE_TYRE_POSITION_OPTIONS = Object.freeze(

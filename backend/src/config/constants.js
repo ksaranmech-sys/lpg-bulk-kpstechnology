@@ -167,10 +167,12 @@ const VEHICLE_TYRE_POSITIONS = [
   'Front Tyre',
   'Right Center',
   'Left Center',
-  'Front Right Running',
-  'Front Left Running',
-  'Rear Right Running',
-  'Rear Left Running',
+  '1Axle Right',
+  '1Axle Left',
+  '2Axle Right',
+  '2Axle left',
+  '3Axle Right',
+  '3Axle Left',
 ];
 // Monthly Income cut-off per vehicle corporation: a month's income includes unloadings up to this
 // day of the NEXT month (BPC: 1-5 Oct still count in September). Corporations not listed (IOC,

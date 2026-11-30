@@ -58,6 +58,24 @@ export function toDateInputValue(value) {
   return `${year}-${month}-${day}`;
 }
 
+export function toDateTimeLocalInputValue(value) {
+  if (!value) return '';
+  const legacyDate = String(value).match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.000)?Z)?$/);
+  if (legacyDate) return `${legacyDate[1]}T00:00`;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+export function toTimeInputValue(value) {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.000)?Z)?$/.test(String(value))) return '00:00';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 // Whole days from today until `date` (negative when already past).
 export function daysUntil(date, today = new Date()) {
   return Math.ceil((startOfDay(date) - startOfDay(today)) / DAY_MS);

@@ -5,7 +5,7 @@ import * as api from '../../api/api';
 const MAX_MILEAGE_DIGITS = 7;
 
 function tyreRows(tyres = []) {
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: 9 }, (_, index) => {
     const tyre = tyres.find((entry) => Number(entry.position) === index + 1) || {};
     return {
       position: index + 1,

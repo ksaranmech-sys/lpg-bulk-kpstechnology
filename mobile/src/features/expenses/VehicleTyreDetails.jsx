@@ -8,7 +8,7 @@ import { spacing } from '../../theme';
 const compactInputStyle = { paddingHorizontal: spacing.xs, paddingVertical: 6, fontSize: 13, minHeight: 36 };
 
 function tyreRows(tyres = []) {
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: 9 }, (_, index) => {
     const tyre = tyres.find((entry) => Number(entry.position) === index + 1) || {};
     return {
       position: index + 1,

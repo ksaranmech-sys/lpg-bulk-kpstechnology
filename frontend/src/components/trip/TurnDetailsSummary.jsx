@@ -8,7 +8,7 @@ export default function TurnDetailsSummary({ trip, onEdit }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <span style={chip}><span style={{ color: '#64748b' }}>Turn</span> <strong>{trip.turnNumber}</strong></span>
-          <span style={{ ...chip, color: '#64748b' }}>{new Date(trip.turnDate).toLocaleDateString('en-IN')}</span>
+          <span style={{ ...chip, color: '#64748b' }}>{new Date(trip.turnDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
           {trip.fillingOrderLocation && (
             <span style={chip}><span style={{ color: '#64748b' }}>Filling order</span> <strong>{trip.fillingOrderLocation}</strong></span>
           )}

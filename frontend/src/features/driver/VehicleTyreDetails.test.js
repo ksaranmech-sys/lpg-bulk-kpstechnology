@@ -29,7 +29,7 @@ test('renders tyre details as a bordered table with labeled inputs for each posi
   expect(table.querySelectorAll('thead th')).toHaveLength(5);
   expect(table.querySelector('thead').textContent).toContain('Installed ODO (km)');
   expect(table.querySelector('thead').textContent).not.toContain('Installed Odometer');
-  expect(table.querySelectorAll('tbody tr')).toHaveLength(7);
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(9);
   expect(table.querySelector('tbody th[scope="row"]').textContent).toBe('Front Tyre');
   expect(container.querySelector('[aria-label="Tyre Number 1 for Front Tyre"]').value).toBe('TYRE-001');
   expect(container.querySelector('[aria-label="Tyre Number 2 for Front Tyre"]')).not.toBeNull();
@@ -45,7 +45,7 @@ test('renders tyre details as a bordered table with labeled inputs for each posi
     expect(input.maxLength).toBe(7);
     expect(input.inputMode).toBe('numeric');
   });
-  expect(container.querySelectorAll('.tyre-details-input')).toHaveLength(35);
+  expect(container.querySelectorAll('.tyre-details-input')).toHaveLength(45);
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
