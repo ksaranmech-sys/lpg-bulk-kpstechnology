@@ -25,7 +25,15 @@ test('monthly income edits update trip weight and per-leg overrides', async () =
   try {
     await updateCustomerMonthlyIncomeRow({
       params: { customerId: 'customer-1', tripId: 'trip-1' },
-      body: { leg: 'load', loadingWeightTons: 17.5, shortageOverride: 250, recoveryExtra: -100 },
+      body: {
+        leg: 'load',
+        loadingWeightTons: 17.5,
+        incomeKmOverride: 600,
+        incomeRateOverride: 4.5,
+        tdsOverride: 500,
+        shortageOverride: 250,
+        recoveryExtra: -100,
+      },
     }, response);
   } finally {
     Trip.findOne = originalFindOne;
@@ -34,6 +42,21 @@ test('monthly income edits update trip weight and per-leg overrides', async () =
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body, { success: true });
   assert.equal(trip.loadingWeightTons, 17.5);
+  assert.deepEqual(trip.incomeAdjustments.map((entry) => ({
+    leg: entry.leg,
+    incomeKmOverride: entry.incomeKmOverride,
+    incomeRateOverride: entry.incomeRateOverride,
+    tdsOverride: entry.tdsOverride,
+    shortageOverride: entry.shortageOverride,
+    recoveryExtra: entry.recoveryExtra,
+  })), [{
+    leg: 'load',
+    incomeKmOverride: 600,
+    incomeRateOverride: 4.5,
+    tdsOverride: 500,
+    shortageOverride: 250,
+    recoveryExtra: -100,
+  }]);
   assert.deepEqual(trip.incomeAdjustments.map((entry) => ({
     leg: entry.leg,
     shortageOverride: entry.shortageOverride,

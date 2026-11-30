@@ -73,6 +73,9 @@ const otherExpenseSchema = new mongoose.Schema(
 const incomeAdjustmentSchema = new mongoose.Schema(
   {
     leg: { type: String, enum: ['load', 'divert'], required: true },
+    incomeKmOverride: { type: Number, min: 0.01, default: null },
+    incomeRateOverride: { type: Number, min: 0, default: null },
+    tdsOverride: { type: Number, min: 0, default: null },
     shortageOverride: { type: Number, min: 0, default: null },
     recoveryExtra: { type: Number, default: 0 },
   },

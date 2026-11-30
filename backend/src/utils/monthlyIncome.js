@@ -4,9 +4,10 @@
 // Load leg belongs to the month of its Unloading date; a diverted trip's Divert leg belongs to
 // the month of its Divert (new unloading) date, so the two legs may be billed in different
 // months. Each row carries that leg's income:
-//   TDS    = Trip Income x 2%
+//   TDS    = Trip Income x 2%, unless an admin has saved a per-leg TDS override
 //   Diesel = (Trip Income - TDS) x 40%
 //   Amount = (Trip Income - TDS) x 60% - Shortage + Recovery/Extra adjustment
+// An admin may override a leg's income KM; Trip Income is recalculated with that distance.
 // Shortage is weight loss above 40 kg times the configured Rs/Kg rate, reported only on the Load
 // leg to avoid double-counting diverted trips.
 // The month cut-off depends on the vehicle's corporation (Vehicle.corporation): IOC / HPC bill
@@ -59,9 +60,9 @@ function monthBounds(month) {
   return { start: new Date(`${month}-01T00:00:00${IST_OFFSET}`), end: new Date(`${next}-01T00:00:00${IST_OFFSET}`) };
 }
 
-function splitIncome(income, shortage = 0, recoveryExtra = 0) {
+function splitIncome(income, shortage = 0, recoveryExtra = 0, tdsOverride = null) {
   if (!Number.isFinite(income)) return { tds: null, diesel: null, amount: null };
-  const tds = round2(income * TDS_RATE);
+  const tds = Number.isFinite(tdsOverride) ? round2(tdsOverride) : round2(income * TDS_RATE);
   const net = income - tds;
   const shortageAmount = Number.isFinite(shortage) ? shortage : 0;
   const adjustment = Number.isFinite(recoveryExtra) ? recoveryExtra : 0;
@@ -176,6 +177,7 @@ function unloadingRows(trip, income, shortageRatePerKg) {
       ? Number(adjustment.shortageOverride)
       : calculatedShortage;
     const recoveryExtra = Number.isFinite(adjustment?.recoveryExtra) ? adjustment.recoveryExtra : 0;
+    const tdsOverride = Number.isFinite(adjustment?.tdsOverride) ? adjustment.tdsOverride : null;
     return {
       ...base,
       leg: leg?.leg || 'load',
@@ -190,7 +192,7 @@ function unloadingRows(trip, income, shortageRatePerKg) {
       tripIncome: legIncome,
       shortage,
       recoveryExtra,
-      ...splitIncome(legIncome, shortage ?? 0, recoveryExtra),
+      ...splitIncome(legIncome, shortage ?? 0, recoveryExtra, tdsOverride),
     };
   };
 

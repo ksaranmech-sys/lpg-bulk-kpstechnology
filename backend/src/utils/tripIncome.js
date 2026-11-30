@@ -1,7 +1,8 @@
 // Trip Income shown to admins on the single-trip page.
 //
 // Trip Income KM (per leg, round trip): the KM table value for the leg, or the manual one-way KM
-// for that leg x 2 when the route is not in the table. A diverted trip has two legs:
+// for that leg x 2 when the route is not in the table. A monthly-income KM override takes
+// precedence for that leg. A diverted trip has two legs:
 //   load   = loadingLocation -> unloadingLocation          (manualKm)
 //   divert = unloadingLocation -> divertUnloadingLocation  (manualKmDivert)
 //
@@ -154,12 +155,19 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = (id) => rateTabl
   } else {
     errors.push('Loading and unloading locations are required to calculate Trip Income KM.');
   }
-  legs.forEach((leg) => {
+  const adjustedLegs = legs.map((leg) => {
+    const adjustment = (trip.incomeAdjustments || []).find((entry) => entry.leg === leg.leg);
+    if (!Number.isFinite(adjustment?.incomeKmOverride)) return leg;
+    return { ...leg, km: adjustment.incomeKmOverride, kmSource: 'income_override' };
+  });
+  adjustedLegs.forEach((leg) => {
     if (leg.km == null) {
       errors.push(`${leg.from} \u2192 ${leg.to} is not in the KM table and no Manual KM ${leg.leg === 'divert' ? 'Divert' : 'Load'} is entered.`);
     }
   });
-  const totalKm = legs.length && legs.every((leg) => leg.km != null) ? legs.reduce((sum, leg) => sum + leg.km, 0) : null;
+  const totalKm = adjustedLegs.length && adjustedLegs.every((leg) => leg.km != null)
+    ? adjustedLegs.reduce((sum, leg) => sum + leg.km, 0)
+    : null;
 
   const parseWeight = (value) => {
     if (value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) <= 0) return null;
@@ -189,13 +197,27 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = (id) => rateTabl
   const month = tripMonth(trip || {});
   const mangaloreBase = isMangaloreBaseLoading(loadingLocation);
 
-  const pricedLegs = legs.map((leg) => computeLegIncome({
-    leg,
-    rateTable,
-    month,
-    weightTons: weightTons != null && unloadingWeightTons != null ? weightTons : null,
-    mangaloreBase: leg.leg === 'load' && mangaloreBase,
-  }));
+  const pricedLegs = adjustedLegs.map((leg) => {
+    const computedLeg = computeLegIncome({
+      leg,
+      rateTable,
+      month,
+      weightTons: weightTons != null && unloadingWeightTons != null ? weightTons : null,
+      mangaloreBase: leg.leg === 'load' && mangaloreBase,
+    });
+    const adjustment = (trip.incomeAdjustments || []).find((entry) => entry.leg === leg.leg);
+    if (!Number.isFinite(adjustment?.incomeRateOverride)) return computedLeg;
+
+    const type = computedLeg.type || (leg.km <= RATE_TABLE_BAND_MAX_KM
+      ? 'band'
+      : leg.leg === 'load' && mangaloreBase ? 'mangalore-451' : 'normal-451');
+    const income = leg.km == null || weightTons == null || unloadingWeightTons == null
+      ? null
+      : type === 'band'
+        ? round2(weightTons * adjustment.incomeRateOverride)
+        : round2(weightTons * leg.km * adjustment.incomeRateOverride);
+    return { ...computedLeg, type, rate: adjustment.incomeRateOverride, income };
+  });
   const totalIncome = pricedLegs.length && pricedLegs.every((leg) => leg.income != null)
     ? round2(pricedLegs.reduce((sum, leg) => sum + leg.income, 0))
     : null;

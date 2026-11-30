@@ -153,6 +153,7 @@ test('IOC and HPC months are billed in two halves (1-15, 16-end); BPC and others
 test('TDS is 2% of income, and diesel/amount shares apply to the remaining 98%', () => {
   assert.deepEqual(monthlyIncome.splitIncome(10000), { tds: 200, diesel: 3920, amount: 5880 });
   assert.deepEqual(monthlyIncome.splitIncome(10000, 800), { tds: 200, diesel: 3920, amount: 5080 });
+  assert.deepEqual(monthlyIncome.splitIncome(10000, 800, 0, 500), { tds: 500, diesel: 3800, amount: 4900 });
   assert.deepEqual(monthlyIncome.splitIncome(null), { tds: null, diesel: null, amount: null });
 });
 
@@ -214,7 +215,7 @@ test('income rows expose KM and rate and apply per-leg shortage overrides and si
     manualKmDivert: 100,
     divertDate: new Date('2026-09-04T09:00:00Z'),
     incomeAdjustments: [
-      { leg: 'load', shortageOverride: 250, recoveryExtra: 80 },
+      { leg: 'load', incomeKmOverride: 130, incomeRateOverride: 700, tdsOverride: 500, shortageOverride: 250, recoveryExtra: 80 },
       { leg: 'divert', recoveryExtra: -30 },
     ],
   };
@@ -226,16 +227,34 @@ test('income rows expose KM and rate and apply per-leg shortage overrides and si
   const loadRow = rows.find((row) => row.leg === 'load');
   const divertRow = rows.find((row) => row.leg === 'divert');
 
-  assert.equal(loadRow.incomeKm, 120);
-  assert.ok(Number.isFinite(loadRow.incomeRate));
+  assert.equal(loadRow.incomeKm, 130);
+  assert.equal(loadRow.incomeRate, 700);
+  assert.equal(loadRow.tripIncome, Math.round(18.2 * 700 * 100) / 100);
+  assert.equal(loadRow.tds, 500);
+  assert.equal(loadRow.diesel, Math.round((loadRow.tripIncome - 500) * 0.4 * 100) / 100);
   assert.equal(loadRow.shortage, 250);
   assert.equal(loadRow.recoveryExtra, 80);
-  assert.equal(loadRow.amount, Math.round((loadRow.tripIncome * 0.98 * 0.6 - 250 + 80) * 100) / 100);
+  assert.equal(loadRow.amount, Math.round(((loadRow.tripIncome - 500) * 0.6 - 250 + 80) * 100) / 100);
   assert.equal(divertRow.incomeKm, 200);
   assert.equal(divertRow.shortage, null);
   assert.equal(divertRow.recoveryExtra, -30);
   assert.equal(divertRow.amount, Math.round((divertRow.tripIncome * 0.98 * 0.6 - 30) * 100) / 100);
   assert.equal(result.totals.recoveryExtra, 50);
+});
+
+test('KM override recalculates income for distance-based Mangalore rates', () => {
+  const trip = {
+    ...trips[1],
+    incomeAdjustments: [{ leg: 'load', incomeKmOverride: 600, incomeRateOverride: 4.5 }],
+  };
+  const result = monthlyIncome.buildMonthlyIncome([trip], '2026-09', routeKmTable, opts);
+  const row = result.groups[0].periods[0].states[0].rows[0];
+
+  assert.equal(row.incomeKm, 600);
+  assert.equal(row.incomeRateLabel, '451 Mangalore base');
+  assert.equal(row.incomeRate, 4.5);
+  assert.equal(row.tripIncome, Math.round(trip.loadingWeightTons * row.incomeKm * 4.5 * 100) / 100);
+  assert.equal(row.tds, Math.round(row.tripIncome * 0.02 * 100) / 100);
 });
 
 test('month helpers: default is the previous month; future months are rejected', () => {

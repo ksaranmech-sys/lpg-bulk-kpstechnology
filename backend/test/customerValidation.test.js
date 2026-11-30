@@ -43,6 +43,9 @@ test('monthly income row edits validate weight, shortage overrides, and signed r
   assert.equal(await run(rules.incomeRowUpdate, {
     leg: 'load',
     loadingWeightTons: 17.5,
+    incomeKmOverride: 600,
+    incomeRateOverride: 4.5,
+    tdsOverride: 500,
     shortageOverride: 250,
     recoveryExtra: -100,
   }, params), null);
@@ -55,6 +58,18 @@ test('monthly income row edits validate weight, shortage overrides, and signed r
     recoveryExtra: 50,
     unexpected: true,
   }, params))?.field, 'leg');
+  assert.equal((await run(rules.incomeRowUpdate, {
+    leg: 'load',
+    incomeKmOverride: 0,
+  }, params))?.field, 'incomeKmOverride');
+  assert.equal((await run(rules.incomeRowUpdate, {
+    leg: 'load',
+    tdsOverride: -1,
+  }, params))?.field, 'tdsOverride');
+  assert.equal((await run(rules.incomeRowUpdate, {
+    leg: 'load',
+    incomeRateOverride: -1,
+  }, params))?.field, 'incomeRateOverride');
 });
 
 test('usernames may contain hyphens but no other special characters', async () => {

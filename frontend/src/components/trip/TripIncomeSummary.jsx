@@ -26,6 +26,7 @@ function formatRateMonth(rateMonth) {
 function kmSourceText(leg) {
   if (leg.kmSource === 'km_table') return 'KM table';
   if (leg.kmSource === 'manual') return `Manual KM ${leg.leg === 'divert' ? 'Divert' : 'Load'} ${leg.manualOneWayKm} km x 2`;
+  if (leg.kmSource === 'income_override') return 'Monthly income override';
   return 'Not available';
 }
 

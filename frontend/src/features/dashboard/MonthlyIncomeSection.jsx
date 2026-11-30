@@ -49,8 +49,11 @@ function incomeNumberText(value) {
 
 function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
   const loadingWeight = draft?.loadingWeightTons ?? incomeNumberText(row.loadingWeightTons);
+  const incomeKm = draft?.incomeKm ?? incomeNumberText(row.incomeKm);
+  const incomeRate = draft?.incomeRate ?? incomeNumberText(row.incomeRate);
   const shortage = draft?.shortage ?? incomeNumberText(row.shortage);
   const recoveryExtra = draft?.recoveryExtra ?? incomeNumberText(row.recoveryExtra ?? 0);
+  const tds = draft?.tds ?? incomeNumberText(row.tds);
   return (
     <tr>
       <td className="num" style={right}>{row.sNo}</td>
@@ -91,10 +94,39 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
           : '-'}</span>
       </td>
       <td style={cell}>{row.unloadingDate ? formatDateLong(row.unloadingDate) : '-'}</td>
-      <td className="num" style={right}>{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</td>
       <td className="num" style={right}>
-        {row.incomeRateLabel && <div style={{ fontSize: 11 }}>{row.incomeRateLabel}</div>}
-        {Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`KM for income for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            min="0.01"
+            max="1000000"
+            step="0.01"
+            value={incomeKm}
+            disabled={saving}
+            onChange={(event) => onDraftChange(row, 'incomeKm', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : <span className="no-print">{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</span>}
+        <span className="print-only">{Number.isFinite(row.incomeKm) ? formatMoneyNumber(row.incomeKm) : '-'}</span>
+      </td>
+      <td className="num" style={right}>
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`Rate used for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            min="0"
+            max="1000000000"
+            step="0.0001"
+            value={incomeRate}
+            disabled={saving}
+            onChange={(event) => onDraftChange(row, 'incomeRate', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : <span className="no-print">{Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}</span>}
+        <span className="print-only">{Number.isFinite(row.incomeRate) ? formatMoneyNumber(row.incomeRate) : '-'}</span>
       </td>
       <td className="num" style={right}>
         {formatMoneyNumber(row.tripIncome)}
@@ -133,7 +165,23 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
         ) : <span className="no-print">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>}
         <span className="print-only">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>
       </td>
-      <td className="num" style={right}>{formatMoney(row.tds)}</td>
+      <td className="num" style={right}>
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`TDS for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            min="0"
+            max="1000000000"
+            step="0.01"
+            value={tds}
+            disabled={saving || !Number.isFinite(row.tripIncome)}
+            onChange={(event) => onDraftChange(row, 'tds', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : <span className="no-print">{formatMoney(row.tds)}</span>}
+        <span className="print-only">{formatMoney(row.tds)}</span>
+      </td>
       <td className="num" style={right}>{formatMoney(row.diesel)}</td>
       <td className="num" style={right}>{formatMoney(row.amount)}</td>
     </tr>
@@ -340,8 +388,11 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     const draft = drafts[`${row.tripId}-${row.leg}`];
     return draft && (
       draft.loadingWeightTons !== incomeNumberText(row.loadingWeightTons)
+      || draft.incomeKm !== incomeNumberText(row.incomeKm)
+      || draft.incomeRate !== incomeNumberText(row.incomeRate)
       || draft.shortage !== incomeNumberText(row.shortage)
       || draft.recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0)
+      || draft.tds !== incomeNumberText(row.tds)
     );
   });
 
@@ -355,8 +406,11 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         const key = `${item.tripId}-${item.leg}`;
         const draft = next[key] || {
           loadingWeightTons: incomeNumberText(item.loadingWeightTons),
+          incomeKm: incomeNumberText(item.incomeKm),
+          incomeRate: incomeNumberText(item.incomeRate),
           shortage: incomeNumberText(item.shortage),
           recoveryExtra: incomeNumberText(item.recoveryExtra ?? 0),
+          tds: incomeNumberText(item.tds),
         };
         next[key] = { ...draft, [field]: value };
       });
@@ -379,6 +433,22 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         }
         changes.loadingWeightTons = value;
       }
+      if (draft.incomeKm !== incomeNumberText(row.incomeKm)) {
+        const value = draft.incomeKm === '' ? null : Number(draft.incomeKm);
+        if (value !== null && (!Number.isFinite(value) || value <= 0)) {
+          setSaveError(`KM for income for ${row.vehicleNumber} must be greater than 0.`);
+          return;
+        }
+        changes.incomeKmOverride = value;
+      }
+      if (draft.incomeRate !== incomeNumberText(row.incomeRate)) {
+        const value = draft.incomeRate === '' ? null : Number(draft.incomeRate);
+        if (value !== null && (!Number.isFinite(value) || value < 0)) {
+          setSaveError(`Rate used for ${row.vehicleNumber} must be non-negative.`);
+          return;
+        }
+        changes.incomeRateOverride = value;
+      }
       if (draft.shortage !== incomeNumberText(row.shortage)) {
         const value = draft.shortage === '' ? null : Number(draft.shortage);
         if (value !== null && (!Number.isFinite(value) || value < 0)) {
@@ -394,6 +464,14 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           return;
         }
         changes.recoveryExtra = value;
+      }
+      if (draft.tds !== incomeNumberText(row.tds)) {
+        const value = draft.tds === '' ? null : Number(draft.tds);
+        if (value !== null && (!Number.isFinite(value) || value < 0)) {
+          setSaveError(`TDS for ${row.vehicleNumber} must be non-negative.`);
+          return;
+        }
+        changes.tdsOverride = value;
       }
       if (Object.keys(changes).length > 1) updates.push({ row, changes });
     }

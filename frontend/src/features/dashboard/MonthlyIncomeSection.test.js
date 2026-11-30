@@ -157,12 +157,13 @@ test('shows last month by default, split by vehicle corporation then route corpo
     'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery / Extra', 'TDS', 'Diesel', 'Amount',
   ]);
   expect(ka.querySelector('thead').textContent).not.toMatch(/loss above 40|trip income x|\(trip income - tds\)/i);
+  expect(ka.textContent).not.toMatch(/451 Mangalore base|0~50 KM/i);
   const kaRows = Array.from(ka.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => (
     td.querySelector('.no-print')?.textContent || td.textContent
   )));
   expect(kaRows[0]).toEqual([
     '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05 Sept 2026', '18 t', '07 Sept 2026',
-    '76.00', 'Rate label3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00',
+    '76.00', '3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00',
   ]);
   expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780']);
   expect(kaRows[1].slice(1).join('')).not.toContain('₹');
@@ -299,7 +300,7 @@ test('one monthly edit/save control applies edits across all report rows', async
     row({ tripId: 't2', vehicleNumber: 'KA01AA0002', loadingWeightTons: 20, shortage: 0, recoveryExtra: 0 }),
   ];
   const updatedRows = [
-    row({ loadingWeightTons: 17.5, shortage: 160, recoveryExtra: 300 }),
+    row({ loadingWeightTons: 17.5, incomeKm: 80, incomeRate: 4.5, tds: 300, shortage: 160, recoveryExtra: 300 }),
     row({ tripId: 't2', vehicleNumber: 'KA01AA0002', loadingWeightTons: 20, shortage: 0, recoveryExtra: -50 }),
   ];
   api.getCustomerMonthlyIncome
@@ -313,8 +314,11 @@ test('one monthly edit/save control applies edits across all report rows', async
   const tableRows = container.querySelectorAll('.income-trip-table tbody tr');
   const tableRow = tableRows[0];
   await setInputValue(tableRow.querySelector('[aria-label="Load weight for KA01AA0001 load"]'), '17.5');
+  await setInputValue(tableRow.querySelector('[aria-label="KM for income for KA01AA0001 load"]'), '80');
+  await setInputValue(tableRow.querySelector('[aria-label="Rate used for KA01AA0001 load"]'), '4.5');
   await setInputValue(tableRow.querySelector('[aria-label="Shortage for KA01AA0001 load"]'), '160');
   await setInputValue(tableRow.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]'), '300');
+  await setInputValue(tableRow.querySelector('[aria-label="TDS for KA01AA0001 load"]'), '300');
   await setInputValue(tableRows[1].querySelector('[aria-label="Recovery or Extra for KA01AA0002 load"]'), '-50');
   await act(async () => {
     container.querySelector('[data-testid="income-save-month"]').click();
@@ -325,8 +329,11 @@ test('one monthly edit/save control applies edits across all report rows', async
   expect(api.updateCustomerMonthlyIncomeRow).toHaveBeenCalledWith('c1', 't1', {
     leg: 'load',
     loadingWeightTons: 17.5,
+    incomeKmOverride: 80,
+    incomeRateOverride: 4.5,
     shortageOverride: 160,
     recoveryExtra: 300,
+    tdsOverride: 300,
   });
   expect(api.updateCustomerMonthlyIncomeRow).toHaveBeenCalledWith('c1', 't2', {
     leg: 'load',
@@ -337,8 +344,11 @@ test('one monthly edit/save control applies edits across all report rows', async
   expect(container.querySelector('[data-testid="income-edit-month"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="income-save-month"]')).toBeNull();
   expect(container.querySelector('tbody tr td:nth-child(6) .no-print').textContent).toBe('17.5 t');
+  expect(container.querySelector('tbody tr td:nth-child(8) .no-print').textContent).toBe('80.00');
+  expect(container.querySelector('tbody tr td:nth-child(9) .no-print').textContent).toBe('4.50');
   expect(container.querySelector('tbody tr td:nth-child(11) .no-print').textContent).toBe('160.00');
   expect(container.querySelector('tbody tr td:nth-child(12) .no-print').textContent).toBe('300.00');
+  expect(container.querySelector('tbody tr td:nth-child(13) .no-print').textContent).toBe('300.00');
   expect(container.querySelectorAll('.income-trip-table tbody tr')[1].querySelector('td:nth-child(12) .no-print').textContent).toBe('-50.00');
   await unmount();
 });

@@ -25,7 +25,15 @@ async function getCustomerMonthlyIncome(req, res) {
 // PATCH /api/v1/customers/:customerId/income/:tripId
 async function updateCustomerMonthlyIncomeRow(req, res) {
   const { customerId, tripId } = req.params;
-  const { leg, loadingWeightTons, shortageOverride, recoveryExtra } = req.body;
+  const {
+    leg,
+    loadingWeightTons,
+    incomeKmOverride,
+    incomeRateOverride,
+    tdsOverride,
+    shortageOverride,
+    recoveryExtra,
+  } = req.body;
   const trip = await Trip.findOne({ _id: tripId, customer: customerId });
   if (!trip) return res.status(404).json({ error: 'Trip not found' });
   if (leg === 'divert' && !(trip.isDiverted && trip.divertUnloadingLocation && trip.divertDate)) {
@@ -33,11 +41,20 @@ async function updateCustomerMonthlyIncomeRow(req, res) {
   }
 
   if (loadingWeightTons !== undefined) trip.loadingWeightTons = Number(loadingWeightTons);
-  if (shortageOverride !== undefined || recoveryExtra !== undefined) {
+  if ([incomeKmOverride, incomeRateOverride, tdsOverride, shortageOverride, recoveryExtra].some((value) => value !== undefined)) {
     let adjustment = trip.incomeAdjustments.find((entry) => entry.leg === leg);
     if (!adjustment) {
       trip.incomeAdjustments.push({ leg });
       adjustment = trip.incomeAdjustments.find((entry) => entry.leg === leg);
+    }
+    if (incomeKmOverride !== undefined) {
+      adjustment.incomeKmOverride = incomeKmOverride == null ? null : Number(incomeKmOverride);
+    }
+    if (incomeRateOverride !== undefined) {
+      adjustment.incomeRateOverride = incomeRateOverride == null ? null : Number(incomeRateOverride);
+    }
+    if (tdsOverride !== undefined) {
+      adjustment.tdsOverride = tdsOverride == null ? null : Number(tdsOverride);
     }
     if (shortageOverride !== undefined) {
       adjustment.shortageOverride = shortageOverride == null ? null : Number(shortageOverride);
