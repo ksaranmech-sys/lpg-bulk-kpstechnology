@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EMPTY_DRIVER_FORM } from '@kps/shared';
+import { currentMonth, EMPTY_DRIVER_FORM } from '@kps/shared';
 import * as api from '../../api/api';
 import AddDriverForm from './AddDriverForm';
 import DriverEditForm from './DriverEditForm';
@@ -16,6 +16,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   const [selectedDrivers, setSelectedDrivers] = useState([]);
   const [showAddDriverForm, setShowAddDriverForm] = useState(false);
   const [reactivatingId, setReactivatingId] = useState('');
+  const [activeMonth, setActiveMonth] = useState(currentMonth);
 
   async function addDriver(e) {
     e.preventDefault();
@@ -213,19 +214,25 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   }
 
   const customerVehicles = customerData?.vehicles || vehicles;
+  const monthStart = new Date(`${activeMonth}-01T00:00:00.000Z`);
+  const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+  const activeMonthDrivers = driverUsers.filter((driver) => {
+    const joiningDate = driver.joiningDate ? new Date(driver.joiningDate) : null;
+    const resigningDate = driver.resigningDate ? new Date(driver.resigningDate) : null;
+    if (
+      (joiningDate && Number.isNaN(joiningDate.getTime())) ||
+      (resigningDate && Number.isNaN(resigningDate.getTime()))
+    ) return false;
+
+    return (!joiningDate || joiningDate <= monthEnd) && (!resigningDate || resigningDate >= monthStart);
+  });
   // One row per driver: vehicles can carry several drivers (one per date range) and drivers
   // can exist without a vehicle, so every driver is listed either under a vehicle or at the end.
   const vehicleIds = new Set(customerVehicles.map((vehicle) => String(vehicle._id)));
-  const driversForVehicle = (vehicleId) => driverUsers
+  const driversForVehicle = (vehicleId) => activeMonthDrivers
     .filter((entry) => String(entry.vehicle) === String(vehicleId))
     .sort((a, b) => new Date(a.joiningDate || 0) - new Date(b.joiningDate || 0));
-  const unassignedDrivers = driverUsers.filter((entry) => !entry.vehicle || !vehicleIds.has(String(entry.vehicle)));
-  const isDriverAssignedToday = (driver) => {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (driver.joiningDate && new Date(driver.joiningDate) > today) return false;
-    if (driver.resigningDate && new Date(driver.resigningDate) < today) return false;
-    return true;
-  };
+  const unassignedDrivers = activeMonthDrivers.filter((entry) => !entry.vehicle || !vehicleIds.has(String(entry.vehicle)));
   const formatJoiningDate = (driver) => (
     driver.joiningDate ? new Date(driver.joiningDate).toLocaleDateString('en-IN') : 'Joining date not set'
   );
@@ -253,9 +260,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
             {reactivatingId === String(driver.id || driver._id) ? 'Reactivating...' : 'Reactivate'}
           </button>
         </>
-      ) : driver.vehicle && !isDriverAssignedToday(driver) && (
-        <span style={{ marginLeft: 6, fontSize: 11, color: '#8a6d1f' }}>(not current)</span>
-      )}
+      ) : null}
       <span className="driver-list-driver-details" style={{ fontSize: 12, color: '#666' }}>
         {driver.mobileNumber || 'No phone'} (Joining Date: {formatJoiningDate(driver)})
       </span>
@@ -264,7 +269,22 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
 
   return (
     <div className={embedded ? '' : 'card customer-admin-driver-list'} style={embedded ? undefined : { marginTop: 24 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle & Driver List</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <h3 className="section-title" style={{ marginTop: 0, marginBottom: 0 }}>Vehicle & Driver List</h3>
+        <input
+          aria-label="Active drivers month"
+          type="month"
+          value={activeMonth}
+          max={currentMonth()}
+          onChange={(event) => {
+            if (!event.target.value) return;
+            setActiveMonth(event.target.value);
+            setSelectedDrivers([]);
+            setDriverEditId('');
+          }}
+          style={{ maxWidth: 170 }}
+        />
+      </div>
       <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
         {customerVehicles.length === 0 && unassignedDrivers.length === 0 ? (
           <p>No vehicles or drivers found.</p>
