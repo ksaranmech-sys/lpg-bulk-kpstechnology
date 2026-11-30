@@ -47,57 +47,10 @@ function incomeNumberText(value) {
   return value == null ? '' : String(value);
 }
 
-function IncomeTableRow({ row, onSaveRow, saving }) {
-  const [loadingWeight, setLoadingWeight] = useState(incomeNumberText(row.loadingWeightTons));
-  const [shortage, setShortage] = useState(incomeNumberText(row.shortage));
-  const [recoveryExtra, setRecoveryExtra] = useState(incomeNumberText(row.recoveryExtra ?? 0));
-  const [rowError, setRowError] = useState('');
-
-  useEffect(() => {
-    setLoadingWeight(incomeNumberText(row.loadingWeightTons));
-    setShortage(incomeNumberText(row.shortage));
-    setRecoveryExtra(incomeNumberText(row.recoveryExtra ?? 0));
-  }, [row.loadingWeightTons, row.shortage, row.recoveryExtra]);
-
-  const weightChanged = loadingWeight !== incomeNumberText(row.loadingWeightTons);
-  const shortageChanged = shortage !== incomeNumberText(row.shortage);
-  const recoveryChanged = recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0);
-  const hasChanges = weightChanged || shortageChanged || recoveryChanged;
-
-  async function save() {
-    const changes = { leg: row.leg };
-    if (weightChanged) {
-      const value = Number(loadingWeight);
-      if (!Number.isFinite(value) || value <= 0) {
-        setRowError('Load weight must be greater than 0.');
-        return;
-      }
-      changes.loadingWeightTons = value;
-    }
-    if (shortageChanged) {
-      const value = shortage === '' ? null : Number(shortage);
-      if (value !== null && (!Number.isFinite(value) || value < 0)) {
-        setRowError('Shortage must be non-negative.');
-        return;
-      }
-      changes.shortageOverride = value;
-    }
-    if (recoveryChanged) {
-      const value = recoveryExtra === '' ? 0 : Number(recoveryExtra);
-      if (!Number.isFinite(value)) {
-        setRowError('Recovery / Extra must be a valid number.');
-        return;
-      }
-      changes.recoveryExtra = value;
-    }
-    setRowError('');
-    try {
-      await onSaveRow(row, changes);
-    } catch (err) {
-      setRowError(err.response?.data?.error || 'Failed to save income changes.');
-    }
-  }
-
+function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
+  const loadingWeight = draft?.loadingWeightTons ?? incomeNumberText(row.loadingWeightTons);
+  const shortage = draft?.shortage ?? incomeNumberText(row.shortage);
+  const recoveryExtra = draft?.recoveryExtra ?? incomeNumberText(row.recoveryExtra ?? 0);
   return (
     <tr>
       <td className="num" style={right}>{row.sNo}</td>
@@ -116,16 +69,23 @@ function IncomeTableRow({ row, onSaveRow, saving }) {
       </td>
       <td style={cell}>{row.loadingDate ? formatDateLong(row.loadingDate) : '-'}</td>
       <td style={cell}>
-        <input
-          className="no-print"
-          aria-label={`Load weight for ${row.vehicleNumber} ${row.leg}`}
-          type="number"
-          min="0.01"
-          step="0.01"
-          value={loadingWeight}
-          onChange={(event) => setLoadingWeight(event.target.value)}
-          style={incomeInputStyle}
-        />
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`Load weight for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={loadingWeight}
+            disabled={saving}
+            onChange={(event) => onDraftChange(row, 'loadingWeightTons', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : (
+          <span className="no-print">{Number.isFinite(row.loadingWeightTons)
+            ? `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(row.loadingWeightTons)} t`
+            : '-'}</span>
+        )}
         <span className="print-only">{Number.isFinite(row.loadingWeightTons)
           ? `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(row.loadingWeightTons)} t`
           : '-'}</span>
@@ -143,45 +103,45 @@ function IncomeTableRow({ row, onSaveRow, saving }) {
         )}
       </td>
       <td className="num" style={right}>
-        <input
-          className="no-print"
-          aria-label={`Shortage for ${row.vehicleNumber} ${row.leg}`}
-          type="number"
-          min="0"
-          step="0.01"
-          value={shortage}
-          onChange={(event) => setShortage(event.target.value)}
-          style={incomeInputStyle}
-        />
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`Shortage for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            min="0"
+            step="0.01"
+            value={shortage}
+            disabled={saving}
+            onChange={(event) => onDraftChange(row, 'shortage', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : <span className="no-print">{formatMoney(row.shortage)}</span>}
         <span className="print-only">{formatMoney(row.shortage)}</span>
       </td>
       <td className="num" style={right}>
-        <input
-          className="no-print"
-          aria-label={`Recovery or Extra for ${row.vehicleNumber} ${row.leg}`}
-          type="number"
-          step="0.01"
-          value={recoveryExtra}
-          onChange={(event) => setRecoveryExtra(event.target.value)}
-          style={incomeInputStyle}
-        />
+        {editing ? (
+          <input
+            className="no-print"
+            aria-label={`Recovery or Extra for ${row.vehicleNumber} ${row.leg}`}
+            type="number"
+            step="0.01"
+            value={recoveryExtra}
+            disabled={saving}
+            onChange={(event) => onDraftChange(row, 'recoveryExtra', event.target.value)}
+            style={incomeInputStyle}
+          />
+        ) : <span className="no-print">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>}
         <span className="print-only">{formatMoneyNumber(row.recoveryExtra ?? 0)}</span>
       </td>
       <td className="num" style={right}>{formatMoney(row.tds)}</td>
       <td className="num" style={right}>{formatMoney(row.diesel)}</td>
       <td className="num" style={right}>{formatMoney(row.amount)}</td>
-      <td style={cell}>
-        <button type="button" className="btn secondary no-print" onClick={save} disabled={!hasChanges || saving}>
-          {saving ? 'Saving...' : 'Save'}
-        </button>
-        {rowError && <div className="error-text no-print" role="alert">{rowError}</div>}
-      </td>
     </tr>
   );
 }
 
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
-function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
+function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange }) {
   const { rows, totals } = group;
   const routeNote = group.corporations?.length ? ` (${group.corporations.join(', ')} routes)` : '';
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
@@ -194,7 +154,7 @@ function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
       <div style={{ overflowX: 'auto' }}>
         <table className="trip-km-table income-trip-table" style={{ width: '100%', minWidth: 1600, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
           <colgroup>
-            {[3, 7, 8, 8, 7, 7, 7, 5, 5, 8, 7, 7, 5, 6, 7, 3].map((width, index) => (
+            {[3, 7, 8, 8, 7, 7, 7, 5, 5, 8, 7, 8, 5, 6, 9].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -215,7 +175,6 @@ function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
               <th style={{ ...right, fontSize: 12 }}>TDS</th>
               <th style={{ ...right, fontSize: 12 }}>Diesel</th>
               <th style={{ ...right, fontSize: 12 }}>Amount</th>
-              <th className="no-print" style={head}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -223,8 +182,10 @@ function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
               <IncomeTableRow
                 key={`${row.tripId}-${row.leg}`}
                 row={row}
-                onSaveRow={onSaveRow}
-                saving={savingRowKey === `${row.tripId}-${row.leg}`}
+                draft={drafts[`${row.tripId}-${row.leg}`]}
+                editing={editing}
+                saving={saving}
+                onDraftChange={onDraftChange}
               />
             ))}
             <tr>
@@ -240,7 +201,6 @@ function IncomeTable({ vehicleCorporation, group, onSaveRow, savingRowKey }) {
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.tds)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.diesel)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.amount)}</td>
-              <td className="no-print" style={cell} />
             </tr>
           </tbody>
         </table>
@@ -280,7 +240,7 @@ function TotalsTable({ label, sub, totals, strong }) {
 
 // One billing period of a vehicle corporation: IOC / HPC have "1 - 15" and "16 - 30" blocks,
 // everyone else a single block covering the whole (cut-off adjusted) month.
-function PeriodBlock({ group, period, monthLabel, onSaveRow, savingRowKey }) {
+function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange }) {
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
   return (
     <div
@@ -298,8 +258,10 @@ function PeriodBlock({ group, period, monthLabel, onSaveRow, savingRowKey }) {
           key={state.corporation || state.state}
           vehicleCorporation={`${group.vehicleCorporation}-${period.key}`}
           group={state}
-          onSaveRow={onSaveRow}
-          savingRowKey={savingRowKey}
+          drafts={drafts}
+          editing={editing}
+          saving={saving}
+          onDraftChange={onDraftChange}
         />
       ))}
       {period.states.length > 1 && (
@@ -311,7 +273,7 @@ function PeriodBlock({ group, period, monthLabel, onSaveRow, savingRowKey }) {
 
 // Main split: one block per vehicle corporation (IOC, BPC, HPC, ...), then per billing period,
 // then a table per KM-table route corporation.
-function CorporationBlock({ group, monthLabel, onSaveRow, savingRowKey }) {
+function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftChange }) {
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
@@ -326,8 +288,10 @@ function CorporationBlock({ group, monthLabel, onSaveRow, savingRowKey }) {
           group={group}
           period={period}
           monthLabel={monthLabel}
-          onSaveRow={onSaveRow}
-          savingRowKey={savingRowKey}
+          drafts={drafts}
+          editing={editing}
+          saving={saving}
+          onDraftChange={onDraftChange}
         />
       ))}
       {group.periods.length > 1 && (
@@ -350,10 +314,15 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [savingRowKey, setSavingRowKey] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [drafts, setDrafts] = useState({});
 
   useEffect(() => {
     if (!customerId || !month) return undefined;
+    setEditing(false);
+    setDrafts({});
+    setSaveError('');
     let cancelled = false;
     setLoading(true);
     setError('');
@@ -364,20 +333,98 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     return () => { cancelled = true; };
   }, [customerId, month]);
 
-  async function saveIncomeRow(row, changes) {
-    const rowKey = `${row.tripId}-${row.leg}`;
-    setSavingRowKey(rowKey);
+  const incomeRows = income
+    ? income.groups.flatMap((group) => group.periods.flatMap((period) => period.states.flatMap((state) => state.rows)))
+    : [];
+  const hasDraftChanges = incomeRows.some((row) => {
+    const draft = drafts[`${row.tripId}-${row.leg}`];
+    return draft && (
+      draft.loadingWeightTons !== incomeNumberText(row.loadingWeightTons)
+      || draft.shortage !== incomeNumberText(row.shortage)
+      || draft.recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0)
+    );
+  });
+
+  function updateIncomeDraft(row, field, value) {
+    const affectedRows = field === 'loadingWeightTons'
+      ? incomeRows.filter((item) => item.tripId === row.tripId)
+      : [row];
+    setDrafts((current) => {
+      const next = { ...current };
+      affectedRows.forEach((item) => {
+        const key = `${item.tripId}-${item.leg}`;
+        const draft = next[key] || {
+          loadingWeightTons: incomeNumberText(item.loadingWeightTons),
+          shortage: incomeNumberText(item.shortage),
+          recoveryExtra: incomeNumberText(item.recoveryExtra ?? 0),
+        };
+        next[key] = { ...draft, [field]: value };
+      });
+      return next;
+    });
+    setSaveError('');
+  }
+
+  async function saveMonthlyIncome() {
+    const updates = [];
+    for (const row of incomeRows) {
+      const draft = drafts[`${row.tripId}-${row.leg}`];
+      if (!draft) continue;
+      const changes = { leg: row.leg };
+      if (draft.loadingWeightTons !== incomeNumberText(row.loadingWeightTons)) {
+        const value = Number(draft.loadingWeightTons);
+        if (!Number.isFinite(value) || value <= 0) {
+          setSaveError(`Load weight for ${row.vehicleNumber} must be greater than 0.`);
+          return;
+        }
+        changes.loadingWeightTons = value;
+      }
+      if (draft.shortage !== incomeNumberText(row.shortage)) {
+        const value = draft.shortage === '' ? null : Number(draft.shortage);
+        if (value !== null && (!Number.isFinite(value) || value < 0)) {
+          setSaveError(`Shortage for ${row.vehicleNumber} must be non-negative.`);
+          return;
+        }
+        changes.shortageOverride = value;
+      }
+      if (draft.recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0)) {
+        const value = draft.recoveryExtra === '' ? 0 : Number(draft.recoveryExtra);
+        if (!Number.isFinite(value)) {
+          setSaveError(`Recovery / Extra for ${row.vehicleNumber} must be a valid number.`);
+          return;
+        }
+        changes.recoveryExtra = value;
+      }
+      if (Object.keys(changes).length > 1) updates.push({ row, changes });
+    }
+
+    if (!updates.length) {
+      setEditing(false);
+      setDrafts({});
+      return;
+    }
+
+    setSaving(true);
     setSaveError('');
     try {
-      await api.updateCustomerMonthlyIncomeRow(customerId, row.tripId, changes);
+      for (const { row, changes } of updates) {
+        await api.updateCustomerMonthlyIncomeRow(customerId, row.tripId, changes);
+      }
       const response = await api.getCustomerMonthlyIncome(customerId, month);
       setIncome(response.data);
+      setEditing(false);
+      setDrafts({});
     } catch (err) {
       setSaveError(err.response?.data?.error || 'Failed to save monthly income changes');
-      throw err;
     } finally {
-      setSavingRowKey('');
+      setSaving(false);
     }
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+    setDrafts({});
+    setSaveError('');
   }
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
@@ -387,6 +434,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       type="button"
       className={`btn ${month === key ? '' : 'secondary'}`}
       onClick={() => setMonth(key)}
+      disabled={editing || saving}
       style={{ padding: '6px 12px', fontSize: 13 }}
     >
       {formatMonthLabel(key)}
@@ -558,11 +606,46 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         <h3 className="section-title" style={{ marginTop: 0 }}>Monthly Income ({formatMonthLabel(month)}){isArchivedMonth ? ' - Archived' : ''}</h3>
         <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {recentMonthKeys.map(monthButton)}
+          {incomeRows.length > 0 && (editing ? (
+            <>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={cancelEditing}
+                disabled={saving}
+                data-testid="income-cancel-edit"
+                style={{ padding: '6px 12px', fontSize: 13 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={saveMonthlyIncome}
+                disabled={!hasDraftChanges || saving}
+                data-testid="income-save-month"
+                style={{ padding: '6px 12px', fontSize: 13 }}
+              >
+                {saving ? 'Saving...' : 'Save changes'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setEditing(true)}
+              disabled={loading}
+              data-testid="income-edit-month"
+              style={{ padding: '6px 12px', fontSize: 13 }}
+            >
+              Edit
+            </button>
+          ))}
           <button
             type="button"
             className="btn secondary"
             onClick={printIncome}
-            disabled={loading || !income || income.groups.length === 0}
+            disabled={loading || editing || !income || income.groups.length === 0}
             title="Print / Save as PDF (A4 landscape)"
             style={{ padding: '6px 12px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
@@ -597,8 +680,10 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           key={group.vehicleCorporation}
           group={group}
           monthLabel={formatMonthLabel(month)}
-          onSaveRow={saveIncomeRow}
-          savingRowKey={savingRowKey}
+          drafts={drafts}
+          editing={editing}
+          saving={saving}
+          onDraftChange={updateIncomeDraft}
         />
       ))}
       {!loading && !error && income && income.groups.length > 1 && (
@@ -619,6 +704,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
             setShowArchive((current) => !current);
             if (showArchive && isArchivedMonth) setMonth(recentLast);
           }}
+          disabled={editing || saving}
         >
           {showArchive ? 'Hide archived income' : 'View archived income'}
         </button>
@@ -630,6 +716,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
               type="month"
               value={month}
               max={currentMonth()}
+              disabled={editing || saving}
               onChange={(event) => event.target.value && setMonth(event.target.value)}
             />
           </div>

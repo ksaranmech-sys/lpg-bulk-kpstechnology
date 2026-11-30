@@ -154,27 +154,34 @@ test('shows last month by default, split by vehicle corporation then route corpo
   const headers = Array.from(ka.querySelectorAll('thead th')).map((th) => th.textContent);
   expect(headers).toEqual([
     'S.No', 'Vehicle Number', 'Loading location', 'Unloading location', 'Loading date', 'Load weight (tons)', 'Unloading date',
-    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery / Extra', 'TDS', 'Diesel', 'Amount', 'Actions',
+    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery / Extra', 'TDS', 'Diesel', 'Amount',
   ]);
   expect(ka.querySelector('thead').textContent).not.toMatch(/loss above 40|trip income x|\(trip income - tds\)/i);
-  const kaRows = Array.from(ka.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent));
+  const kaRows = Array.from(ka.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => (
+    td.querySelector('.no-print')?.textContent || td.textContent
+  )));
   expect(kaRows[0]).toEqual([
     '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05 Sept 2026', '18 t', '07 Sept 2026',
-    '76.00', 'Rate label3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00', 'Save',
+    '76.00', 'Rate label3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00',
   ]);
-  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780', '']);
+  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780']);
   expect(kaRows[1].slice(1).join('')).not.toContain('₹');
   expect(ka.querySelector('tbody tr td a').getAttribute('href')).toBe('/trips/t1');
   expect(ka.querySelector('tbody tr td:nth-child(2)').textContent).not.toContain('IOC');
-  expect(ka.querySelector('[aria-label="Load weight for KA01AA0001 load"]').value).toBe('18');
-  expect(ka.querySelector('[aria-label="Shortage for KA01AA0001 load"]').value).toBe('100');
-  expect(ka.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]').value).toBe('0');
+  expect(ka.querySelector('[aria-label="Load weight for KA01AA0001 load"]')).toBeNull();
+  expect(ka.querySelector('tbody tr td:nth-child(6) .no-print').textContent).toBe('18 t');
+  expect(ka.querySelector('tbody tr td:nth-child(11) .no-print').textContent).toBe('100.00');
+  expect(ka.querySelector('tbody tr td:nth-child(12) .no-print').textContent).toBe('0.00');
+  expect(container.querySelectorAll('[data-testid="income-edit-month"]')).toHaveLength(1);
+  expect(container.querySelectorAll('[data-testid="income-save-month"]')).toHaveLength(0);
 
   expect(tn.textContent).toContain('NA');
   expect(tn.textContent).toContain('Loading weight (tons) is required');
   expect(tn.textContent).toContain('1 unloading(s) without income not included');
   const divertRow = Array.from(tn.querySelectorAll('tbody tr'))[1];
-  const divertCells = Array.from(divertRow.querySelectorAll('td')).map((td) => td.textContent);
+  const divertCells = Array.from(divertRow.querySelectorAll('td')).map((td) => (
+    td.querySelector('.no-print')?.textContent || td.textContent
+  ));
   expect(divertCells[1]).toBe('TN01BB0002');
   expect(divertCells[2]).toBe('Chengalpattu');
   expect(divertCells[3]).toBe('SalemDivert (new unloading)');
@@ -264,19 +271,20 @@ test('the three most recent completed months are one click away; older months ar
   await unmount();
 });
 
-test('saves editable loading weight, shortage, and signed recovery/extra adjustments', async () => {
-  const report = (incomeRow) => {
+test('one monthly edit/save control applies edits across all report rows', async () => {
+  const report = (incomeRows) => {
+    const sum = (field) => incomeRows.reduce((total, item) => total + (item[field] || 0), 0);
     const totals = {
-      trips: 1,
-      pricedTrips: 1,
-      tripIncome: incomeRow.tripIncome,
-      shortage: incomeRow.shortage,
-      recoveryExtra: incomeRow.recoveryExtra,
-      tds: incomeRow.tds,
-      diesel: incomeRow.diesel,
-      amount: incomeRow.amount,
+      trips: incomeRows.length,
+      pricedTrips: incomeRows.filter((item) => item.tripIncome != null).length,
+      tripIncome: sum('tripIncome'),
+      shortage: sum('shortage'),
+      recoveryExtra: sum('recoveryExtra'),
+      tds: sum('tds'),
+      diesel: sum('diesel'),
+      amount: sum('amount'),
     };
-    const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [incomeRow], totals };
+    const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: incomeRows, totals };
     return response('2026-09', [{
       vehicleCorporation: 'IOC',
       known: true,
@@ -286,20 +294,30 @@ test('saves editable loading weight, shortage, and signed recovery/extra adjustm
       totals,
     }]);
   };
-  const initialRow = row({ loadingWeightTons: 18, shortage: 100, recoveryExtra: 0 });
-  const updatedRow = row({ loadingWeightTons: 17.5, shortage: 160, recoveryExtra: 300 });
+  const initialRows = [
+    row({ loadingWeightTons: 18, shortage: 100, recoveryExtra: 0 }),
+    row({ tripId: 't2', vehicleNumber: 'KA01AA0002', loadingWeightTons: 20, shortage: 0, recoveryExtra: 0 }),
+  ];
+  const updatedRows = [
+    row({ loadingWeightTons: 17.5, shortage: 160, recoveryExtra: 300 }),
+    row({ tripId: 't2', vehicleNumber: 'KA01AA0002', loadingWeightTons: 20, shortage: 0, recoveryExtra: -50 }),
+  ];
   api.getCustomerMonthlyIncome
-    .mockResolvedValueOnce(report(initialRow))
-    .mockResolvedValueOnce(report(updatedRow));
+    .mockResolvedValueOnce(report(initialRows))
+    .mockResolvedValueOnce(report(updatedRows));
   api.updateCustomerMonthlyIncomeRow.mockResolvedValue({});
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
-  const tableRow = container.querySelector('.income-trip-table tbody tr');
+  await click(container.querySelector('[data-testid="income-edit-month"]'));
+  expect(container.querySelectorAll('[data-testid="income-save-month"]')).toHaveLength(1);
+  const tableRows = container.querySelectorAll('.income-trip-table tbody tr');
+  const tableRow = tableRows[0];
   await setInputValue(tableRow.querySelector('[aria-label="Load weight for KA01AA0001 load"]'), '17.5');
   await setInputValue(tableRow.querySelector('[aria-label="Shortage for KA01AA0001 load"]'), '160');
   await setInputValue(tableRow.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]'), '300');
+  await setInputValue(tableRows[1].querySelector('[aria-label="Recovery or Extra for KA01AA0002 load"]'), '-50');
   await act(async () => {
-    tableRow.querySelector('button').click();
+    container.querySelector('[data-testid="income-save-month"]').click();
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -310,10 +328,18 @@ test('saves editable loading weight, shortage, and signed recovery/extra adjustm
     shortageOverride: 160,
     recoveryExtra: 300,
   });
+  expect(api.updateCustomerMonthlyIncomeRow).toHaveBeenCalledWith('c1', 't2', {
+    leg: 'load',
+    recoveryExtra: -50,
+  });
+  expect(api.updateCustomerMonthlyIncomeRow).toHaveBeenCalledTimes(2);
   expect(api.getCustomerMonthlyIncome).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('[aria-label="Load weight for KA01AA0001 load"]').value).toBe('17.5');
-  expect(container.querySelector('[aria-label="Shortage for KA01AA0001 load"]').value).toBe('160');
-  expect(container.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]').value).toBe('300');
+  expect(container.querySelector('[data-testid="income-edit-month"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="income-save-month"]')).toBeNull();
+  expect(container.querySelector('tbody tr td:nth-child(6) .no-print').textContent).toBe('17.5 t');
+  expect(container.querySelector('tbody tr td:nth-child(11) .no-print').textContent).toBe('160.00');
+  expect(container.querySelector('tbody tr td:nth-child(12) .no-print').textContent).toBe('300.00');
+  expect(container.querySelectorAll('.income-trip-table tbody tr')[1].querySelector('td:nth-child(12) .no-print').textContent).toBe('-50.00');
   await unmount();
 });
 
