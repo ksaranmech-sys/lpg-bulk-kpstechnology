@@ -2,7 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
-const { calculateTollCharges } = require('../src/controllers/tollChargeCalculationController');
+const TollChargeCalculation = require('../src/models/TollChargeCalculation');
+const Vehicle = require('../src/models/Vehicle');
+const {
+  listTollChargeUploads,
+  createTollChargeUpload,
+  downloadTollChargeUpload,
+  deleteTollChargeUpload,
+} = require('../src/controllers/tollChargeCalculationController');
 const { parseTollChargeRecords } = require('../src/utils/advanceVerification');
 
 async function workbookBuffer(rows) {
@@ -35,74 +42,233 @@ function response() {
       this.body = body;
       return this;
     },
+    setHeader(name, value) {
+      this.headers = { ...this.headers, [name]: value };
+      return this;
+    },
+    send(body) {
+      this.body = body;
+      return this;
+    },
   };
 }
 
-test('returns toll transactions with dates and vehicle identifiers for trip matching', async () => {
-  const req = {
-    file: {
-      originalname: 'toll-statement.csv',
-      buffer: Buffer.from(
-        'Transaction Date,Toll Amount,Vehicle Number\n'
-        + '10/11/2026,"₹120.50",KA01AB1234\n'
-        + '10/11/2026,25.25,KA01AB1234\n'
-        + '11/11/2026,80.00,KA02CD5678\n'
-        + '12/11/2026,50.00,\n'
-      ),
-    },
+test('saves uploaded toll statements and parsed records for later calculation', async (t) => {
+  const originals = {
+    findOne: TollChargeCalculation.findOne,
+    create: TollChargeCalculation.create,
+    findById: Vehicle.findById,
   };
-  const res = response();
-
-  await calculateTollCharges(req, res);
-
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, {
-    records: [
-      { date: '2026-11-10', amount: 120.5, vehicleNumber: 'KA01AB1234' },
-      { date: '2026-11-10', amount: 25.25, vehicleNumber: 'KA01AB1234' },
-      { date: '2026-11-11', amount: 80, vehicleNumber: 'KA02CD5678' },
-      { date: '2026-11-12', amount: 50 },
-    ],
+  const vehicleId = '507f1f77bcf86cd799439011';
+  const customerId = '507f1f77bcf86cd799439012';
+  const buffer = Buffer.from(
+    'Transaction Date,Toll Amount,Vehicle Number\n'
+    + '10/11/2026,"₹120.50",KA01AB1234\n'
+    + '10/11/2026,25.25,KA01AB1234\n'
+    + '11/11/2026,80.00,KA02CD5678\n'
+    + '12/11/2026,50.00,\n'
+  );
+  let savedUpload;
+  TollChargeCalculation.findOne = async () => null;
+  TollChargeCalculation.create = async (data) => {
+    savedUpload = data;
+    return { toObject: () => ({ ...data, _id: 'upload-1' }) };
+  };
+  Vehicle.findById = () => ({
+    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'KA01AB1234' }),
   });
+  t.after(() => {
+    TollChargeCalculation.findOne = originals.findOne;
+    TollChargeCalculation.create = originals.create;
+    Vehicle.findById = originals.findById;
+  });
+
+  const res = response();
+  await createTollChargeUpload({
+    body: { vehicleId, month: '2026-11' },
+    file: { originalname: 'toll-statement.csv', buffer },
+    user: { role: 'super_admin', id: 'user-id' },
+  }, res);
+
+  assert.equal(res.statusCode, 201);
+  assert.equal(savedUpload.customer, customerId);
+  assert.equal(savedUpload.vehicle, vehicleId);
+  assert.equal(savedUpload.month, '2026-11');
+  assert.deepEqual(savedUpload.fileData, buffer);
+  assert.deepEqual(savedUpload.tollRecords, [
+    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
+    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
+    { date: new Date('2026-11-11T00:00:00.000Z'), amount: 80, vehicleNumber: 'KA02CD5678' },
+    { date: new Date('2026-11-12T00:00:00.000Z'), amount: 50 },
+  ]);
+  assert.equal(res.body.upload.fileData, undefined);
+  assert.equal(res.body.upload.fileHash, undefined);
+  assert.equal(res.body.upload.tollRecords.length, 4);
+
+  TollChargeCalculation.findOne = async () => ({ _id: 'existing-upload' });
+  const duplicate = response();
+  await createTollChargeUpload({
+    body: { vehicleId, month: '2026-11' },
+    file: { originalname: 'toll-statement.csv', buffer },
+    user: { role: 'super_admin', id: 'user-id' },
+  }, duplicate);
+  assert.equal(duplicate.statusCode, 409);
+  assert.match(duplicate.body.error, /exact toll statement file has already been uploaded/);
+});
+
+test('rejects unreadable toll statements without saving them', async (t) => {
+  const originals = {
+    findOne: TollChargeCalculation.findOne,
+    create: TollChargeCalculation.create,
+    findById: Vehicle.findById,
+  };
+  const vehicleId = '507f1f77bcf86cd799439011';
+  TollChargeCalculation.findOne = async () => null;
+  TollChargeCalculation.create = async () => {
+    throw new Error('Invalid toll statement must not be persisted');
+  };
+  Vehicle.findById = () => ({
+    select: async () => ({
+      _id: vehicleId,
+      customer: '507f1f77bcf86cd799439012',
+      vehicleNumber: 'KA01AB1234',
+    }),
+  });
+  t.after(() => {
+    TollChargeCalculation.findOne = originals.findOne;
+    TollChargeCalculation.create = originals.create;
+    Vehicle.findById = originals.findById;
+  });
+
+  const res = response();
+  await createTollChargeUpload({
+    body: { vehicleId, month: '2026-11' },
+    file: { originalname: 'invalid.csv', buffer: Buffer.from('Date,Plaza\n10/11/2026,Some Plaza\n') },
+    user: { role: 'super_admin', id: 'user-id' },
+  }, res);
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /Date or Txn Time column and an Amount/);
 });
 
 test('parses Toll Reader Txn time values and vehicle numbers', async () => {
-  const req = {
-    file: {
-      originalname: 'toll-reader.csv',
-      buffer: Buffer.from(
-        'Txn time,Vehicle Number,Amount\n'
-        + '10/11/2026 14:30:45,KA01AB1234,120.50\n'
-        + '11/11/2026 08:15:00,KA02CD5678,80.00\n'
-      ),
-    },
-  };
-  const res = response();
-
-  await calculateTollCharges(req, res);
-
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, {
-    records: [
-      { date: '2026-11-10', amount: 120.5, vehicleNumber: 'KA01AB1234' },
-      { date: '2026-11-11', amount: 80, vehicleNumber: 'KA02CD5678' },
-    ],
-  });
+  const csv = Buffer.from(
+    'Txn time,Vehicle Number,Amount\n'
+    + '10/11/2026 14:30:45,KA01AB1234,120.50\n'
+    + '11/11/2026 08:15:00,KA02CD5678,80.00\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
+    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
+    { date: new Date('2026-11-11T00:00:00.000Z'), amount: 80, vehicleNumber: 'KA02CD5678' },
+  ]);
 });
 
-test('rejects toll documents without dated amount columns', async () => {
-  const req = {
-    file: {
-      originalname: 'invalid.csv',
-      buffer: Buffer.from('Date,Plaza\n10/11/2026,Some Plaza\n'),
+test('lists saved toll statements scoped to the authorized vehicle and month', async (t) => {
+  const originals = { find: TollChargeCalculation.find, findById: Vehicle.findById };
+  const vehicleId = '507f1f77bcf86cd799439011';
+  const customerId = '507f1f77bcf86cd799439012';
+  let query;
+  const upload = {
+    toObject() {
+      return {
+        _id: 'upload-1',
+        customer: customerId,
+        vehicle: { vehicleNumber: 'KA01AB1234' },
+        month: '2026-11',
+        fileData: Buffer.from('private'),
+        fileHash: 'private-hash',
+        tollRecords: [],
+      };
     },
   };
+  TollChargeCalculation.find = (filter) => {
+    query = filter;
+    return {
+      populate() { return this; },
+      sort: async () => [upload],
+    };
+  };
+  Vehicle.findById = () => ({
+    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'KA01AB1234' }),
+  });
+  t.after(() => {
+    TollChargeCalculation.find = originals.find;
+    Vehicle.findById = originals.findById;
+  });
+
   const res = response();
+  await listTollChargeUploads({
+    query: { vehicleId, month: '2026-11' },
+    user: { role: 'super_admin' },
+  }, res);
 
-  await calculateTollCharges(req, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(String(query.customer), customerId);
+  assert.equal(String(query.vehicle), vehicleId);
+  assert.equal(query.month, '2026-11');
+  assert.equal(res.body.uploads[0].fileData, undefined);
+  assert.equal(res.body.uploads[0].fileHash, undefined);
+  assert.equal(res.body.uploads[0].defaultVehicleNumber, 'KA01AB1234');
+});
 
-  assert.equal(res.statusCode, 400);
-  assert.match(res.body.error, /Date or Txn Time column and an Amount, Debit, or Withdrawal column \(or Toll Amount\/Charge\)/);
+test('downloads a saved toll statement with safe attachment headers', async (t) => {
+  const originalFindById = TollChargeCalculation.findById;
+  const fileData = Buffer.from('saved toll statement');
+  TollChargeCalculation.findById = () => ({
+    select: async () => ({
+      contentType: 'text/csv',
+      fileData,
+      originalName: 'Toll "statement".csv',
+    }),
+  });
+  t.after(() => {
+    TollChargeCalculation.findById = originalFindById;
+  });
+
+  const res = response();
+  await downloadTollChargeUpload({
+    params: { verificationId: '507f1f77bcf86cd799439011' },
+    user: { role: 'super_admin' },
+  }, res);
+
+  assert.equal(res.headers['Content-Type'], 'text/csv');
+  assert.equal(res.headers['Content-Length'], fileData.length);
+  assert.match(res.headers['Content-Disposition'], /^attachment; filename="Toll _statement_.csv"/);
+  assert.deepEqual(res.body, fileData);
+});
+
+test('rejects deleting a saved statement owned by another customer', async (t) => {
+  const originalFindById = TollChargeCalculation.findById;
+  const statementId = '507f1f77bcf86cd799439011';
+  let deleted = false;
+  TollChargeCalculation.findById = async () => ({
+    customer: '507f1f77bcf86cd799439013',
+    deleteOne: async () => { deleted = true; },
+  });
+  t.after(() => {
+    TollChargeCalculation.findById = originalFindById;
+  });
+
+  const res = response();
+  await deleteTollChargeUpload({
+    params: { verificationId: statementId },
+    user: { role: 'customer_admin', customer: '507f1f77bcf86cd799439012' },
+  }, res);
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(deleted, false);
+
+  TollChargeCalculation.findById = async () => ({
+    customer: '507f1f77bcf86cd799439012',
+    deleteOne: async () => { deleted = true; },
+  });
+  const authorized = response();
+  await deleteTollChargeUpload({
+    params: { verificationId: statementId },
+    user: { role: 'customer_admin', customer: '507f1f77bcf86cd799439012' },
+  }, authorized);
+  assert.equal(authorized.statusCode, 200);
+  assert.equal(deleted, true);
 });
 
 test('parses toll-specific headers from Excel and selectable-text PDF documents', async () => {

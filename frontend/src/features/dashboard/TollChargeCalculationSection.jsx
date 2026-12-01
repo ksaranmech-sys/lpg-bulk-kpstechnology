@@ -18,12 +18,19 @@ function errorMessage(error, fallback = 'Failed to calculate toll charges from t
 
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month }) {
   const [file, setFile] = useState(null);
+  const [uploads, setUploads] = useState([]);
+  const [selectedUploadId, setSelectedUploadId] = useState('');
   const [documentRecords, setDocumentRecords] = useState(null);
   const [trips, setTrips] = useState([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
   const [tripsLoading, setTripsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
+  const [downloadingId, setDownloadingId] = useState('');
   const [error, setError] = useState('');
+  const [uploadsError, setUploadsError] = useState('');
   const [tripError, setTripError] = useState('');
+  const [message, setMessage] = useState('');
   const fileInputRef = useRef(null);
 
   const vehicleId = selectedVehicleId
@@ -31,6 +38,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     ? selectedVehicleId
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(vehicleId));
+  const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
 
   useEffect(() => {
     let active = true;
@@ -62,6 +70,43 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     };
   }, [vehicleId]);
 
+  useEffect(() => {
+    let active = true;
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setUploads([]);
+    setSelectedUploadId('');
+    setDocumentRecords(null);
+    setError('');
+    setMessage('');
+    setUploadsError('');
+    if (!vehicleId || !month) {
+      setUploadsLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setUploadsLoading(true);
+    api.listTollChargeUploads({ vehicleId, month })
+      .then((response) => {
+        if (!active) return;
+        const nextUploads = response.data.uploads || [];
+        setUploads(nextUploads);
+        setSelectedUploadId(String(nextUploads[0]?._id || ''));
+      })
+      .catch((requestError) => {
+        if (active) setUploadsError(errorMessage(requestError, 'Failed to load saved toll statements.'));
+      })
+      .finally(() => {
+        if (active) setUploadsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [vehicleId, month]);
+
   const rows = useMemo(() => (
     documentRecords
       ? buildTollVerificationRows(trips, month, documentRecords, selectedVehicle?.vehicleNumber)
@@ -74,23 +119,81 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
-  async function handleSubmit(event) {
+  async function handleUpload(event) {
     event.preventDefault();
     if (!file) return;
 
     setBusy(true);
     setError('');
-    setDocumentRecords(null);
+    setMessage('');
     try {
-      const response = await api.calculateTollCharges(file);
-      if (!Array.isArray(response.data.records)) {
-        throw new Error('The toll statement response did not contain transaction records.');
+      const response = await api.createTollChargeUpload({ vehicleId, month }, file);
+      const upload = response.data.upload;
+      if (!upload || !upload._id || !Array.isArray(upload.tollRecords)) {
+        throw new Error('The saved toll statement response did not contain its transaction records.');
       }
-      setDocumentRecords(response.data.records);
+      setUploads((current) => [upload, ...current.filter((entry) => entry._id !== upload._id)]);
+      setSelectedUploadId(String(upload._id));
+      setDocumentRecords(null);
+      clearFile();
+      setMessage('Toll statement uploaded and saved.');
     } catch (requestError) {
-      setError(errorMessage(requestError));
+      setError(errorMessage(requestError, 'Failed to upload toll statement.'));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function calculateSelectedUpload() {
+    if (!selectedUpload) return;
+    if (!Array.isArray(selectedUpload.tollRecords)) {
+      setError('The saved toll statement does not contain transaction records.');
+      return;
+    }
+    setError('');
+    setMessage('');
+    setDocumentRecords(selectedUpload.tollRecords);
+  }
+
+  async function downloadUpload(upload) {
+    setDownloadingId(upload._id);
+    setError('');
+    try {
+      const response = await api.downloadTollChargeUploadFile(upload._id);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = upload.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(errorMessage(downloadError, 'Failed to download toll statement.'));
+    } finally {
+      setDownloadingId('');
+    }
+  }
+
+  async function deleteUpload(upload) {
+    if (!window.confirm(`Delete "${upload.originalName}"? This cannot be undone.`)) return;
+
+    setDeletingId(upload._id);
+    setError('');
+    setMessage('');
+    try {
+      await api.deleteTollChargeUpload(upload._id);
+      const remainingUploads = uploads.filter((entry) => entry._id !== upload._id);
+      setUploads(remainingUploads);
+      if (String(selectedUploadId) === String(upload._id)) {
+        setSelectedUploadId(String(remainingUploads[0]?._id || ''));
+        setDocumentRecords(null);
+      }
+      setMessage('Toll statement deleted.');
+    } catch (deleteError) {
+      setError(errorMessage(deleteError, 'Failed to delete toll statement.'));
+    } finally {
+      setDeletingId('');
     }
   }
 
@@ -100,10 +203,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         Toll Charge Calculation
       </h4>
       <p>
-        Upload a toll statement to compare its charges with {selectedVehicle?.vehicleNumber || 'the selected vehicle'}&apos;s trips
-        for {month}. The document is processed for this calculation only; no driver or trip records are changed.
+        Upload a toll statement to save it and compare its charges with {selectedVehicle?.vehicleNumber || 'the selected vehicle'}&apos;s trips
+        for {month}. No driver or trip records are changed.
       </p>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
+      <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 260 }}>
           <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
           <input
@@ -111,11 +214,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             ref={fileInputRef}
             type="file"
             accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-            required
             onChange={(event) => {
               setFile(event.target.files?.[0] || null);
               setDocumentRecords(null);
               setError('');
+              setMessage('');
             }}
           />
           <small>
@@ -128,13 +231,67 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             Remove selected file
           </button>
         )}
-        <button type="submit" className="btn btn-primary" disabled={!file || busy}>
-          {busy ? 'Calculating...' : 'Calculate Toll Charges'}
+        <button type="submit" className="btn btn-primary" disabled={!file || busy || !vehicleId || !month}>
+          {busy ? 'Uploading...' : 'Upload Statement'}
         </button>
       </form>
 
       {error && <p className="error-text" role="alert">{error}</p>}
+      {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
       {tripError && <p className="error-text" role="alert">{tripError}</p>}
+      {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
+
+      <h5 style={{ margin: '18px 0 8px' }}>Saved toll statements — {month}</h5>
+      {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
+        <p style={{ color: '#666' }}>No saved toll statements for {selectedVehicle?.vehicleNumber} in this month.</p>
+      ) : null}
+      <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div className="field" style={{ minWidth: 260 }}>
+          <label htmlFor="saved-toll-statement">Select saved statement</label>
+          <select
+            id="saved-toll-statement"
+            value={selectedUploadId}
+            disabled={uploads.length === 0 || uploadsLoading}
+            onChange={(event) => {
+              setSelectedUploadId(event.target.value);
+              setDocumentRecords(null);
+              setMessage('');
+              setError('');
+            }}
+          >
+            <option value="">Select a saved statement</option>
+            {uploads.map((upload) => (
+              <option key={upload._id} value={String(upload._id)}>
+                {upload.originalName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => selectedUpload && downloadUpload(selectedUpload)}
+          disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
+        >
+          {downloadingId ? 'Downloading...' : 'Download Saved File'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => selectedUpload && deleteUpload(selectedUpload)}
+          disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
+        >
+          {deletingId ? 'Deleting...' : 'Delete Saved File'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={calculateSelectedUpload}
+          disabled={!selectedUpload || uploadsLoading || tripsLoading}
+        >
+          Calculate Toll Charges
+        </button>
+      </div>
       {documentRecords && (
         <div className="toll-calculation-results" role="status" aria-live="polite">
           <h5>Trip comparison — {selectedVehicle?.vehicleNumber}</h5>

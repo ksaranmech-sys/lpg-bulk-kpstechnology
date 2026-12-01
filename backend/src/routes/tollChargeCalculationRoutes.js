@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const router = express.Router();
-const { calculateTollCharges } = require('../controllers/tollChargeCalculationController');
+const ctrl = require('../controllers/tollChargeCalculationController');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { ROLES } = require('../config/constants');
 
@@ -19,6 +19,9 @@ const statementUpload = multer({
 });
 
 router.use(requireAuth, requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN));
-router.post('/', statementUpload.single('file'), calculateTollCharges);
+router.get('/', ctrl.listTollChargeUploads);
+router.post('/', statementUpload.single('file'), ctrl.createTollChargeUpload);
+router.get('/:verificationId/file', ctrl.downloadTollChargeUpload);
+router.delete('/:verificationId', ctrl.deleteTollChargeUpload);
 
 module.exports = router;

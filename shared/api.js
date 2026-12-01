@@ -230,8 +230,12 @@ export function createEndpoints(api) {
       api.get(`/advance-verifications/${verificationId}/file`, { responseType: 'blob' }),
     deleteAdvanceVerification: (verificationId) => api.delete(`/advance-verifications/${verificationId}`),
 
-    // ---- Document-only toll charge calculation ----
-    calculateTollCharges: (file) =>
-      api.post('/toll-charge-calculations', buildFormData({}, file, 'file'), multipart),
+    // ---- Toll charge statement calculation ----
+    listTollChargeUploads: (params) => api.get('/toll-charge-calculations', { params }),
+    createTollChargeUpload: (data, file) =>
+      api.post('/toll-charge-calculations', buildFormData(data, file, 'file'), multipart),
+    downloadTollChargeUploadFile: (verificationId) =>
+      api.get(`/toll-charge-calculations/${verificationId}/file`, { responseType: 'blob' }),
+    deleteTollChargeUpload: (verificationId) => api.delete(`/toll-charge-calculations/${verificationId}`),
   };
 }
