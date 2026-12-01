@@ -9,6 +9,7 @@ jest.mock('../api/api', () => ({
   listTripsForVehicle: jest.fn(),
   listLeaves: jest.fn(),
   getCustomer: jest.fn(),
+  listCustomers: jest.fn(),
   listVehicleExpenses: jest.fn(),
   reportDownloadUrl: jest.fn(),
 }));
@@ -27,6 +28,11 @@ jest.mock('../context/AuthContext', () => ({
 jest.mock('../components/Layout', () => ({ children }) => <>{children}</>);
 jest.mock('../features/dashboard/MonthlyIncomeSection', () => () => <div>Monthly income</div>);
 jest.mock('../features/dashboard/SalarySection', () => () => <div>Salary Details</div>);
+jest.mock('../features/dashboard/MobileAppCard', () => () => null);
+jest.mock('../features/dashboard/RouteKmTable', () => () => null);
+jest.mock('../features/dashboard/ShortageRateForm', () => () => null);
+jest.mock('../features/dashboard/DieselPriceTable', () => () => null);
+jest.mock('../features/dashboard/RateTables', () => () => null);
 jest.mock('../features/dashboard/DriverList', () => () => <div>Vehicle and driver list</div>);
 jest.mock('../features/dashboard/AdminLeaveSection', () => () => <div>Leave entries</div>);
 jest.mock('../features/dashboard/VehicleDriverLeaveSection', () => () => (
@@ -50,7 +56,11 @@ jest.mock('../features/dashboard/VehicleExpensesCombinedSection', () => () => (
 jest.mock('../features/dashboard/MaintenanceReminderPopup', () => ({ vehicles }) => (
   <div data-testid="maintenance-reminder-popup">{vehicles.length}</div>
 ));
-jest.mock('../features/customer/VehiclesTable', () => () => null);
+jest.mock('../features/customer/VehiclesTable', () => ({ customerId }) => (
+  <div data-testid="dashboard-vehicle-crud" data-customer-id={customerId}>
+    Add Vehicle Edit selected Delete selected
+  </div>
+));
 
 test('loads the assigned vehicle open trips from the API on a fresh dashboard mount', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -134,6 +144,46 @@ test('orders customer admin dashboard sections as requested', async () => {
   ]);
   expect(sections.indexOf('trip-history')).toBeLessThan(sections.indexOf('vehicle-driver-leave'));
   expect(container.querySelector('[aria-label="Vehicle management"]')).toBeNull();
+
+  await act(async () => root.unmount());
+  mockAuthenticatedDriver.role = 'vehicle_user';
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('shows vehicle management in the selected superadmin customer vehicle list', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockAuthenticatedDriver.role = 'super_admin';
+  api.listVehicles.mockResolvedValue({ data: { vehicles: [] } });
+  api.listCustomers.mockResolvedValue({
+    data: { customers: [{ _id: 'customer-1', companyName: 'Customer One' }] },
+  });
+  api.listVehicleExpenses.mockResolvedValue({ data: { expenses: [] } });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    );
+  });
+  await act(async () => {});
+
+  const customerFilter = container.querySelector('#customer-filter');
+  await act(async () => {
+    customerFilter.value = 'customer-1';
+    customerFilter.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => {});
+
+  const management = container.querySelector('[data-testid="dashboard-vehicle-crud"]');
+  expect(management).not.toBeNull();
+  expect(management.dataset.customerId).toBe('customer-1');
+  expect(management.textContent).toContain('Add Vehicle');
+  expect(management.textContent).toContain('Edit selected');
+  expect(management.textContent).toContain('Delete selected');
+  expect(container.querySelector('.superadmin-vehicle-list')).toBeNull();
 
   await act(async () => root.unmount());
   mockAuthenticatedDriver.role = 'vehicle_user';

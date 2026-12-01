@@ -5,7 +5,7 @@ export default function VehicleList({ selectedCustomerId, loading, vehicles }) {
     <div className="card superadmin-vehicle-list" style={{ marginTop: 14 }}>
       <h3 className="section-title" style={{ marginTop: 0 }}>Vehicles</h3>
       {!selectedCustomerId ? (
-        <p style={{ margin: 0, color: '#666' }}>Select a customer to view vehicles.</p>
+        <p style={{ margin: 0, color: '#666' }}>Select a customer to view and manage vehicles.</p>
       ) : loading ? (
         <p style={{ margin: 0, color: '#666' }}>Loading vehicles...</p>
       ) : vehicles.length === 0 ? (
@@ -26,6 +26,11 @@ export default function VehicleList({ selectedCustomerId, loading, vehicles }) {
               </span>
             </div>
           ))}
+          {selectedCustomerId === 'all' && (
+            <p style={{ margin: 0, color: '#666', fontSize: 13 }}>
+              Select a specific customer to add, edit, or delete vehicles.
+            </p>
+          )}
         </div>
       )}
     </div>

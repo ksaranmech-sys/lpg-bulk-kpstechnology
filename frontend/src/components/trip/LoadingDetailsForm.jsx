@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { toDateTimeLocalInputValue } from '@kps/shared';
+import { toDateInputValue, toDateTimeLocalInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
 export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   const [loadingLocation, setLocation] = useState(trip.loadingLocation || '');
-  const [loadingDate, setDate] = useState(toDateTimeLocalInputValue(trip.loadingDate));
+  const [loadingDate, setDate] = useState(toDateInputValue(trip.loadingDate) || '');
+  const [loadingTime, setTime] = useState(toDateTimeLocalInputValue(trip.loadingDate).slice(11, 16));
   const [loadingWeightTons, setLoadingWeightTons] = useState(trip.loadingWeightTons != null ? String(trip.loadingWeightTons) : '');
   const [cleanerExpense, setCleanerExpense] = useState(trip.loadingExpense || '');
   const [turn, setTurn] = useState(trip.turnExpense || '');
@@ -13,6 +14,8 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   const [photo, setPhoto] = useState(null);
   const [error, setError] = useState('');
   const loadingOptions = Array.from(new Set((meta.routeKmTable || []).map((row) => row.loadingLocation).filter(Boolean)));
+  const entryMinDateTime = toDateTimeLocalInputValue(trip.entryMinDate);
+  const entryMinDate = entryMinDateTime.slice(0, 10);
 
   async function submit(e) {
     e.preventDefault();
@@ -21,12 +24,19 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
       setError('Loading weight is required and must be greater than 0.');
       return;
     }
+    if (!loadingDate) {
+      setError('Loading date is required.');
+      return;
+    }
+    const effectiveLoadingTime = loadingTime || (
+      loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : '00:00'
+    );
     try {
       await api.setLoadingDetailsWithPhoto(
         tripId,
         {
           loadingLocation,
-          loadingDate: new Date(loadingDate).toISOString(),
+          loadingDate: new Date(`${loadingDate}T${effectiveLoadingTime}`).toISOString(),
           loadingWeightTons: loadingWeightTons === '' ? null : Number(loadingWeightTons),
           loadingExpense: Number(cleanerExpense || 0),
           turnExpense: Number(turn || 0),
@@ -44,7 +54,7 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   return (
     <form onSubmit={submit}>
       {error && <div className="error-text">{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 14, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}>
           <label>Loading Location</label>
           <ComboBoxInput
@@ -55,14 +65,23 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
           />
         </div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Date &amp; Time of Loading</label>
+          <label>Date of Loading *</label>
           <input
-            type="datetime-local"
-            step="900"
+            type="date"
             value={loadingDate}
             onChange={(e) => setDate(e.target.value)}
-            min={trip.entryMinDate ? toDateTimeLocalInputValue(trip.entryMinDate) : undefined}
+            min={toDateInputValue(trip.entryMinDate)}
             required
+          />
+        </div>
+        <div className="field" style={{ margin: 0 }}>
+          <label>Time of Loading (Optional)</label>
+          <input
+            type="time"
+            step="900"
+            value={loadingTime}
+            onChange={(e) => setTime(e.target.value)}
+            min={loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : undefined}
           />
         </div>
         <div className="field" style={{ margin: 0 }}>

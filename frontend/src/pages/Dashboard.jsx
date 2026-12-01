@@ -88,24 +88,21 @@ export default function Dashboard() {
         />
       )}
       {user?.role === 'super_admin' && (
-        <VehicleList selectedCustomerId={selectedCustomerId} loading={loading} vehicles={vehicles} />
+        selectedCustomerId && selectedCustomerId !== 'all' && !loading ? (
+          <section aria-label="Vehicle management" style={{ order: 0 }}>
+            <VehiclesTable
+              customerId={vehicleManagementCustomerId}
+              data={dashboardVehicleData}
+              setData={updateDashboardVehicleData}
+              user={user}
+              vehicleExpenses={vehicleExpenses}
+            />
+          </section>
+        ) : (
+          <VehicleList selectedCustomerId={selectedCustomerId} loading={loading} vehicles={vehicles} />
+        )
       )}
-      {user?.role === 'super_admin' && canManageDashboardVehicles && (
-        <section
-          className="card"
-          aria-label="Vehicle management"
-          style={{ order: 0 }}
-        >
-          <VehiclesTable
-            customerId={vehicleManagementCustomerId}
-            data={dashboardVehicleData}
-            setData={updateDashboardVehicleData}
-            user={user}
-            vehicleExpenses={vehicleExpenses}
-          />
-        </section>
-      )}
-      {(loading || vehicles.length === 0) && (
+      {user?.role !== 'super_admin' && (loading || vehicles.length === 0) && (
         <div style={{ order: user?.role === 'customer_admin' ? 2 : 0 }}>
           {loading && <p>Loading...</p>}
           {!loading && vehicles.length === 0 && <p>No vehicles found for your account yet.</p>}

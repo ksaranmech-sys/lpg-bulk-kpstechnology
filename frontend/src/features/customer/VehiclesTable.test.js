@@ -47,6 +47,9 @@ test('super admins can add vehicles', async () => {
   });
 
   expect(view.container.textContent).toContain('Add Vehicle');
+  expect(view.container.textContent).toContain('Edit selected');
+  expect(view.container.textContent).toContain('Delete selected');
+  expect(view.container.querySelector('input[type="checkbox"]')).not.toBeNull();
 
   await view.unmount();
 });

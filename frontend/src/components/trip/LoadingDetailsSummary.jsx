@@ -1,6 +1,13 @@
 import React from 'react';
 
 export default function LoadingDetailsSummary({ trip, onEdit }) {
+  const loadingDate = trip.loadingDate ? new Date(trip.loadingDate) : null;
+  const loadingDateText = loadingDate
+    ? `${loadingDate.toLocaleDateString('en-IN', { dateStyle: 'medium' })}${loadingDate.getHours() || loadingDate.getMinutes()
+      ? `, ${loadingDate.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+      : ''}`
+    : '-';
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'center' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -8,7 +15,7 @@ export default function LoadingDetailsSummary({ trip, onEdit }) {
           <strong>{trip.loadingLocation || '-'}</strong>
         </span>
         <span style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 14, color: '#64748b' }}>
-          {trip.loadingDate ? new Date(trip.loadingDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}
+          {loadingDateText}
         </span>
         {trip.loadingWeightTons != null && trip.loadingWeightTons !== '' && (
           <span style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 14 }}>
