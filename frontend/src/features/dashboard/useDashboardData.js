@@ -4,7 +4,7 @@ import * as api from '../../api/api';
 export function useDashboardData(user) {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState(user?.role === 'super_admin' ? 'all' : '');
   const [customers, setCustomers] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [customerData, setCustomerData] = useState(null);

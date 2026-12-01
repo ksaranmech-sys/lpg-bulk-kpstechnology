@@ -11,7 +11,6 @@ import RateTables from '../features/dashboard/RateTables';
 import CustomerList from '../features/dashboard/CustomerList';
 import OpenTripsCard from '../features/dashboard/OpenTripsCard';
 import VehicleFilter from '../features/dashboard/VehicleFilter';
-import VehicleList from '../features/dashboard/VehicleList';
 import UserAccountCard from '../features/dashboard/UserAccountCard';
 import VehicleReminderMaintenanceSection from '../features/dashboard/VehicleReminderMaintenanceSection';
 import DriverLeaveSection from '../features/dashboard/DriverLeaveSection';
@@ -64,6 +63,19 @@ export default function Dashboard() {
           <DieselPriceTable user={user} />
           <RateTables user={user} />
           <CustomerList user={user} customers={customers} setCustomers={setCustomers} />
+          <section className="card" aria-label="Vehicle management" style={{ order: -2 }}>
+            <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Management</h3>
+            <VehiclesTable
+              key={selectedCustomerId || 'all'}
+              customerId={vehicleManagementCustomerId}
+              customers={customers}
+              data={dashboardVehicleData}
+              setData={updateDashboardVehicleData}
+              user={user}
+              vehicleExpenses={vehicleExpenses}
+              loading={loading}
+            />
+          </section>
         </>
       )}
       {user?.role === 'customer_admin' && (
@@ -86,21 +98,6 @@ export default function Dashboard() {
           loading={loading}
           vehicles={vehicles}
         />
-      )}
-      {user?.role === 'super_admin' && (
-        selectedCustomerId && selectedCustomerId !== 'all' && !loading ? (
-          <section aria-label="Vehicle management" style={{ order: 0 }}>
-            <VehiclesTable
-              customerId={vehicleManagementCustomerId}
-              data={dashboardVehicleData}
-              setData={updateDashboardVehicleData}
-              user={user}
-              vehicleExpenses={vehicleExpenses}
-            />
-          </section>
-        ) : (
-          <VehicleList selectedCustomerId={selectedCustomerId} loading={loading} vehicles={vehicles} />
-        )
       )}
       {user?.role !== 'super_admin' && (loading || vehicles.length === 0) && (
         <div style={{ order: user?.role === 'customer_admin' ? 2 : 0 }}>

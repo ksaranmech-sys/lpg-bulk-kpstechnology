@@ -171,6 +171,18 @@ test('shows vehicle management in the selected superadmin customer vehicle list'
   await act(async () => {});
 
   const customerFilter = container.querySelector('#customer-filter');
+  expect(customerFilter.value).toBe('all');
+  const allVehiclesManagement = container.querySelector('[data-testid="dashboard-vehicle-crud"]');
+  expect(allVehiclesManagement).not.toBeNull();
+  const customersSection = container.querySelector('.superadmin-customer-section');
+  const vehicleManagementSection = container.querySelector('[aria-label="Vehicle management"]');
+  const vehicleFilterSection = container.querySelector('.superadmin-filter-section');
+  expect(customersSection.compareDocumentPosition(vehicleManagementSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(vehicleManagementSection.compareDocumentPosition(vehicleFilterSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(vehicleManagementSection.style.order).toBe('-2');
+  expect(allVehiclesManagement.textContent).toContain('Add Vehicle');
+  expect(allVehiclesManagement.textContent).toContain('Edit selected');
+  expect(allVehiclesManagement.textContent).toContain('Delete selected');
   await act(async () => {
     customerFilter.value = 'customer-1';
     customerFilter.dispatchEvent(new Event('change', { bubbles: true }));

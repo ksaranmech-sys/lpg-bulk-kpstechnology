@@ -17,13 +17,16 @@ function CorporationSelect({ value, onChange, required, ariaLabel }) {
 
 export default function VehiclesTable({
   customerId,
+  customers = [],
   data,
   setData,
   user,
   vehicleExpenses = [],
+  loading = false,
   managementEnabled = true,
 }) {
   const [vehicleForm, setVehicleForm] = useState(EMPTY_VEHICLE_FORM);
+  const [addVehicleCustomerId, setAddVehicleCustomerId] = useState('');
   const [vehicleError, setVehicleError] = useState('');
   const [vehicleSaving, setVehicleSaving] = useState(false);
   const [vehicleEditError, setVehicleEditError] = useState('');
@@ -35,10 +38,17 @@ export default function VehiclesTable({
   async function addVehicle(e) {
     e.preventDefault();
     setVehicleError('');
+    const targetCustomerId = customerId || addVehicleCustomerId;
+    if (!targetCustomerId) {
+      setVehicleError('Select a customer before adding a vehicle.');
+      return;
+    }
     setVehicleSaving(true);
     try {
-      const res = await api.addVehicleToCustomer(customerId, { vehicleNumber: vehicleForm.vehicleNumber, corporation: vehicleForm.corporation });
-      setData((current) => ({ ...current, vehicles: [...current.vehicles, res.data.vehicle].sort((a, b) => a.vehicleNumber.localeCompare(b.vehicleNumber)) }));
+      const res = await api.addVehicleToCustomer(targetCustomerId, { vehicleNumber: vehicleForm.vehicleNumber, corporation: vehicleForm.corporation });
+      const customerName = customers.find((customer) => String(customer._id) === String(targetCustomerId))?.companyName;
+      const addedVehicle = { ...res.data.vehicle, customerName: res.data.vehicle.customerName || customerName };
+      setData((current) => ({ ...current, vehicles: [...current.vehicles, addedVehicle].sort((a, b) => a.vehicleNumber.localeCompare(b.vehicleNumber)) }));
       setVehicleForm(EMPTY_VEHICLE_FORM);
     } catch (err) {
       setVehicleError(err.response?.data?.error || 'Failed to add vehicle');
@@ -124,6 +134,22 @@ export default function VehiclesTable({
         <div className="card" style={{ marginTop: 24 }}>
           <h3 className="section-title" style={{ marginTop: 0 }}>Add Vehicle</h3>
           <form onSubmit={addVehicle} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
+            {!customerId && (
+              <div className="field" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
+                <label>Customer</label>
+                <select
+                  aria-label="Customer for new vehicle"
+                  value={addVehicleCustomerId}
+                  onChange={(e) => setAddVehicleCustomerId(e.target.value)}
+                  required
+                >
+                  <option value="">Select customer...</option>
+                  {customers.map((customer) => (
+                    <option key={customer._id} value={customer._id}>{customer.companyName}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
               <label>Vehicle Number</label>
               <input
@@ -151,27 +177,35 @@ export default function VehiclesTable({
         </div>
       )}
 
-      <h3 className="section-title" style={{ marginTop: 24 }}>Vehicle Number | Corporation | Driver Name</h3>
-      {!data && <p>Loading customer details...</p>}
-      {data?.vehicles.length === 0 && <p>No vehicles found.</p>}
+      <h3 className="section-title" style={{ marginTop: 24 }}>
+        Vehicle Number | Corporation{user?.role === 'super_admin' && !customerId ? ' | Customer' : ''} | Driver Name
+      </h3>
+      {loading && <p>Loading vehicles...</p>}
+      {!loading && !data && <p>Loading customer details...</p>}
+      {!loading && data?.vehicles.length === 0 && <p>No vehicles found.</p>}
       <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-        {data?.vehicles.map((vehicle) => (
-          <div key={vehicle._id} className="list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            {managementEnabled && (
-              <input
-                type="checkbox"
-                checked={selectedVehicles.includes(vehicle._id)}
-                onChange={() => setSelectedVehicles((current) => (
-                  current.includes(vehicle._id)
-                    ? current.filter((id) => id !== vehicle._id)
-                    : [...current, vehicle._id]
-                ))}
-                aria-label={`Select ${vehicle.vehicleNumber}`}
-                style={{ width: 'auto' }}
-              />
-            )}
-            {vehicleBulkEditMode && selectedVehicles.includes(vehicle._id) ? (
-              <div style={{ display: 'flex', flex: 1, gap: 8, flexWrap: 'wrap' }}>
+        {!loading && data?.vehicles.map((vehicle) => {
+          const vehicleCustomerId = String(vehicle.customer?._id || vehicle.customer || '');
+          const customerName = vehicle.customerName
+            || vehicle.customer?.companyName
+            || customers.find((customer) => String(customer._id) === vehicleCustomerId)?.companyName;
+          return (
+            <div key={vehicle._id} className="list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              {managementEnabled && (
+                <input
+                  type="checkbox"
+                  checked={selectedVehicles.includes(vehicle._id)}
+                  onChange={() => setSelectedVehicles((current) => (
+                    current.includes(vehicle._id)
+                      ? current.filter((id) => id !== vehicle._id)
+                      : [...current, vehicle._id]
+                  ))}
+                  aria-label={`Select ${vehicle.vehicleNumber}`}
+                  style={{ width: 'auto' }}
+                />
+              )}
+              {vehicleBulkEditMode && selectedVehicles.includes(vehicle._id) ? (
+                <div style={{ display: 'flex', flex: 1, gap: 8, flexWrap: 'wrap' }}>
                   <input
                     value={vehicleDrafts[vehicle._id]?.vehicleNumber || ''}
                     onChange={(e) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], vehicleNumber: e.target.value.toUpperCase() } }))}
@@ -188,19 +222,24 @@ export default function VehiclesTable({
                       ariaLabel={`Corporation for ${vehicle.vehicleNumber}`}
                     />
                   </div>
-              </div>
-            ) : (
-              <div style={{ flex: 1, color: 'inherit' }}>
-                <strong>{vehicle.vehicleNumber} | {vehicle.corporation || 'No corporation'} | {vehicle.driverName || 'Not assigned'}</strong>
-                {managementEnabled && (
-                  <div style={{ fontSize: 12, color: '#666' }}>
-                    Expenses {currentYear}: Rs {Math.round(yearExpenseByVehicle[String(vehicle._id)] || 0).toLocaleString('en-IN')}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
+                </div>
+              ) : (
+                <div style={{ flex: 1, color: 'inherit' }}>
+                  <strong>
+                    {vehicle.vehicleNumber} | {vehicle.corporation || 'No corporation'}
+                    {user?.role === 'super_admin' && ` | ${customerName || 'No customer'}`}
+                    {` | ${vehicle.driverName || 'Not assigned'}`}
+                  </strong>
+                  {managementEnabled && (
+                    <div style={{ fontSize: 12, color: '#666' }}>
+                      Expenses {currentYear}: Rs {Math.round(yearExpenseByVehicle[String(vehicle._id)] || 0).toLocaleString('en-IN')}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
       {vehicleEditError && <div className="error-text" style={{ marginTop: 12 }}>{vehicleEditError}</div>}
       {managementEnabled && ['super_admin', 'customer_admin'].includes(user?.role) && (
