@@ -154,7 +154,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   const headers = Array.from(ka.querySelectorAll('thead th')).map((th) => th.textContent);
   expect(headers).toEqual([
     'S.No', 'Vehicle Number', 'Loading location', 'Unloading location', 'Loading date', 'Load weight (tons)', 'Unloading date',
-    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery / Extra', 'TDS', 'Diesel', 'Amount',
+    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery', 'TDS', 'Diesel', 'Amount',
   ]);
   expect(ka.querySelector('thead').textContent).not.toMatch(/loss above 40|trip income x|\(trip income - tds\)/i);
   expect(ka.textContent).not.toMatch(/451 Mangalore base|0~50 KM/i);
@@ -317,9 +317,9 @@ test('one monthly edit/save control applies edits across all report rows', async
   await setInputValue(tableRow.querySelector('[aria-label="KM for income for KA01AA0001 load"]'), '80');
   await setInputValue(tableRow.querySelector('[aria-label="Rate used for KA01AA0001 load"]'), '4.5');
   await setInputValue(tableRow.querySelector('[aria-label="Shortage for KA01AA0001 load"]'), '160');
-  await setInputValue(tableRow.querySelector('[aria-label="Recovery or Extra for KA01AA0001 load"]'), '300');
+  await setInputValue(tableRow.querySelector('[aria-label="Recovery for KA01AA0001 load"]'), '300');
   await setInputValue(tableRow.querySelector('[aria-label="TDS for KA01AA0001 load"]'), '300');
-  await setInputValue(tableRows[1].querySelector('[aria-label="Recovery or Extra for KA01AA0002 load"]'), '-50');
+  await setInputValue(tableRows[1].querySelector('[aria-label="Recovery for KA01AA0002 load"]'), '-50');
   await act(async () => {
     container.querySelector('[data-testid="income-save-month"]').click();
     await Promise.resolve();

@@ -149,7 +149,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
         {editing ? (
           <input
             className="no-print income-edit-input"
-            aria-label={`Recovery or Extra for ${row.vehicleNumber} ${row.leg}`}
+            aria-label={`Recovery for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             step="0.01"
             value={recoveryExtra}
@@ -212,7 +212,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
               <th style={{ ...right, fontSize: 12 }}>Rate used</th>
               <th style={{ ...right, fontSize: 12 }}>Trip Income</th>
               <th style={{ ...right, fontSize: 12 }}>Shortage</th>
-              <th style={{ ...right, fontSize: 12 }}>Recovery / Extra</th>
+              <th style={{ ...right, fontSize: 12 }}>Recovery</th>
               <th style={{ ...right, fontSize: 12 }}>TDS</th>
               <th style={{ ...right, fontSize: 12 }}>Diesel</th>
               <th style={{ ...right, fontSize: 12 }}>Amount</th>
@@ -259,7 +259,7 @@ function TotalsRow({ label, sub, totals, strong = false }) {
       </td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Trip Income {formatTotal(totals.tripIncome)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Shortage {formatTotal(totals.shortage)}</td>
-      <td className="num" style={{ ...right, fontWeight: 700 }}>Recovery / Extra {formatTotal(totals.recoveryExtra ?? 0)}</td>
+      <td className="num" style={{ ...right, fontWeight: 700 }}>Recovery {formatTotal(totals.recoveryExtra ?? 0)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>TDS {formatTotal(totals.tds)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Diesel {formatTotal(totals.diesel)}</td>
       <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>Amount {formatTotal(totals.amount)}</td>
@@ -453,7 +453,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       if (draft.recoveryExtra !== incomeNumberText(row.recoveryExtra ?? 0)) {
         const value = draft.recoveryExtra === '' ? 0 : Number(draft.recoveryExtra);
         if (!Number.isFinite(value)) {
-          setSaveError(`Recovery / Extra for ${row.vehicleNumber} must be a valid number.`);
+          setSaveError(`Recovery for ${row.vehicleNumber} must be a valid number.`);
           return;
         }
         changes.recoveryExtra = value;

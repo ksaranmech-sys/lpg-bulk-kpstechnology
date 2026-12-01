@@ -6,7 +6,7 @@
 // months. Each row carries that leg's income:
 //   TDS    = Trip Income x 2%, unless an admin has saved a per-leg TDS override
 //   Diesel = (Trip Income - TDS) x 40%
-//   Amount = (Trip Income - TDS) x 60% - Shortage + Recovery/Extra adjustment
+//   Amount = (Trip Income - TDS) x 60% - Shortage + Recovery adjustment
 // An admin may override a leg's income KM; Trip Income is recalculated with that distance.
 // Shortage is weight loss above 40 kg times the configured Rs/Kg rate, reported only on the Load
 // leg to avoid double-counting diverted trips.
