@@ -132,3 +132,42 @@ test('parses toll-specific headers from Excel and selectable-text PDF documents'
     vehicleNumber: 'KA02CD5678',
   }]);
 });
+
+test('parses multi-line Toll Reader PDF rows using Txn Time and Amount before balances', async () => {
+  const pdf = await pdfBuffer([
+    'Wallet Account Statement',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '01-11-2026 01-11-2026',
+    '00:37:58 00:38:23',
+    'KA01AH6269 DEBIT BRAHAMARAKOTLU TOLL',
+    'PLAZA 356023 LN002 90 18082 17992',
+    '06-11-2026',
+    '11037644 CREDIT 10000 2422 12422',
+    '15:46:09',
+    '07-11-2026 07-11-2026',
+    '00:43:04 00:45:32',
+    'KA01AH6269 DEBIT 257003 L06 270 10857 10587',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '08-11-2026 08-11-2026',
+    '01:00:00 01:01:00',
+    'KA01AH6269 DEBIT 356383 LN005 275 5000 4725',
+  ]);
+
+  assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [
+    {
+      date: new Date('2026-11-01T00:00:00.000Z'),
+      amount: 90,
+      vehicleNumber: 'KA01AH6269',
+    },
+    {
+      date: new Date('2026-11-07T00:00:00.000Z'),
+      amount: 270,
+      vehicleNumber: 'KA01AH6269',
+    },
+    {
+      date: new Date('2026-11-08T00:00:00.000Z'),
+      amount: 275,
+      vehicleNumber: 'KA01AH6269',
+    },
+  ]);
+});

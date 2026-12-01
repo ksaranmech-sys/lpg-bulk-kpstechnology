@@ -256,6 +256,68 @@ function parseWorksheetRecords(
   return { foundHeaders: true, records };
 }
 
+function parseTollReaderPdfRecords(lines) {
+  const datePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ]\d{2,4})\b/gi;
+  const numberPattern = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
+  const records = [];
+  let txnDate = null;
+  let pendingDebit = null;
+
+  function finishPendingDebit() {
+    if (!pendingDebit) return;
+
+    const vehicleNumber = getVehicleNumber(pendingDebit.text);
+    const debitType = /\bDEBIT\b/i.exec(pendingDebit.text);
+    const transactionText = pendingDebit.text.slice(debitType.index + debitType[0].length)
+      .replace(/\b[A-Z]{2}\s*\d{2}\s*[A-Z]{1,3}\s*\d{4}\b/ig, '');
+    const values = [...transactionText.matchAll(numberPattern)];
+    if (values.length < 3) {
+      throw new Error(`Toll Reader PDF row ${pendingDebit.lineNumber} needs an Amount value.`);
+    }
+
+    records.push({
+      date: pendingDebit.date,
+      amount: parseAmount(values.at(-3)[0], `Toll Reader PDF row ${pendingDebit.lineNumber}`),
+      vehicleNumber,
+    });
+    pendingDebit = null;
+  }
+
+  lines.forEach((line, index) => {
+    if (/^\s*(?:--\s*)?(?:page\s*)?\d+\s+of\s+\d+(?:\s*--)?\s*$/i.test(line)) return;
+    const dates = [...line.matchAll(datePattern)]
+      .map((match) => parseDate(match[0]))
+      .filter(Boolean);
+    if (dates.length) {
+      finishPendingDebit();
+      txnDate = dates[dates.length - 1];
+    }
+
+    if (/\bCREDIT\b/i.test(line)) {
+      finishPendingDebit();
+      txnDate = null;
+      return;
+    }
+    if (/\bDEBIT\b/i.test(line) && getVehicleNumber(line)) {
+      if (pendingDebit) finishPendingDebit();
+      if (!txnDate) {
+        throw new Error(`Toll Reader PDF row ${index + 1} needs a Txn Time.`);
+      }
+      pendingDebit = { date: txnDate, text: line, lineNumber: index + 1 };
+      txnDate = null;
+      return;
+    }
+    if (
+      pendingDebit
+      && !/(?:toll\s*reader|txn\s*time|vehicle\s*(?:no|number)|opening\s*balance|closing\s*balance|txn\s*ref\s*no|rrn\s*no)/i.test(line)
+    ) pendingDebit.text += ` ${line.trim()}`;
+  });
+  finishPendingDebit();
+
+  if (!records.length) throw new Error('No dated toll records were found in the PDF.');
+  return records;
+}
+
 async function parsePdfRecords(
   buffer,
   targetVehicleNumber,
@@ -294,6 +356,16 @@ async function parsePdfRecords(
   const dateColumnName = includeTollHeaders ? 'Date or Txn Time' : 'Date';
   if (!hasDateHeader || !hasValueHeader) {
     throw new Error(`The PDF must contain selectable text with a ${dateColumnName} and ${amountColumns}.`);
+  }
+  if (
+    includeTollHeaders
+    && normalizedHeaders.includes('tollreader')
+    && normalizedHeaders.includes('txntime')
+    && normalizedHeaders.includes('vehicleno')
+    && normalizedHeaders.includes('openingbalance')
+    && normalizedHeaders.includes('closingbalance')
+  ) {
+    return parseTollReaderPdfRecords(lines);
   }
   const vehicleHeaderPosition = Math.max(
     normalizedHeaders.indexOf('vehiclenumber'),
