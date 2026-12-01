@@ -21,7 +21,7 @@ function parseDate(value) {
     return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
   }
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 2958465) {
-    return new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000);
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000);
   }
   const text = String(value || '').trim().replace(/^'+|'+$/g, '');
   const isoDate = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?\s*(AM|PM)?)?$/i);

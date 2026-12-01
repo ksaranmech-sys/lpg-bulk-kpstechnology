@@ -119,7 +119,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             }}
           />
           <small>
-            Include a transaction date and an Amount, Debit, or Toll Amount/Charge column.
+            Include a transaction date or Txn time and an Amount, Debit, or Toll Amount/Charge column.
             Vehicle Number is optional. PDFs must contain selectable text.
           </small>
         </div>

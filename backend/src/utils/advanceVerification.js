@@ -92,7 +92,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'txntimestamp',
         'postingdate',
         'dateandtime',
-      ].includes(header)) dateColumn = columnNumber;
+      ].includes(header) || (includeTollHeaders && header === 'txntime')) dateColumn = columnNumber;
       if ([
         'amount',
         'advance',
@@ -273,6 +273,8 @@ async function parsePdfRecords(
 
   const lines = String(text || '').replace(/\u00a0/g, ' ').split(/\r?\n/);
   const normalizedHeaders = normalizeHeader(lines.slice(0, 40).join(' '));
+  const hasDateHeader = normalizedHeaders.includes('date')
+    || (includeTollHeaders && normalizedHeaders.includes('txntime'));
   const valueHeaders = ['amount', 'debit', 'withdrawal'];
   if (includeTollHeaders) {
     valueHeaders.push(
@@ -289,8 +291,9 @@ async function parsePdfRecords(
   const amountColumns = includeTollHeaders
     ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
     : 'an Amount, Debit, or Withdrawal column';
-  if (!normalizedHeaders.includes('date') || !hasValueHeader) {
-    throw new Error(`The PDF must contain selectable text with a Date and ${amountColumns}.`);
+  const dateColumnName = includeTollHeaders ? 'Date or Txn Time' : 'Date';
+  if (!hasDateHeader || !hasValueHeader) {
+    throw new Error(`The PDF must contain selectable text with a ${dateColumnName} and ${amountColumns}.`);
   }
   const vehicleHeaderPosition = Math.max(
     normalizedHeaders.indexOf('vehiclenumber'),
@@ -396,6 +399,7 @@ async function parseStatementRecords(
   { preserveFullVehicleNumbers = false, recordLabel = 'statement', includeTollHeaders = false } = {}
 ) {
   const options = { preserveFullVehicleNumbers, recordLabel, includeTollHeaders };
+  const dateColumnName = includeTollHeaders ? 'a Date or Txn Time column' : 'a Date column';
   const amountColumns = includeTollHeaders
     ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
     : 'an Amount, Debit, or Withdrawal column';
@@ -410,7 +414,7 @@ async function parseStatementRecords(
     });
     const result = parseWorksheetRecords(worksheet, targetVehicleNumber, options);
     if (!result.foundHeaders) {
-      throw new Error(`The CSV must contain a Date column and ${amountColumns}.`);
+      throw new Error(`The CSV must contain ${dateColumnName} and ${amountColumns}.`);
     }
     if (!result.records.length) throw new Error(`No dated ${recordLabel} records were found in the CSV.`);
     return result.records;
@@ -428,7 +432,7 @@ async function parseStatementRecords(
     records.push(...result.records);
   });
   if (!hasExpectedHeaders) {
-    throw new Error(`The workbook must contain a Date column and ${amountColumns}.`);
+    throw new Error(`The workbook must contain ${dateColumnName} and ${amountColumns}.`);
   }
   if (!records.length) throw new Error(`No dated ${recordLabel} records were found in the workbook.`);
   return records;

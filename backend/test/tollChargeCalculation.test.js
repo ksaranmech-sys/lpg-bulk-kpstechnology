@@ -66,6 +66,30 @@ test('returns toll transactions with dates and vehicle identifiers for trip matc
   });
 });
 
+test('parses Toll Reader Txn time values and vehicle numbers', async () => {
+  const req = {
+    file: {
+      originalname: 'toll-reader.csv',
+      buffer: Buffer.from(
+        'Txn time,Vehicle Number,Amount\n'
+        + '10/11/2026 14:30:45,KA01AB1234,120.50\n'
+        + '11/11/2026 08:15:00,KA02CD5678,80.00\n'
+      ),
+    },
+  };
+  const res = response();
+
+  await calculateTollCharges(req, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, {
+    records: [
+      { date: '2026-11-10', amount: 120.5, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-11-11', amount: 80, vehicleNumber: 'KA02CD5678' },
+    ],
+  });
+});
+
 test('rejects toll documents without dated amount columns', async () => {
   const req = {
     file: {
@@ -78,22 +102,28 @@ test('rejects toll documents without dated amount columns', async () => {
   await calculateTollCharges(req, res);
 
   assert.equal(res.statusCode, 400);
-  assert.match(res.body.error, /Date column and an Amount, Debit, or Withdrawal column \(or Toll Amount\/Charge\)/);
+  assert.match(res.body.error, /Date or Txn Time column and an Amount, Debit, or Withdrawal column \(or Toll Amount\/Charge\)/);
 });
 
 test('parses toll-specific headers from Excel and selectable-text PDF documents', async () => {
+  const excelTxnTime = (Date.UTC(2026, 10, 10) - Date.UTC(1899, 11, 30)) / 86400000 + 0.75;
   const workbook = await workbookBuffer([
-    ['Transaction Date', 'Vehicle Reg No', 'Toll Charge'],
-    ['10-Nov-2026', 'KA01AB1234', 125.5],
+    ['Txn time', 'Vehicle Reg No', 'Toll Charge'],
+    [new Date('2026-11-10T18:45:00.000Z'), 'KA01AB1234', 125.5],
+    [excelTxnTime, 'KA01AB1234', 30.75],
   ]);
   const pdf = await pdfBuffer([
-    'Transaction Date Vehicle Number Toll Amount',
+    'Txn Time Vehicle Number Toll Amount',
     '11-Nov-2026 KA02CD5678 80.25',
   ]);
 
   assert.deepEqual(await parseTollChargeRecords(workbook, 'xlsx'), [{
     date: new Date('2026-11-10T00:00:00.000Z'),
     amount: 125.5,
+    vehicleNumber: 'KA01AB1234',
+  }, {
+    date: new Date('2026-11-10T00:00:00.000Z'),
+    amount: 30.75,
     vehicleNumber: 'KA01AB1234',
   }]);
   assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [{
