@@ -61,19 +61,19 @@ export default function AdminOnboarding() {
         </div>
         <div className="field"><label>Email Address</label><input type="email" title="Enter a valid email address (must contain @, no spaces)" value={form.email} onChange={(e) => setForm({ ...form, email: emailInput(e.target.value) })} required /></div>
         <div className="field"><label>Address</label><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-        <div className="field">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input
-              type="checkbox"
-              checked={form.gstRegistered}
-              onChange={(e) => setForm((current) => ({ ...current, gstRegistered: e.target.checked }))}
-            />
-            GST Registered
-          </label>
-        </div>
-        <div className="grid-2">
+        <div className="admin-onboarding-credentials">
           <div className="field"><label>Admin Username</label><input autoComplete="off" pattern={USERNAME_HTML_PATTERN} title={`Use ${USERNAME_RULE_HINT}`} value={form.adminUsername} onChange={(e) => changeAdminUsername(e.target.value)} required /></div>
           <div className="field"><label>Admin Password</label><input type="password" autoComplete="new-password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} required /></div>
+          <div className="field admin-onboarding-gst">
+            <label>
+              <input
+                type="checkbox"
+                checked={form.gstRegistered}
+                onChange={(e) => setForm((current) => ({ ...current, gstRegistered: e.target.checked }))}
+              />
+              GST Registered
+            </label>
+          </div>
         </div>
         {error && <div className="error-text">{error}</div>}
         <button className="btn">Create Customer</button>

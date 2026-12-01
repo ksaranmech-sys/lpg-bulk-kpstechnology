@@ -25,6 +25,7 @@ test('onboarding submits the GST Registered checkbox value', async () => {
 
   await act(async () => root.render(<AdminOnboarding />));
   const checkbox = container.querySelector('input[type="checkbox"]');
+  expect(container.querySelector('.admin-onboarding-credentials').querySelectorAll('.field')).toHaveLength(3);
   expect(checkbox.checked).toBe(false);
 
   await act(async () => checkbox.click());
