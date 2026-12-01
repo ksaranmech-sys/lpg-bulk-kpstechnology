@@ -34,7 +34,17 @@ async function createCustomer(req, res) {
 // GET /api/v1/customers  (super_admin only)
 async function listCustomers(req, res) {
   const customers = await Customer.find().sort('-createdAt');
-  res.json({ customers });
+  const adminUsers = await User.find({
+    customer: { $in: customers.map((customer) => customer._id) },
+    role: ROLES.CUSTOMER_ADMIN,
+  }).select('customer username').lean();
+  const usernamesByCustomer = new Map(adminUsers.map((adminUser) => [String(adminUser.customer), adminUser.username]));
+  res.json({
+    customers: customers.map((customer) => ({
+      ...customer.toObject(),
+      adminUsername: usernamesByCustomer.get(String(customer._id)) || '',
+    })),
+  });
 }
 
 // GET /api/v1/customers/:customerId (super_admin only)
@@ -86,6 +96,7 @@ async function updateCustomer(req, res) {
     email,
     address,
     isActive,
+    gstRegistered,
     adminUsername,
     adminPassword,
   } = req.body;
@@ -98,8 +109,12 @@ async function updateCustomer(req, res) {
   if (email) customer.email = email.trim().toLowerCase();
   if (address !== undefined) customer.address = address.trim();
   if (typeof isActive === 'boolean') customer.isActive = isActive;
+  if (typeof gstRegistered === 'boolean') customer.gstRegistered = gstRegistered;
 
   const adminUser = await User.findOne({ customer: customerId, role: ROLES.CUSTOMER_ADMIN });
+  if (!adminUser && (adminUsername || adminPassword)) {
+    return res.status(404).json({ error: 'Customer admin account not found' });
+  }
   if (adminUser) {
     if (adminUsername) {
       const existing = await User.findOne({ username: adminUsername.trim().toLowerCase(), _id: { $ne: adminUser._id } });

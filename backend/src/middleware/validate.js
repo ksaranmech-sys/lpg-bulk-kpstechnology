@@ -130,6 +130,7 @@ const rules = {
     mobileNumber('mobileNumber', true),
     email('email', true),
     optionalString('address', 500),
+    body('gstRegistered').optional().isBoolean().withMessage('gstRegistered must be a boolean'),
     username('adminUsername', true),
     body('adminPassword').optional({ values: 'falsy' }).isString().isLength({ min: 6, max: 128 }).withMessage('adminPassword must be 6-128 characters'),
   ]),

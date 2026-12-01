@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { companyNameInput, emailInput, mobileNumberInput } from '@kps/shared';
+import {
+  companyNameInput, emailInput, mobileNumberInput, USERNAME_HTML_PATTERN, USERNAME_RULE_HINT, usernameInput,
+} from '@kps/shared';
 import * as api from '../../api/api';
 
 export default function CustomerList({ user, customers, setCustomers }) {
@@ -51,9 +53,20 @@ export default function CustomerList({ user, customers, setCustomers }) {
           companyName: customer.companyName || '',
           email: customer.email || '',
           mobileNumber: customer.mobileNumber || '',
+          address: customer.address || '',
+          adminUsername: customer.adminUsername || '',
+          adminPassword: '',
+          gstRegistered: Boolean(customer.gstRegistered),
         }])
     ));
     setCustomerEditMode(true);
+  }
+
+  function updateCustomerDraft(customerId, field, value) {
+    setCustomerDrafts((current) => ({
+      ...current,
+      [customerId]: { ...current[customerId], [field]: value },
+    }));
   }
 
   async function saveCustomerChanges() {
@@ -63,7 +76,10 @@ export default function CustomerList({ user, customers, setCustomers }) {
     try {
       const updatedCustomers = await Promise.all(selectedCustomers.map(async (customerId) => {
         const res = await api.updateCustomer(customerId, customerDrafts[customerId]);
-        return res.data.customer;
+        return {
+          ...res.data.customer,
+          adminUsername: res.data.adminUser?.username || customerDrafts[customerId].adminUsername,
+        };
       }));
       const updatedById = Object.fromEntries(updatedCustomers.map((customer) => [customer._id, customer]));
       setCustomers((current) => current.map((customer) => updatedById[customer._id] || customer));
@@ -120,20 +136,14 @@ export default function CustomerList({ user, customers, setCustomers }) {
             <div className="grid-2" style={{ marginBottom: 8 }}>
               <input
                 value={customerDrafts[customer._id]?.companyName || ''}
-                onChange={(event) => setCustomerDrafts((current) => ({
-                  ...current,
-                  [customer._id]: { ...current[customer._id], companyName: companyNameInput(event.target.value) },
-                }))}
+                onChange={(event) => updateCustomerDraft(customer._id, 'companyName', companyNameInput(event.target.value))}
                 aria-label="Company name"
                 title="Use letters and spaces only"
               />
               <input
                 type="email"
                 value={customerDrafts[customer._id]?.email || ''}
-                onChange={(event) => setCustomerDrafts((current) => ({
-                  ...current,
-                  [customer._id]: { ...current[customer._id], email: emailInput(event.target.value) },
-                }))}
+                onChange={(event) => updateCustomerDraft(customer._id, 'email', emailInput(event.target.value))}
                 aria-label="Customer email"
                 title="Enter a valid email address (must contain @, no spaces)"
               />
@@ -141,12 +151,42 @@ export default function CustomerList({ user, customers, setCustomers }) {
                 inputMode="numeric"
                 maxLength={10}
                 value={customerDrafts[customer._id]?.mobileNumber || ''}
-                onChange={(event) => setCustomerDrafts((current) => ({
-                  ...current,
-                  [customer._id]: { ...current[customer._id], mobileNumber: mobileNumberInput(event.target.value) },
-                }))}
+                onChange={(event) => updateCustomerDraft(customer._id, 'mobileNumber', mobileNumberInput(event.target.value))}
                 aria-label="Customer mobile number"
               />
+              <input
+                value={customerDrafts[customer._id]?.address || ''}
+                onChange={(event) => updateCustomerDraft(customer._id, 'address', event.target.value)}
+                aria-label="Customer address"
+                placeholder="Address"
+              />
+              <input
+                autoComplete="off"
+                pattern={USERNAME_HTML_PATTERN}
+                title={`Use ${USERNAME_RULE_HINT}`}
+                value={customerDrafts[customer._id]?.adminUsername || ''}
+                onChange={(event) => updateCustomerDraft(customer._id, 'adminUsername', usernameInput(event.target.value))}
+                aria-label="Customer admin username"
+                placeholder="Admin username"
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="New password (leave blank to keep current)"
+                value={customerDrafts[customer._id]?.adminPassword || ''}
+                onChange={(event) => updateCustomerDraft(customer._id, 'adminPassword', event.target.value)}
+                aria-label="Customer admin password"
+              />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(customerDrafts[customer._id]?.gstRegistered)}
+                  onChange={(event) => updateCustomerDraft(customer._id, 'gstRegistered', event.target.checked)}
+                  aria-label="GST Registered"
+                  style={{ width: 18, height: 18, margin: 0, padding: 0 }}
+                />
+                GST Registered
+              </label>
             </div>
           ) : (
             <>

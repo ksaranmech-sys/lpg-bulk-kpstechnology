@@ -310,6 +310,9 @@ test('updateCustomer applies the same company name and email rules when provided
   const params = { customerId: '507f1f77bcf86cd799439011' };
   assert.equal(await run(rules.updateCustomer, { companyName: 'Gamma Fuels', email: 'a@b.co' }, params), null);
   assert.equal(await run(rules.updateCustomer, {}, params), null);
+  assert.equal(await run(rules.updateCustomer, { gstRegistered: true }, params), null);
+  assert.equal(await run(rules.updateCustomer, { gstRegistered: false }, params), null);
+  assert.equal((await run(rules.updateCustomer, { gstRegistered: 'yes' }, params))?.field, 'gstRegistered');
 
   const badName = await run(rules.updateCustomer, { companyName: 'Gamma 9' }, params);
   assert.equal(badName?.field, 'companyName');
