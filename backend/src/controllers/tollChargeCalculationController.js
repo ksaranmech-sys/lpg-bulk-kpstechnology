@@ -13,7 +13,7 @@ const {
 
 const CSV_CONTENT_TYPE = 'text/csv';
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-const TOLL_RECORDS_PARSER_VERSION = 2;
+const TOLL_RECORDS_PARSER_VERSION = 3;
 
 function getFileFormat(file) {
   const extension = path.extname(file.originalname).toLowerCase();

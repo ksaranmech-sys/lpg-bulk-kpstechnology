@@ -222,7 +222,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             }}
           />
           <small>
-            Include a transaction date or Txn time and an Amount, Debit, or Toll Amount/Charge column.
+            Include a Toll Reader Time, transaction date, or Txn Time and an Amount, Debit, or Toll Amount/Charge column.
+            If both Toll Reader Time and Txn Time are present, Toll Reader Time is used; rows need not be chronological.
             Vehicle Number is optional. Timestamps without a timezone are interpreted as IST.
             PDFs must contain selectable text.
           </small>

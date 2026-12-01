@@ -122,6 +122,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
   const maxRow = Math.min(worksheet.rowCount, 100);
   for (let rowNumber = 1; rowNumber <= maxRow; rowNumber += 1) {
     let dateColumn = 0;
+    let tollReaderTimeColumn = 0;
     let amountColumn = 0;
     let debitColumn = 0;
     let vehicleColumn = 0;
@@ -142,6 +143,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'postingdate',
         'dateandtime',
       ].includes(header) || (includeTollHeaders && header === 'txntime')) dateColumn = columnNumber;
+      if (includeTollHeaders && header === 'tollreadertime') tollReaderTimeColumn = columnNumber;
       if ([
         'amount',
         'advance',
@@ -199,10 +201,10 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'remarks',
       ].includes(header)) narrationColumn = columnNumber;
     });
-    if (dateColumn && (debitColumn || amountColumn)) {
+    if ((tollReaderTimeColumn || dateColumn) && (debitColumn || amountColumn)) {
       return {
         rowNumber,
-        dateColumn,
+        dateColumn: tollReaderTimeColumn || dateColumn,
         amountColumn: debitColumn || amountColumn,
         debitColumn: Boolean(debitColumn),
         vehicleColumn,
@@ -313,8 +315,8 @@ function parseTollReaderPdfRecords(lines) {
   const timePattern = /(?<!\d)\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?!\d)/gi;
   const numberPattern = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
   const records = [];
-  let txnDate = null;
-  let txnDateText = '';
+  let tollReaderDate = null;
+  let tollReaderDateText = '';
   let pendingDebit = null;
 
   function finishPendingDebit() {
@@ -342,28 +344,30 @@ function parseTollReaderPdfRecords(lines) {
     const dateMatches = [...line.matchAll(datePattern)];
     if (dateMatches.length) {
       finishPendingDebit();
-      txnDateText = dateMatches.at(-1)[0];
-      txnDate = parseTollDate(txnDateText);
+      tollReaderDateText = dateMatches[0][0];
+      tollReaderDate = parseTollDate(tollReaderDateText);
     }
-    if (txnDateText && !/\d{1,2}:\d{2}/.test(txnDateText)) {
+    if (tollReaderDateText && !/\d{1,2}:\d{2}/.test(tollReaderDateText)) {
       const times = [...line.matchAll(timePattern)];
-      if (times.length) txnDate = parseTollDate(`${txnDateText} ${times.at(-1)[0]}`);
+      if (times.length) {
+        tollReaderDate = parseTollDate(`${tollReaderDateText} ${times[0][0]}`);
+      }
     }
 
     if (/\bCREDIT\b/i.test(line)) {
       finishPendingDebit();
-      txnDate = null;
-      txnDateText = '';
+      tollReaderDate = null;
+      tollReaderDateText = '';
       return;
     }
     if (/\bDEBIT\b/i.test(line) && getVehicleNumber(line)) {
       if (pendingDebit) finishPendingDebit();
-      if (!txnDate) {
-        throw new Error(`Toll Reader PDF row ${index + 1} needs a Txn Time.`);
+      if (!tollReaderDate) {
+        throw new Error(`Toll Reader PDF row ${index + 1} needs a Toll Reader Time.`);
       }
-      pendingDebit = { date: txnDate, text: line, lineNumber: index + 1 };
-      txnDate = null;
-      txnDateText = '';
+      pendingDebit = { date: tollReaderDate, text: line, lineNumber: index + 1 };
+      tollReaderDate = null;
+      tollReaderDateText = '';
       return;
     }
     if (
@@ -395,7 +399,10 @@ async function parsePdfRecords(
   const lines = String(text || '').replace(/\u00a0/g, ' ').split(/\r?\n/);
   const normalizedHeaders = normalizeHeader(lines.slice(0, 40).join(' '));
   const hasDateHeader = normalizedHeaders.includes('date')
-    || (includeTollHeaders && normalizedHeaders.includes('txntime'));
+    || (includeTollHeaders && (
+      normalizedHeaders.includes('tollreadertime')
+      || normalizedHeaders.includes('txntime')
+    ));
   const valueHeaders = ['amount', 'debit', 'withdrawal'];
   if (includeTollHeaders) {
     valueHeaders.push(
@@ -412,14 +419,13 @@ async function parsePdfRecords(
   const amountColumns = includeTollHeaders
     ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
     : 'an Amount, Debit, or Withdrawal column';
-  const dateColumnName = includeTollHeaders ? 'Date or Txn Time' : 'Date';
+  const dateColumnName = includeTollHeaders ? 'Date, Toll Reader Time, or Txn Time' : 'Date';
   if (!hasDateHeader || !hasValueHeader) {
     throw new Error(`The PDF must contain selectable text with a ${dateColumnName} and ${amountColumns}.`);
   }
   if (
     includeTollHeaders
     && normalizedHeaders.includes('tollreader')
-    && normalizedHeaders.includes('txntime')
     && normalizedHeaders.includes('vehicleno')
     && normalizedHeaders.includes('openingbalance')
     && normalizedHeaders.includes('closingbalance')
@@ -530,7 +536,9 @@ async function parseStatementRecords(
   { preserveFullVehicleNumbers = false, recordLabel = 'statement', includeTollHeaders = false } = {}
 ) {
   const options = { preserveFullVehicleNumbers, recordLabel, includeTollHeaders };
-  const dateColumnName = includeTollHeaders ? 'a Date or Txn Time column' : 'a Date column';
+  const dateColumnName = includeTollHeaders
+    ? 'a Date, Toll Reader Time, or Txn Time column'
+    : 'a Date column';
   const amountColumns = includeTollHeaders
     ? 'an Amount, Debit, or Withdrawal column (or Toll Amount/Charge)'
     : 'an Amount, Debit, or Withdrawal column';

@@ -96,7 +96,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 2);
+  assert.equal(savedUpload.tollRecordsParserVersion, 3);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -150,10 +150,30 @@ test('rejects unreadable toll statements without saving them', async (t) => {
   }, res);
 
   assert.equal(res.statusCode, 400);
-  assert.match(res.body.error, /Date or Txn Time column and an Amount/);
+  assert.match(res.body.error, /Date, Toll Reader Time, or Txn Time column and an Amount/);
 });
 
-test('parses Toll Reader Txn time values and vehicle numbers', async () => {
+test('prefers Toll Reader Time over Txn Time and parses every statement row', async () => {
+  const csv = Buffer.from(
+    'Toll Reader Time,Txn Time,Vehicle Number,Amount\n'
+    + '2026-11-08T01:00:00,2026-11-08T01:01:00,KA01AB1234,275.00\n'
+    + '2026-11-01T00:37:58,2026-11-01T00:38:23,KA01AB1234,90.00\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
+    { date: new Date('2026-11-07T19:30:00.000Z'), amount: 275, vehicleNumber: 'KA01AB1234' },
+    { date: new Date('2026-10-31T19:07:58.000Z'), amount: 90, vehicleNumber: 'KA01AB1234' },
+  ]);
+
+  const tollReaderOnly = Buffer.from(
+    'Toll Reader Time,Vehicle Number,Amount\n'
+    + '2026-11-08T01:00:00,KA01AB1234,275.00\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(tollReaderOnly, 'csv'), [
+    { date: new Date('2026-11-07T19:30:00.000Z'), amount: 275, vehicleNumber: 'KA01AB1234' },
+  ]);
+});
+
+test('parses toll transaction times and vehicle numbers', async () => {
   const csv = Buffer.from(
     'Txn time,Vehicle Number,Amount\n'
     + '10/11/2026 14:30:45,KA01AB1234,120.50\n'
@@ -183,7 +203,7 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
         month: '2026-11',
         fileData: Buffer.from('private'),
         fileHash: 'private-hash',
-        tollRecordsParserVersion: 2,
+        tollRecordsParserVersion: 3,
         tollRecords: [],
       };
     },
@@ -220,19 +240,26 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
   assert.equal(res.body.uploads[0].defaultVehicleNumber, 'KA01AB1234');
 });
 
-test('reparses saved toll statements once to restore transaction times', async (t) => {
+test('reparses saved Toll Reader statements when the time preference changes', async (t) => {
   const originals = { find: TollChargeCalculation.find, findById: Vehicle.findById };
   const vehicleId = '507f1f77bcf86cd799439011';
   const customerId = '507f1f77bcf86cd799439012';
+  const fileData = await pdfBuffer([
+    'Wallet Account Statement',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '01-11-2026 01-11-2026',
+    '00:37:58 00:38:23',
+    'KA01AH6269 DEBIT 356023 LN002 90 18082 17992',
+  ]);
   const legacyUpload = {
     _id: 'legacy-upload',
     customer: customerId,
     vehicle: { vehicleNumber: 'KA01AB1234' },
     month: '2026-11',
-    originalName: 'legacy-tolls.csv',
-    fileData: Buffer.from('Txn time,Amount\n10/11/2026 14:30:45,120.50\n'),
-    tollRecords: [{ date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5 }],
-    tollRecordsParserVersion: 0,
+    originalName: 'legacy-tolls.pdf',
+    fileData,
+    tollRecords: [{ date: new Date('2026-10-31T19:08:23.000Z'), amount: 90 }],
+    tollRecordsParserVersion: 2,
     async save() {},
     toObject() {
       return {
@@ -269,9 +296,9 @@ test('reparses saved toll statements once to restore transaction times', async (
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 2);
-  assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-10T09:00:45.000Z');
-  assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-10T09:00:45.000Z');
+  assert.equal(legacyUpload.tollRecordsParserVersion, 3);
+  assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-10-31T19:07:58.000Z');
+  assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-10-31T19:07:58.000Z');
 });
 
 test('downloads a saved toll statement with safe attachment headers', async (t) => {
@@ -367,10 +394,13 @@ test('parses toll-specific headers from Excel and selectable-text PDF documents'
   }]);
 });
 
-test('parses multi-line Toll Reader PDF rows using Txn Time and Amount before balances', async () => {
+test('parses all multi-line Toll Reader PDF rows by Toll Reader Time, not file order', async () => {
   const pdf = await pdfBuffer([
     'Wallet Account Statement',
     'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '08-11-2026 08-11-2026',
+    '01:00:00 01:01:00',
+    'KA01AH6269 DEBIT 356383 LN005 275 5000 4725',
     '01-11-2026 01-11-2026',
     '00:37:58 00:38:23',
     'KA01AH6269 DEBIT BRAHAMARAKOTLU TOLL',
@@ -381,27 +411,36 @@ test('parses multi-line Toll Reader PDF rows using Txn Time and Amount before ba
     '07-11-2026 07-11-2026',
     '00:43:04 00:45:32',
     'KA01AH6269 DEBIT 257003 L06 270 10857 10587',
-    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
-    '08-11-2026 08-11-2026',
-    '01:00:00 01:01:00',
-    'KA01AH6269 DEBIT 356383 LN005 275 5000 4725',
   ]);
 
   assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [
     {
-      date: new Date('2026-10-31T19:08:23.000Z'),
+      date: new Date('2026-11-07T19:30:00.000Z'),
+      amount: 275,
+      vehicleNumber: 'KA01AH6269',
+    },
+    {
+      date: new Date('2026-10-31T19:07:58.000Z'),
       amount: 90,
       vehicleNumber: 'KA01AH6269',
     },
     {
-      date: new Date('2026-11-06T19:15:32.000Z'),
+      date: new Date('2026-11-06T19:13:04.000Z'),
       amount: 270,
       vehicleNumber: 'KA01AH6269',
     },
-    {
-      date: new Date('2026-11-07T19:31:00.000Z'),
-      amount: 275,
-      vehicleNumber: 'KA01AH6269',
-    },
   ]);
+
+  const tollReaderOnlyPdf = await pdfBuffer([
+    'Wallet Account Statement',
+    'Toll Reader Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '08-11-2026',
+    '01:00:00',
+    'KA01AH6269 DEBIT 356383 LN005 275 5000 4725',
+  ]);
+  assert.deepEqual(await parseTollChargeRecords(tollReaderOnlyPdf, 'pdf'), [{
+    date: new Date('2026-11-07T19:30:00.000Z'),
+    amount: 275,
+    vehicleNumber: 'KA01AH6269',
+  }]);
 });
