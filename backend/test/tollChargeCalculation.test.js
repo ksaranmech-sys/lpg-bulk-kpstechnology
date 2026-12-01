@@ -12,9 +12,10 @@ const {
 } = require('../src/controllers/tollChargeCalculationController');
 const { parseTollChargeRecords } = require('../src/utils/advanceVerification');
 
-async function workbookBuffer(rows) {
+async function workbookBuffer(rows, dateNumberFormat = '') {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Toll Statement');
+  if (dateNumberFormat) worksheet.getColumn(1).numFmt = dateNumberFormat;
   rows.forEach((row) => worksheet.addRow(row));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -95,6 +96,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
+  assert.equal(savedUpload.tollRecordsParserVersion, 2);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -156,10 +158,14 @@ test('parses Toll Reader Txn time values and vehicle numbers', async () => {
     'Txn time,Vehicle Number,Amount\n'
     + '10/11/2026 14:30:45,KA01AB1234,120.50\n'
     + '11/11/2026 08:15:00,KA02CD5678,80.00\n'
+    + '2026-11-12T00:00:00,KA03EF7890,25.00\n'
+    + '2026-11-13T00:00:00+05:30,KA04GH1234,30.00\n'
   );
   assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
-    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
-    { date: new Date('2026-11-11T00:00:00.000Z'), amount: 80, vehicleNumber: 'KA02CD5678' },
+    { date: new Date('2026-11-10T09:00:45.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
+    { date: new Date('2026-11-11T02:45:00.000Z'), amount: 80, vehicleNumber: 'KA02CD5678' },
+    { date: new Date('2026-11-11T18:30:00.000Z'), amount: 25, vehicleNumber: 'KA03EF7890' },
+    { date: new Date('2026-11-12T18:30:00.000Z'), amount: 30, vehicleNumber: 'KA04GH1234' },
   ]);
 });
 
@@ -177,11 +183,13 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
         month: '2026-11',
         fileData: Buffer.from('private'),
         fileHash: 'private-hash',
+        tollRecordsParserVersion: 2,
         tollRecords: [],
       };
     },
   };
   TollChargeCalculation.find = (filter) => {
+    if (filter.$or) return { select: async () => [] };
     query = filter;
     return {
       populate() { return this; },
@@ -208,7 +216,62 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
   assert.equal(query.month, '2026-11');
   assert.equal(res.body.uploads[0].fileData, undefined);
   assert.equal(res.body.uploads[0].fileHash, undefined);
+  assert.equal(res.body.uploads[0].tollRecordsParserVersion, undefined);
   assert.equal(res.body.uploads[0].defaultVehicleNumber, 'KA01AB1234');
+});
+
+test('reparses saved toll statements once to restore transaction times', async (t) => {
+  const originals = { find: TollChargeCalculation.find, findById: Vehicle.findById };
+  const vehicleId = '507f1f77bcf86cd799439011';
+  const customerId = '507f1f77bcf86cd799439012';
+  const legacyUpload = {
+    _id: 'legacy-upload',
+    customer: customerId,
+    vehicle: { vehicleNumber: 'KA01AB1234' },
+    month: '2026-11',
+    originalName: 'legacy-tolls.csv',
+    fileData: Buffer.from('Txn time,Amount\n10/11/2026 14:30:45,120.50\n'),
+    tollRecords: [{ date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5 }],
+    tollRecordsParserVersion: 0,
+    async save() {},
+    toObject() {
+      return {
+        _id: this._id,
+        customer: this.customer,
+        vehicle: this.vehicle,
+        month: this.month,
+        originalName: this.originalName,
+        fileData: this.fileData,
+        tollRecords: this.tollRecords,
+        tollRecordsParserVersion: this.tollRecordsParserVersion,
+      };
+    },
+  };
+  TollChargeCalculation.find = (filter) => {
+    if (filter.$or) return { select: async () => [legacyUpload] };
+    return {
+      populate() { return this; },
+      sort: async () => [legacyUpload],
+    };
+  };
+  Vehicle.findById = () => ({
+    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'KA01AB1234' }),
+  });
+  t.after(() => {
+    TollChargeCalculation.find = originals.find;
+    Vehicle.findById = originals.findById;
+  });
+
+  const res = response();
+  await listTollChargeUploads({
+    query: { vehicleId, month: '2026-11' },
+    user: { role: 'super_admin' },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 2);
+  assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-10T09:00:45.000Z');
+  assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-10T09:00:45.000Z');
 });
 
 test('downloads a saved toll statement with safe attachment headers', async (t) => {
@@ -277,19 +340,24 @@ test('parses toll-specific headers from Excel and selectable-text PDF documents'
     ['Txn time', 'Vehicle Reg No', 'Toll Charge'],
     [new Date('2026-11-10T18:45:00.000Z'), 'KA01AB1234', 125.5],
     [excelTxnTime, 'KA01AB1234', 30.75],
-  ]);
+    [new Date('2026-11-10T00:00:00.000Z'), 'KA01AB1234', 5],
+  ], 'dd/mm/yyyy hh:mm:ss');
   const pdf = await pdfBuffer([
     'Txn Time Vehicle Number Toll Amount',
     '11-Nov-2026 KA02CD5678 80.25',
   ]);
 
   assert.deepEqual(await parseTollChargeRecords(workbook, 'xlsx'), [{
-    date: new Date('2026-11-10T00:00:00.000Z'),
+    date: new Date('2026-11-10T13:15:00.000Z'),
     amount: 125.5,
     vehicleNumber: 'KA01AB1234',
   }, {
-    date: new Date('2026-11-10T00:00:00.000Z'),
+    date: new Date('2026-11-10T12:30:00.000Z'),
     amount: 30.75,
+    vehicleNumber: 'KA01AB1234',
+  }, {
+    date: new Date('2026-11-09T18:30:00.000Z'),
+    amount: 5,
     vehicleNumber: 'KA01AB1234',
   }]);
   assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [{
@@ -321,17 +389,17 @@ test('parses multi-line Toll Reader PDF rows using Txn Time and Amount before ba
 
   assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [
     {
-      date: new Date('2026-11-01T00:00:00.000Z'),
+      date: new Date('2026-10-31T19:08:23.000Z'),
       amount: 90,
       vehicleNumber: 'KA01AH6269',
     },
     {
-      date: new Date('2026-11-07T00:00:00.000Z'),
+      date: new Date('2026-11-06T19:15:32.000Z'),
       amount: 270,
       vehicleNumber: 'KA01AH6269',
     },
     {
-      date: new Date('2026-11-08T00:00:00.000Z'),
+      date: new Date('2026-11-07T19:31:00.000Z'),
       amount: 275,
       vehicleNumber: 'KA01AH6269',
     },

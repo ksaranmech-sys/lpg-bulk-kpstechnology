@@ -13,6 +13,7 @@ const {
 
 const CSV_CONTENT_TYPE = 'text/csv';
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+const TOLL_RECORDS_PARSER_VERSION = 2;
 
 function getFileFormat(file) {
   const extension = path.extname(file.originalname).toLowerCase();
@@ -45,10 +46,46 @@ function publicUpload(upload) {
   const result = upload.toObject();
   delete result.fileData;
   delete result.fileHash;
+  delete result.tollRecordsParserVersion;
   if (result.vehicle && typeof result.vehicle === 'object') {
     result.defaultVehicleNumber = result.vehicle.vehicleNumber || '';
   }
   return result;
+}
+
+function storedTollRecords(records) {
+  return records.map((record) => ({
+    date: record.date,
+    amount: Number((Math.round(record.amount * 100) / 100).toFixed(2)),
+    ...(record.vehicleNumber ? { vehicleNumber: record.vehicleNumber } : {}),
+  }));
+}
+
+async function reparseLegacyTollUploads({ customer, vehicle, month }) {
+  const legacyUploads = await TollChargeCalculation.find({
+    customer,
+    vehicle,
+    month,
+    $or: [
+      { tollRecordsParserVersion: { $lt: TOLL_RECORDS_PARSER_VERSION } },
+      { tollRecordsParserVersion: { $exists: false } },
+    ],
+  }).select('+fileData');
+
+  for (const upload of legacyUploads) {
+    const fileFormat = getFileFormat({
+      originalname: upload.originalName,
+      buffer: upload.fileData,
+    });
+    if (!fileFormat) {
+      throw new Error(`Saved toll statement "${upload.originalName}" cannot be reparsed.`);
+    }
+
+    const records = await parseTollChargeRecords(upload.fileData, fileFormat.format);
+    upload.tollRecords = storedTollRecords(records);
+    upload.tollRecordsParserVersion = TOLL_RECORDS_PARSER_VERSION;
+    await upload.save();
+  }
 }
 
 function contentDispositionFileName(value) {
@@ -85,11 +122,14 @@ async function listTollChargeUploads(req, res) {
   const { vehicle, error } = await getAuthorizedVehicle(req.user, vehicleId);
   if (error) return res.status(error.status).json({ error: error.message });
 
-  const uploads = await TollChargeCalculation.find({
+  const uploadFilter = {
     customer: vehicle.customer,
     vehicle: vehicle._id,
     month,
-  })
+  };
+  await reparseLegacyTollUploads(uploadFilter);
+
+  const uploads = await TollChargeCalculation.find(uploadFilter)
     .populate('vehicle', 'vehicleNumber')
     .sort({ createdAt: -1, _id: -1 });
   return res.json({ uploads: uploads.map(publicUpload) });
@@ -127,11 +167,8 @@ async function createTollChargeUpload(req, res) {
     originalName: safeFileName(req.file.originalname),
     contentType: fileFormat.contentType,
     fileData: req.file.buffer,
-    tollRecords: records.map((record) => ({
-      date: record.date,
-      amount: Number((Math.round(record.amount * 100) / 100).toFixed(2)),
-      ...(record.vehicleNumber ? { vehicleNumber: record.vehicleNumber } : {}),
-    })),
+    tollRecords: storedTollRecords(records),
+    tollRecordsParserVersion: TOLL_RECORDS_PARSER_VERSION,
     fileHash,
     uploadedBy: req.user.id,
   });

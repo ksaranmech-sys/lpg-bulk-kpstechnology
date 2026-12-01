@@ -27,6 +27,7 @@ const tollChargeCalculationSchema = new mongoose.Schema(
     },
     fileData: { type: Buffer, required: true, select: false },
     tollRecords: { type: [tollRecordSchema], default: [] },
+    tollRecordsParserVersion: { type: Number, default: 0 },
     fileHash: { type: String, default: null, index: true },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },

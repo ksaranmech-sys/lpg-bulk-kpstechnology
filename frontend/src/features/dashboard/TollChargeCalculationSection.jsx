@@ -223,7 +223,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           />
           <small>
             Include a transaction date or Txn time and an Amount, Debit, or Toll Amount/Charge column.
-            Vehicle Number is optional. PDFs must contain selectable text.
+            Vehicle Number is optional. Timestamps without a timezone are interpreted as IST.
+            PDFs must contain selectable text.
           </small>
         </div>
         {file && (
@@ -296,8 +297,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         <div className="toll-calculation-results" role="status" aria-live="polite">
           <h5>Trip comparison — {selectedVehicle?.vehicleNumber}</h5>
           <small className="verification-comparison-note">
-            Document charges are summed from the previous trip&apos;s Load Turn date (inclusive) through the day before
-            the current trip&apos;s Load Turn date. A vehicle&apos;s first recorded trip starts from the earliest dated toll record.
+            Document charges are summed from the previous trip&apos;s Load Turn timestamp (inclusive) up to the
+            current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
+            earliest dated toll record.
           </small>
           {tripsLoading ? <p>Loading trips...</p> : tripError ? null : rows.length === 0 ? (
             <p>No trips found for this vehicle in {month}.</p>

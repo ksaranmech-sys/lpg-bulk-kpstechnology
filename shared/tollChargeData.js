@@ -1,9 +1,20 @@
-import {
-  buildTripVerificationIntervals,
-  dateKey,
-  orderedTrips,
-  salaryMonthOfTrip,
-} from './tripVerificationIntervals.js';
+import { salaryMonthOfTrip } from './tripVerificationIntervals.js';
+
+function timestampValue(value) {
+  if (value == null || value === '') return null;
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? null : timestamp;
+}
+
+function orderedTollTrips(trips) {
+  return [...trips].sort((a, b) => {
+    const loadingDifference = (timestampValue(a.loadingDate) ?? Number.MAX_SAFE_INTEGER)
+      - (timestampValue(b.loadingDate) ?? Number.MAX_SAFE_INTEGER);
+    if (loadingDifference) return loadingDifference;
+    return (timestampValue(a.createdAt || a.loadingDate || 0) ?? 0)
+      - (timestampValue(b.createdAt || b.loadingDate || 0) ?? 0);
+  });
+}
 
 function normalizeVehicleNumber(value) {
   const digits = String(value || '').replace(/\D/g, '');
@@ -20,12 +31,33 @@ function recordsForVehicle(records, vehicleNumber) {
 
 export function buildTollVerificationRows(trips, month, documentRecords, vehicleNumber = '') {
   const records = recordsForVehicle(documentRecords, vehicleNumber);
+  const sortedTrips = orderedTollTrips(trips);
+  const statementTimestamps = records.map((record) => timestampValue(record.date))
+    .filter((timestamp) => timestamp != null);
+  const earliestStatementTimestamp = statementTimestamps.length
+    ? Math.min(...statementTimestamps)
+    : null;
   const intervalsByTrip = new Map(
-    buildTripVerificationIntervals(trips, month, records).map((interval) => [interval.trip._id, interval])
+    sortedTrips
+      .map((trip, index) => {
+        if (salaryMonthOfTrip(trip) !== month) return null;
+        const previousTurnDate = index === 0
+          ? earliestStatementTimestamp
+          : timestampValue(sortedTrips[index - 1].turnDate);
+        const currentTurnDate = timestampValue(trip.turnDate);
+        if (
+          previousTurnDate == null
+          || currentTurnDate == null
+          || currentTurnDate <= previousTurnDate
+        ) return null;
+        return { trip, previousTurnDate, currentTurnDate };
+      })
+      .filter(Boolean)
+      .map((interval) => [interval.trip._id, interval])
   );
   const countedStatementRecords = new Set();
 
-  return orderedTrips(trips)
+  return sortedTrips
     .filter((trip) => salaryMonthOfTrip(trip) === month)
     .map((trip) => {
       const interval = intervalsByTrip.get(trip._id);
@@ -33,11 +65,11 @@ export function buildTollVerificationRows(trips, month, documentRecords, vehicle
 
       if (interval) {
         records.forEach((record, index) => {
-          const recordDate = dateKey(record.date);
+          const recordDate = timestampValue(record.date);
           if (
             recordDate != null
             && recordDate >= interval.previousTurnDate
-            && recordDate <= interval.lastIncludedDate
+            && recordDate < interval.currentTurnDate
             && !countedStatementRecords.has(index)
           ) {
             matchingRecords.push({ record, index });

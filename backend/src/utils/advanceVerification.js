@@ -4,6 +4,55 @@ const { parseDate, getVehicleNumber } = require('./dieselVerification');
 const { loadSpreadsheetWorkbook } = require('./spreadsheet');
 
 const MOBILE_NUMBER_PATTERN = /(?<!\d)(?:\+?91[ \t()-]*)?[6-9](?:[ \t()-]*\d){9}(?!\d)/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function parseTollTime(value, includeMidnight = false) {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    const time = (
+      ((value.getUTCHours() * 60 + value.getUTCMinutes()) * 60 + value.getUTCSeconds()) * 1000
+    ) + value.getUTCMilliseconds();
+    return time || (includeMidnight ? 0 : null);
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const time = Math.round((value - Math.floor(value)) * DAY_MS);
+    return time || (includeMidnight ? 0 : null);
+  }
+
+  const text = String(value || '').trim().replace(/^'+|'+$/g, '');
+  const match = text.match(/[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?\s*(AM|PM)?\s*$/i);
+  if (!match) return null;
+
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = Number(match[3] || 0);
+  const milliseconds = Number((match[4] || '').padEnd(3, '0') || 0);
+  if (match[5]) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (match[5].toUpperCase() === 'PM' ? 12 : 0);
+  } else if (hours > 23) {
+    return null;
+  }
+  if (minutes > 59 || seconds > 59) return null;
+  return (((hours * 60 + minutes) * 60 + seconds) * 1000) + milliseconds;
+}
+
+function parseTollDate(value, numberFormat = '') {
+  if (typeof value === 'string') {
+    const text = value.trim().replace(/^'+|'+$/g, '');
+    if (/\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+      const timestamp = new Date(text);
+      return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+    }
+  }
+
+  const date = parseDate(value);
+  if (!date) return null;
+  const hasTimeFormat = /(?:\[[h]+\]|h{1,2}|s{1,2})/i.test(String(numberFormat));
+  const time = parseTollTime(value, hasTimeFormat);
+  return time == null ? date : new Date(date.getTime() + time - IST_OFFSET_MS);
+}
 
 function getLastFourVehicleDigits(value) {
   const digits = String(value || '').replace(/\D/g, '');
@@ -216,7 +265,8 @@ function parseWorksheetRecords(
 
   for (let rowNumber = header.rowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
-    const dateValue = getCellValue(row.getCell(header.dateColumn));
+    const dateCell = row.getCell(header.dateColumn);
+    const dateValue = getCellValue(dateCell);
     const amountValue = getCellValue(row.getCell(header.amountColumn));
     const narration = header.narrationColumn
       ? getCellValue(row.getCell(header.narrationColumn))
@@ -235,7 +285,9 @@ function parseWorksheetRecords(
     if ((dateValue == null || dateValue === '') && (amountValue == null || amountValue === '')) continue;
     if (header.debitColumn && (amountValue == null || String(amountValue).trim() === '')) continue;
 
-    const date = parseDate(dateValue);
+    const date = includeTollHeaders
+      ? parseTollDate(dateValue, dateCell.numFmt)
+      : parseDate(dateValue);
     if (!date) continue;
     if (amountValue == null || String(amountValue).trim() === '') {
       throw new Error(`Row ${rowNumber} in "${worksheet.name}" needs a non-negative Amount value.`);
@@ -257,10 +309,12 @@ function parseWorksheetRecords(
 }
 
 function parseTollReaderPdfRecords(lines) {
-  const datePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ]\d{2,4})\b/gi;
+  const datePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ]\d{2,4})\b(?:[ T]\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)?/gi;
+  const timePattern = /(?<!\d)\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?!\d)/gi;
   const numberPattern = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
   const records = [];
   let txnDate = null;
+  let txnDateText = '';
   let pendingDebit = null;
 
   function finishPendingDebit() {
@@ -285,17 +339,21 @@ function parseTollReaderPdfRecords(lines) {
 
   lines.forEach((line, index) => {
     if (/^\s*(?:--\s*)?(?:page\s*)?\d+\s+of\s+\d+(?:\s*--)?\s*$/i.test(line)) return;
-    const dates = [...line.matchAll(datePattern)]
-      .map((match) => parseDate(match[0]))
-      .filter(Boolean);
-    if (dates.length) {
+    const dateMatches = [...line.matchAll(datePattern)];
+    if (dateMatches.length) {
       finishPendingDebit();
-      txnDate = dates[dates.length - 1];
+      txnDateText = dateMatches.at(-1)[0];
+      txnDate = parseTollDate(txnDateText);
+    }
+    if (txnDateText && !/\d{1,2}:\d{2}/.test(txnDateText)) {
+      const times = [...line.matchAll(timePattern)];
+      if (times.length) txnDate = parseTollDate(`${txnDateText} ${times.at(-1)[0]}`);
     }
 
     if (/\bCREDIT\b/i.test(line)) {
       finishPendingDebit();
       txnDate = null;
+      txnDateText = '';
       return;
     }
     if (/\bDEBIT\b/i.test(line) && getVehicleNumber(line)) {
@@ -305,6 +363,7 @@ function parseTollReaderPdfRecords(lines) {
       }
       pendingDebit = { date: txnDate, text: line, lineNumber: index + 1 };
       txnDate = null;
+      txnDateText = '';
       return;
     }
     if (
@@ -404,7 +463,7 @@ async function parsePdfRecords(
     const dateMatch = datePattern.exec(line);
     datePattern.lastIndex = 0;
     if (!dateMatch) return;
-    const date = parseDate(dateMatch[0]);
+    const date = includeTollHeaders ? parseTollDate(dateMatch[0]) : parseDate(dateMatch[0]);
     if (!date) return;
 
     const fullVehicleNumber = getVehicleNumber(line);

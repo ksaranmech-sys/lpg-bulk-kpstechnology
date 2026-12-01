@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as api from '../../api/api';
+import { buildTollVerificationRows } from '@kps/shared';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
 
 jest.mock('../../api/api', () => ({
@@ -42,11 +43,12 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     originalName: 'tolls.csv',
     createdAt: '2026-11-15T00:00:00.000Z',
     tollRecords: [
-        { date: '2026-10-31', amount: 50, vehicleNumber: 'KA01AB1234' },
-        { date: '2026-11-10', amount: 145.75, vehicleNumber: '1234' },
-        { date: '2026-11-10', amount: 10 },
-        { date: '2026-11-10', amount: 500, vehicleNumber: 'KA02CD5678' },
-        { date: '2026-11-14', amount: 100, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-10-31T11:59:59.000Z', amount: 50, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-10-31T12:00:00.000Z', amount: 25, vehicleNumber: 'KA01AB1234' },
+      { date: '2026-11-10T10:30:00.000Z', amount: 145.75, vehicleNumber: '1234' },
+      { date: '2026-11-10T10:30:00.000Z', amount: 10 },
+      { date: '2026-11-10T10:30:00.000Z', amount: 500, vehicleNumber: 'KA02CD5678' },
+      { date: '2026-11-14T12:00:00.000Z', amount: 100, vehicleNumber: 'KA01AB1234' },
     ],
   };
   api.createTollChargeUpload.mockResolvedValue({ data: { upload } });
@@ -93,16 +95,16 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   expect(api.createTollChargeUpload).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' }, file);
   expect(container.textContent).toContain('Toll statement uploaded and saved.');
   expect(container.querySelector('#saved-toll-statement').value).toBe('saved-toll-1');
-  expect(container.textContent).not.toContain('₹205.75');
+  expect(container.textContent).not.toContain('₹180.75');
 
   const calculateButton = Array.from(container.querySelectorAll('button'))
     .find((button) => button.textContent === 'Calculate Toll Charges');
   await act(async () => calculateButton.click());
 
-  expect(container.textContent).toContain('₹205.75');
+  expect(container.textContent).toContain('₹180.75');
   expect(container.textContent).toContain('Mangalore');
   expect(container.textContent).toContain('Mysore');
-  expect(container.textContent).toContain('inclusive');
+  expect(container.textContent).toContain('timestamp');
   const headers = Array.from(container.querySelectorAll('.toll-calculation-table thead th'))
     .map((header) => header.textContent);
   expect(headers).toEqual([
@@ -115,7 +117,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   const row = container.querySelector('.toll-calculation-table tbody tr');
   expect(row.cells[0].textContent).toBe('1');
   expect(row.cells[3].textContent).toBe('12/11/2026');
-  expect(row.cells[4].textContent).toBe('₹205.75');
+  expect(row.cells[4].textContent).toBe('₹180.75');
 
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
@@ -131,4 +133,23 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   await act(async () => root.unmount());
   window.confirm = originalConfirm;
   delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test('uses the earliest vehicle-specific toll timestamp for its first trip', () => {
+  const rows = buildTollVerificationRows([
+    {
+      _id: 'first-trip',
+      loadingDate: '2026-11-19T00:00:00.000Z',
+      turnDate: '2026-11-20T12:00:00.000Z',
+      status: 'closed',
+    },
+  ], '2026-11', [
+    { date: '2026-11-20T10:00:00.000Z', amount: 25, vehicleNumber: 'KA01AB1234' },
+    { date: '2026-11-20T11:59:59.000Z', amount: 40, vehicleNumber: '1234' },
+    { date: '2026-11-20T12:00:00.000Z', amount: 80, vehicleNumber: 'KA01AB1234' },
+    { date: '2026-11-20T11:00:00.000Z', amount: 1000, vehicleNumber: 'KA02CD5678' },
+  ], 'KA01AB1234');
+
+  expect(rows).toHaveLength(1);
+  expect(rows[0].tollFromDocument).toBe(65);
 });
