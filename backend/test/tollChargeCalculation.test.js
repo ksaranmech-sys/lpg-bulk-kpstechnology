@@ -105,6 +105,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   ]);
   assert.equal(res.body.upload.fileData, undefined);
   assert.equal(res.body.upload.fileHash, undefined);
+  assert.equal(res.body.upload.defaultVehicleNumber, 'KA01AB1234');
   assert.equal(res.body.upload.tollRecords.length, 4);
 
   TollChargeCalculation.findOne = async () => ({ _id: 'existing-upload' });
@@ -208,12 +209,23 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
       };
     },
   };
+  const otherVehicleUpload = {
+    toObject() {
+      return {
+        _id: 'upload-2',
+        customer: customerId,
+        vehicle: { vehicleNumber: 'KA02CD5678' },
+        month: '2026-11',
+        tollRecords: [],
+      };
+    },
+  };
   TollChargeCalculation.find = (filter) => {
     if (filter.$or) return { select: async () => [] };
     query = filter;
     return {
       populate() { return this; },
-      sort: async () => [upload],
+      sort: async () => [upload, otherVehicleUpload],
     };
   };
   Vehicle.findById = () => ({
@@ -232,12 +244,14 @@ test('lists saved toll statements scoped to the authorized vehicle and month', a
 
   assert.equal(res.statusCode, 200);
   assert.equal(String(query.customer), customerId);
-  assert.equal(String(query.vehicle), vehicleId);
+  assert.equal(query.vehicle, undefined);
   assert.equal(query.month, '2026-11');
+  assert.equal(res.body.uploads.length, 2);
   assert.equal(res.body.uploads[0].fileData, undefined);
   assert.equal(res.body.uploads[0].fileHash, undefined);
   assert.equal(res.body.uploads[0].tollRecordsParserVersion, undefined);
   assert.equal(res.body.uploads[0].defaultVehicleNumber, 'KA01AB1234');
+  assert.equal(res.body.uploads[1].defaultVehicleNumber, 'KA02CD5678');
 });
 
 test('reparses saved Toll Reader statements when the time preference changes', async (t) => {

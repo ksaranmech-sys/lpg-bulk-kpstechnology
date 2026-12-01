@@ -109,9 +109,15 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
   const rows = useMemo(() => (
     documentRecords
-      ? buildTollVerificationRows(trips, month, documentRecords, selectedVehicle?.vehicleNumber)
+      ? buildTollVerificationRows(
+        trips,
+        month,
+        documentRecords,
+        selectedVehicle?.vehicleNumber,
+        selectedUpload?.defaultVehicleNumber
+      )
       : []
-  ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber]);
+  ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber, selectedUpload?.defaultVehicleNumber]);
 
   function clearFile() {
     setFile(null);
@@ -203,8 +209,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         Toll Charge Calculation
       </h4>
       <p>
-        Upload a toll statement to save it and compare its charges with {selectedVehicle?.vehicleNumber || 'the selected vehicle'}&apos;s trips
-        for {month}. No driver or trip records are changed.
+        Upload a toll statement to share it across all vehicles for this customer in {month}.
+        Toll rows are matched by vehicle number;
+        rows without a vehicle number stay assigned to the vehicle selected at upload. No driver or trip records are changed.
       </p>
       <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 260 }}>
@@ -224,7 +231,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           <small>
             Include a Toll Reader Time, transaction date, or Txn Time and an Amount, Debit, or Toll Amount/Charge column.
             If both Toll Reader Time and Txn Time are present, Toll Reader Time is used; rows need not be chronological.
-            Vehicle Number is optional. Timestamps without a timezone are interpreted as IST.
+            Vehicle Number is optional; rows without one stay assigned to the vehicle selected at upload.
+            Timestamps without a timezone are interpreted as IST.
             PDFs must contain selectable text.
           </small>
         </div>
@@ -245,7 +253,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
       <h5 style={{ margin: '18px 0 8px' }}>Saved toll statements — {month}</h5>
       {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
-        <p style={{ color: '#666' }}>No saved toll statements for {selectedVehicle?.vehicleNumber} in this month.</p>
+        <p style={{ color: '#666' }}>No saved toll statements for this customer in this month.</p>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div className="field" style={{ minWidth: 260 }}>

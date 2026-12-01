@@ -42,14 +42,14 @@ function safeFileName(value) {
     .slice(0, 180) || 'toll-statement';
 }
 
-function publicUpload(upload) {
+function publicUpload(upload, defaultVehicleNumber = '') {
   const result = upload.toObject();
   delete result.fileData;
   delete result.fileHash;
   delete result.tollRecordsParserVersion;
-  if (result.vehicle && typeof result.vehicle === 'object') {
-    result.defaultVehicleNumber = result.vehicle.vehicleNumber || '';
-  }
+  result.defaultVehicleNumber = (
+    result.vehicle && typeof result.vehicle === 'object' && result.vehicle.vehicleNumber
+  ) || defaultVehicleNumber;
   return result;
 }
 
@@ -61,10 +61,9 @@ function storedTollRecords(records) {
   }));
 }
 
-async function reparseLegacyTollUploads({ customer, vehicle, month }) {
+async function reparseLegacyTollUploads({ customer, month }) {
   const legacyUploads = await TollChargeCalculation.find({
     customer,
-    vehicle,
     month,
     $or: [
       { tollRecordsParserVersion: { $lt: TOLL_RECORDS_PARSER_VERSION } },
@@ -124,7 +123,6 @@ async function listTollChargeUploads(req, res) {
 
   const uploadFilter = {
     customer: vehicle.customer,
-    vehicle: vehicle._id,
     month,
   };
   await reparseLegacyTollUploads(uploadFilter);
@@ -172,7 +170,7 @@ async function createTollChargeUpload(req, res) {
     fileHash,
     uploadedBy: req.user.id,
   });
-  return res.status(201).json({ upload: publicUpload(upload) });
+  return res.status(201).json({ upload: publicUpload(upload, vehicle.vehicleNumber) });
 }
 
 async function downloadTollChargeUpload(req, res) {

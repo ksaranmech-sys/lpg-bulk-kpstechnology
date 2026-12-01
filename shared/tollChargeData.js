@@ -17,20 +17,30 @@ function orderedTollTrips(trips) {
 }
 
 function normalizeVehicleNumber(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  return digits.length >= 4 ? digits.slice(-4) : '';
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-function recordsForVehicle(records, vehicleNumber) {
+function recordsForVehicle(records, vehicleNumber, defaultVehicleNumber) {
   const targetVehicleNumber = normalizeVehicleNumber(vehicleNumber);
+  const uploadVehicleNumber = normalizeVehicleNumber(defaultVehicleNumber);
   return records.filter((record) => {
-    const recordVehicleNumber = normalizeVehicleNumber(record.vehicleNumber);
-    return !recordVehicleNumber || recordVehicleNumber === targetVehicleNumber;
+    const recordVehicleNumber = normalizeVehicleNumber(record.vehicleNumber) || uploadVehicleNumber;
+    if (!recordVehicleNumber) return false;
+    if (!targetVehicleNumber) return false;
+    return recordVehicleNumber === targetVehicleNumber
+      || (/^\d{4}$/.test(recordVehicleNumber) && targetVehicleNumber.endsWith(recordVehicleNumber))
+      || (/^\d{4}$/.test(targetVehicleNumber) && recordVehicleNumber.endsWith(targetVehicleNumber));
   });
 }
 
-export function buildTollVerificationRows(trips, month, documentRecords, vehicleNumber = '') {
-  const records = recordsForVehicle(documentRecords, vehicleNumber);
+export function buildTollVerificationRows(
+  trips,
+  month,
+  documentRecords,
+  vehicleNumber = '',
+  defaultVehicleNumber = ''
+) {
+  const records = recordsForVehicle(documentRecords, vehicleNumber, defaultVehicleNumber);
   const sortedTrips = orderedTollTrips(trips);
   const statementTimestamps = records.map((record) => timestampValue(record.date))
     .filter((timestamp) => timestamp != null);

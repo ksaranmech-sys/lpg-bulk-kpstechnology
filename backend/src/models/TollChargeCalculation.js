@@ -35,5 +35,6 @@ const tollChargeCalculationSchema = new mongoose.Schema(
 );
 
 tollChargeCalculationSchema.index({ vehicle: 1, month: 1, createdAt: -1 });
+tollChargeCalculationSchema.index({ customer: 1, month: 1, createdAt: -1 });
 
 module.exports = mongoose.model('TollChargeCalculation', tollChargeCalculationSchema);

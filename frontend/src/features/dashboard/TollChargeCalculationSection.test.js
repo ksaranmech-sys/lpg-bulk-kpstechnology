@@ -41,6 +41,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   const upload = {
     _id: 'saved-toll-1',
     originalName: 'tolls.csv',
+    defaultVehicleNumber: 'KA01AB1234',
     createdAt: '2026-11-15T00:00:00.000Z',
     tollRecords: [
       { date: '2026-10-31T11:59:59.000Z', amount: 50, vehicleNumber: 'KA01AB1234' },
@@ -152,4 +153,44 @@ test('uses the earliest vehicle-specific toll timestamp for its first trip', () 
 
   expect(rows).toHaveLength(1);
   expect(rows[0].tollFromDocument).toBe(65);
+});
+
+test('shares a statement across vehicles without reusing unnumbered rows', () => {
+  const trips = [{
+    _id: 'trip',
+    loadingDate: '2026-11-01T00:00:00.000Z',
+    turnDate: '2026-11-01T12:00:00.000Z',
+    status: 'closed',
+  }];
+  const records = [
+    { date: '2026-11-01T07:00:00.000Z', amount: 100, vehicleNumber: 'KA01AB1234' },
+    { date: '2026-11-01T07:30:00.000Z', amount: 40, vehicleNumber: 'KA02CD1234' },
+    { date: '2026-11-01T08:00:00.000Z', amount: 20 },
+  ];
+
+  const firstVehicleRows = buildTollVerificationRows(
+    trips,
+    '2026-11',
+    records,
+    'KA01AB1234',
+    'KA01AB1234'
+  );
+  const secondVehicleRows = buildTollVerificationRows(
+    trips,
+    '2026-11',
+    records,
+    'KA02CD1234',
+    'KA01AB1234'
+  );
+
+  expect(firstVehicleRows[0].tollFromDocument).toBe(120);
+  expect(secondVehicleRows[0].tollFromDocument).toBe(40);
+
+  const unassignedRows = buildTollVerificationRows(
+    trips,
+    '2026-11',
+    [{ date: '2026-11-01T08:00:00.000Z', amount: 20 }],
+    'KA01AB1234'
+  );
+  expect(unassignedRows[0].tollFromDocument).toBeNull();
 });
