@@ -146,7 +146,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(ka).not.toBeNull();
   expect(tn).not.toBeNull();
   expect(ka.querySelector('h6').textContent).toContain('KA (IOC-KA routes)');
-  expect(bpc.textContent).toContain('03 Oct 2026'); // BPC cut-off pulls an October unloading into September
+  expect(bpc.textContent).toContain('03/10/2026'); // BPC cut-off pulls an October unloading into September
   // IOC has two periods -> an IOC month total; the page also has a grand total
   expect(corporations[1].textContent).toContain('Total IOC - September 2026');
   expect(container.textContent).toContain('Total - all corporations');
@@ -162,7 +162,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
     td.querySelector('.no-print')?.textContent || td.textContent
   )));
   expect(kaRows[0]).toEqual([
-    '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05 Sept 2026', '18 t', '07 Sept 2026',
+    '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05/09/2026', '18 t', '07/09/2026',
     '76.00', '3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00',
   ]);
   expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780']);
@@ -186,9 +186,9 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(divertCells[1]).toBe('TN01BB0002');
   expect(divertCells[2]).toBe('Chengalpattu');
   expect(divertCells[3]).toBe('SalemDivert (new unloading)');
-  expect(divertCells[4]).toBe('05 Sept 2026');
+  expect(divertCells[4]).toBe('05/09/2026');
   expect(divertCells[5]).toBe('18 t');
-  expect(divertCells[6]).toBe('12 Sept 2026');
+  expect(divertCells[6]).toBe('12/09/2026');
   expect(divertCells[9]).toBe('5,000.00');
   const openRow = Array.from(tn.querySelectorAll('tbody tr')).find((tr) => tr.textContent.includes('TN01BB0001'));
   expect(openRow.querySelector('td:nth-child(2)').textContent).toContain('Open');

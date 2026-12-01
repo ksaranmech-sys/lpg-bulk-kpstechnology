@@ -24,6 +24,7 @@ test('shows one-way KM from Load Turn to the normal unloading location', async (
     />
   ));
 
+  expect(container.textContent).toMatch(/\d{2}\/\d{2}\/2026, \d{1,2}:\d{2}/);
   expect(container.textContent).toContain('Trip KM Return (One Way) 396 km');
 
   await act(async () => root.unmount());

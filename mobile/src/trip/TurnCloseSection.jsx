@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { toDateInputValue, toTimeInputValue } from '@kps/shared';
+import { formatDateTime, toDateInputValue, toTimeInputValue } from '@kps/shared';
 import { api, errorMessage } from '../api';
 import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, TimeField } from '../ui';
 import { spacing } from '../theme';
@@ -122,7 +122,7 @@ function TurnSummary({ trip, onEdit }) {
       <SummaryChips
         items={[
           { label: 'Turn', value: String(trip.turnNumber) },
-          { value: trip.turnDate ? new Date(trip.turnDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-', muted: true },
+          { value: trip.turnDate ? formatDateTime(trip.turnDate) : '-', muted: true },
           trip.fillingOrderLocation && { label: 'Filling order', value: trip.fillingOrderLocation },
           hasManualKmReturn && { label: 'Manual KM Return', value: `${trip.manualKmReturn} km` },
         ]}

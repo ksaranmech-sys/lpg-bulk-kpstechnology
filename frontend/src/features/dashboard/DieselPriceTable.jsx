@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
+import { formatDateTime } from '@kps/shared';
 
 const VISIBLE_MONTHS = 12;
 const STATE_COL_WIDTH = 140;
@@ -21,7 +22,7 @@ function formatPrice(value) {
 function formatSyncedAt(iso) {
   if (!iso) return '';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '' : formatDateTime(date);
 }
 
 // Sizes the table so exactly VISIBLE_MONTHS month columns fit the scroll container; the rest

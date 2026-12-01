@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { toDateInputValue, toTimeInputValue } from '@kps/shared';
+import { formatDateTime, toDateInputValue, toTimeInputValue } from '@kps/shared';
 import { api, assetToUploadFile, errorMessage } from '../api';
 import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker, TimeField } from '../ui';
 import { spacing } from '../theme';
@@ -80,7 +80,7 @@ function LoadingSummary({ trip, onEdit }) {
       <SummaryChips
         items={[
           { value: trip.loadingLocation || '-' },
-          { value: trip.loadingDate ? new Date(trip.loadingDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-', muted: true },
+          { value: trip.loadingDate ? formatDateTime(trip.loadingDate) : '-', muted: true },
           { label: 'Cleaner', value: `Rs ${trip.loadingExpense || 0}` },
           { label: 'Turn', value: `Rs ${trip.turnExpense || 0}` },
           { label: 'Parking', value: `Rs ${trip.parkingExpense || 0}` },

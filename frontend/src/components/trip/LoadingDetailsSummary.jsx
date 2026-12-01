@@ -1,9 +1,10 @@
 import React from 'react';
+import { formatDateLong } from '@kps/shared';
 
 export default function LoadingDetailsSummary({ trip, onEdit }) {
   const loadingDate = trip.loadingDate ? new Date(trip.loadingDate) : null;
   const loadingDateText = loadingDate
-    ? `${loadingDate.toLocaleDateString('en-IN', { dateStyle: 'medium' })}${loadingDate.getHours() || loadingDate.getMinutes()
+    ? `${formatDateLong(loadingDate)}${loadingDate.getHours() || loadingDate.getMinutes()
       ? `, ${loadingDate.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
       : ''}`
     : '-';

@@ -45,7 +45,14 @@ export function formatDate(value, options) {
 }
 
 export function formatDateLong(value) {
-  return formatDate(value, { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDate(value, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+export function formatDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+  return `${formatDateLong(date)}, ${date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 // 'YYYY-MM-DD' for <input type="date"> using the local calendar day.

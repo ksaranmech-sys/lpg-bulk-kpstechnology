@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import * as api from '../api/api';
+import { formatDateLong } from '@kps/shared';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import AdvanceSection from '../components/trip/AdvanceSection';
@@ -60,9 +61,8 @@ export default function TripDetail() {
   const hasUnloadingTurnDetails = trip.unTurnNumber != null && trip.unTurnDate;
   // Keep the editable Load Turn form visible until all salary KM routes are resolvable.
   const returnKmMissingForClose = trip.corporationKmSource === 'manual_required';
-  const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
-  const loadingDateText = formatDate(trip.loadingDate);
-  const unloadingDateText = formatDate(trip.unloadingDate);
+  const loadingDateText = formatDateLong(trip.loadingDate);
+  const unloadingDateText = formatDateLong(trip.unloadingDate);
 
   const routeUnloadingOptions = Array.from(new Set((meta.routeKmTable || []).map((row) => row.unloadingLocation).filter(Boolean)));
   // Drivers cannot edit trips they've already closed. Admin edits are permitted through the salary deadline.
@@ -75,7 +75,7 @@ export default function TripDetail() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <h2 className="section-title" style={{ margin: 0 }}>
           Trip: {trip.loadingLocation}{loadingDateText ? ` (${loadingDateText})` : ''} &rarr; {trip.unloadingLocation || '(unloading pending)'}{unloadingDateText ? ` (${unloadingDateText})` : ''}
-          {trip.isDiverted && trip.divertUnloadingLocation ? ` \u2192 ${trip.divertUnloadingLocation}${trip.divertDate ? ` (${formatDate(trip.divertDate)})` : ''} - Divert` : ''}
+          {trip.isDiverted && trip.divertUnloadingLocation ? ` \u2192 ${trip.divertUnloadingLocation}${trip.divertDate ? ` (${formatDateLong(trip.divertDate)})` : ''} - Divert` : ''}
         </h2>
         <span className={`badge ${trip.status}`}>{trip.status}</span>
       </div>
