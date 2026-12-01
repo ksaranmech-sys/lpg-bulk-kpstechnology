@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 // Custom combobox so the suggestions dropdown always matches the input's own
 // width - native <input list> + <datalist> popups ignore CSS sizing entirely.
-export default function ComboBoxInput({ value, onChange, options, placeholder, required }) {
+export default function ComboBoxInput({ value, onChange, onSelect, options, placeholder, required }) {
   const [open, setOpen] = useState(false);
   // Typing filters by the current text, but opening via the dropdown arrow should
   // always show every option, even after a value is already selected.
@@ -58,7 +58,7 @@ export default function ComboBoxInput({ value, onChange, options, placeholder, r
           {displayedOptions.map((option) => (
             <li
               key={option}
-              onMouseDown={() => { onChange(option); setOpen(false); }}
+              onMouseDown={() => { onChange(option); onSelect?.(option); setOpen(false); }}
               style={{ padding: '8px 10px', borderRadius: 6, cursor: 'pointer' }}
               onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}

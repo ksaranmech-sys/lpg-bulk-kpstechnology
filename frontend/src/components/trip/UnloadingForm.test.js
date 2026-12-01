@@ -10,12 +10,6 @@ function changeInputValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function changeSelectValue(select, value) {
-  const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-  setValue.call(select, value);
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 jest.mock('../../api/api', () => ({
   setUnloading: jest.fn(),
 }));
@@ -48,26 +42,23 @@ test('allows saving a manually entered corporation for income fallback', async (
   });
 
   const form = container.querySelector('form');
-  const corporationSelect = form.querySelector('select');
-  expect(Array.from(corporationSelect.options).map((option) => option.value))
-    .toEqual(expect.arrayContaining(['IOC', 'BPC', 'HPC']));
-  await act(async () => changeSelectValue(corporationSelect, '__manual_corporation__'));
-  const manualCorporationInput = Array.from(form.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Manual Corporation *')
-    .querySelector('input');
+  const corporationField = Array.from(form.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Corporation');
+  const corporationInput = corporationField.querySelector('input');
+  await act(async () => {
+    corporationField.querySelector('[aria-hidden="true"]')
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('IOC');
+  expect(container.textContent).toContain('BPC');
+  expect(container.textContent).toContain('HPC');
+  expect(Array.from(form.querySelectorAll('.field label')).map((label) => label.textContent))
+    .not.toContain('Manual Corporation *');
+  await act(async () => changeInputValue(corporationInput, 'Custom Corp-KA'));
   const unloadingLocationInput = Array.from(form.querySelectorAll('.field'))
     .find((field) => field.querySelector('label')?.textContent === 'Unloading Location')
     .querySelector('input');
-  await act(async () => changeInputValue(unloadingLocationInput, 'Unknown Destination'));
-
-  await act(async () => {
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await Promise.resolve();
-  });
-  expect(container.textContent).toContain('Please enter the corporation.');
-  expect(api.setUnloading).not.toHaveBeenCalled();
-
-  await act(async () => changeInputValue(manualCorporationInput, 'Custom Corp-KA'));
+  expect(unloadingLocationInput.value).toBe('Unknown Destination');
   await act(async () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await Promise.resolve();

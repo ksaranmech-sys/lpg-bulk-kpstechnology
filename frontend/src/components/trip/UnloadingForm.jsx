@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
-const MANUAL_CORPORATION_OPTION = '__manual_corporation__';
 const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
 
 function normalizeLocation(value) {
@@ -60,9 +59,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const savedCorporation = String(trip.unloadingCorporation || '').trim();
   const [selectedCorporation, setSelectedCorporation] = useState(
     (() => {
-      if (savedCorporation) {
-        return corporationOptions.includes(savedCorporation) ? savedCorporation : MANUAL_CORPORATION_OPTION;
-      }
+      if (savedCorporation) return savedCorporation;
       const currentLocation = trip.unloadingLocation || unloadingLocation;
       if (!currentLocation) return '';
       const match = findRoute(meta.routeKmTable, trip.loadingLocation, currentLocation)
@@ -70,11 +67,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
       return match?.corporation || '';
     })()
   );
-  const [manualCorporation, setManualCorporation] = useState(
-    savedCorporation && !corporationOptions.includes(savedCorporation) ? savedCorporation : ''
-  );
-  const isManualCorporation = selectedCorporation === MANUAL_CORPORATION_OPTION;
-  const corporationForRoute = isManualCorporation ? manualCorporation : selectedCorporation;
+  const corporationForRoute = selectedCorporation;
 
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
     if (!corporationForRoute) return true;
@@ -111,7 +104,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const manualKmLoadRequired = trip.manualKm == null && Boolean(String(unloadingLocation || '').trim()) && !hasFirstLegInTable;
   // Once a manual KM value has been saved, keep the field visible so it stays editable.
   const manualKmLoadVisible = manualKmLoadRequired || trip.manualKm != null;
-  const formFieldCount = 4 + Number(isManualCorporation) + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
+  const formFieldCount = 4 + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
   const tripKmDivertVisible = isDiverted && Boolean(String(divertUnloadingLocation || '').trim());
   const manualKmDivertRequired = tripKmDivertVisible && defaultDivertTripKm == null;
 
@@ -152,10 +145,6 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
         return;
       }
     }
-    if (isManualCorporation && !manualCorporation.trim()) {
-      setError('Please enter the corporation.');
-      return;
-    }
     setError('');
     try {
       const numericTripKm = tripKm === '' ? null : Number(tripKm);
@@ -168,7 +157,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
           : undefined;
       await api.setUnloading(tripId, {
         unloadingLocation,
-        unloadingCorporation: isManualCorporation ? manualCorporation.trim() : selectedCorporation || null,
+        unloadingCorporation: selectedCorporation.trim() || null,
         unloadingWeightTons: Number(unloadingWeightTons),
         unloadingDate,
         tripKmOverride: nextTripKmOverride,
@@ -191,36 +180,18 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${formFieldCount}, minmax(0, 1fr)) auto auto`, gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}>
           <label>Corporation</label>
-          <select
+          <ComboBoxInput
             value={selectedCorporation}
-            onChange={(e) => {
-              const nextCorporation = e.target.value;
-              setSelectedCorporation(nextCorporation);
+            onChange={setSelectedCorporation}
+            onSelect={() => {
               setLoc('');
               setTripKm('');
               setTripKmEdited(false);
             }}
-          >
-            <option value="">Select corporation...</option>
-            {corporationOptions.map((corporation) => (
-              <option key={corporation} value={corporation}>{corporation}</option>
-            ))}
-            <option value={MANUAL_CORPORATION_OPTION}>Enter corporation manually...</option>
-          </select>
+            options={corporationOptions}
+            placeholder="Select or enter corporation"
+          />
         </div>
-        {isManualCorporation && (
-          <div className="field" style={{ margin: 0 }}>
-            <label>Manual Corporation *</label>
-            <input
-              type="text"
-              maxLength={100}
-              value={manualCorporation}
-              onChange={(e) => setManualCorporation(e.target.value)}
-              placeholder="Enter corporation"
-              required
-            />
-          </div>
-        )}
         <div className="field" style={{ margin: 0 }}>
           <label>Unloading Location</label>
           <ComboBoxInput
