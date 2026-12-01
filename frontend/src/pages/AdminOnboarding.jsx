@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext';
 export default function AdminOnboarding() {
   const { user } = useAuth();
   const [form, setForm] = useState({
-    companyName: '', mobileNumber: '', email: '', address: '', adminUsername: '', adminPassword: '',
+    companyName: '', mobileNumber: '', email: '', address: '', gstRegistered: false, adminUsername: '', adminPassword: '',
   });
   // Admin username follows the company name until the operator types their own.
   const [usernameEdited, setUsernameEdited] = useState(false);
@@ -61,6 +61,16 @@ export default function AdminOnboarding() {
         </div>
         <div className="field"><label>Email Address</label><input type="email" title="Enter a valid email address (must contain @, no spaces)" value={form.email} onChange={(e) => setForm({ ...form, email: emailInput(e.target.value) })} required /></div>
         <div className="field"><label>Address</label><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
+        <div className="field">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={form.gstRegistered}
+              onChange={(e) => setForm((current) => ({ ...current, gstRegistered: e.target.checked }))}
+            />
+            GST Registered
+          </label>
+        </div>
         <div className="grid-2">
           <div className="field"><label>Admin Username</label><input autoComplete="off" pattern={USERNAME_HTML_PATTERN} title={`Use ${USERNAME_RULE_HINT}`} value={form.adminUsername} onChange={(e) => changeAdminUsername(e.target.value)} required /></div>
           <div className="field"><label>Admin Password</label><input type="password" autoComplete="new-password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} required /></div>

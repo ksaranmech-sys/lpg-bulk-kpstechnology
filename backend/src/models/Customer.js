@@ -12,6 +12,7 @@ const customerSchema = new mongoose.Schema(
     mobileNumber: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
     address: { type: String, trim: true },
+    gstRegistered: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { rules } = require('../src/middleware/validate');
+const Customer = require('../src/models/Customer');
 const Vehicle = require('../src/models/Vehicle');
 const vehicleController = require('../src/controllers/vehicleController');
 const { withTyreExpenseNumbers } = require('../src/utils/vehicleTyres');
@@ -33,6 +34,21 @@ const validCreate = {
 
 test('createCustomer accepts a company name of letters and spaces', async () => {
   assert.equal(await run(rules.createCustomer, validCreate), null);
+  assert.equal(await run(rules.createCustomer, { ...validCreate, gstRegistered: true }), null);
+  assert.equal((await run(rules.createCustomer, { ...validCreate, gstRegistered: 'yes' }))?.field, 'gstRegistered');
+});
+
+test('customer GST registration defaults to false and stores the selected value', () => {
+  const notRegistered = new Customer({ companyName: 'Alpha Beta Gas', mobileNumber: '9876543210', email: 'owner@alphabeta.in' });
+  const registered = new Customer({
+    companyName: 'Alpha Beta Gas',
+    mobileNumber: '9876543210',
+    email: 'owner@alphabeta.in',
+    gstRegistered: true,
+  });
+
+  assert.equal(notRegistered.gstRegistered, false);
+  assert.equal(registered.gstRegistered, true);
 });
 
 test('monthly income row edits validate weight, shortage overrides, and signed recovery extras', async () => {

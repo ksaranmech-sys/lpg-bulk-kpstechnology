@@ -120,6 +120,7 @@ const rules = {
     mobileNumber('mobileNumber'),
     email('email'),
     optionalString('address', 500),
+    body('gstRegistered').optional().isBoolean().withMessage('gstRegistered must be a boolean'),
     username('adminUsername'),
     password('adminPassword'),
   ]),
