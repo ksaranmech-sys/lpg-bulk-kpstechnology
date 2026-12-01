@@ -47,6 +47,9 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(tripIncome.selectRateTableConfig('BPC-TN', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('BPC-KA', 18)?.id, 'ka-18mt');
   assert.equal(tripIncome.selectRateTableConfig('HPC-KA', 18)?.id, 'ka-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('IOC', 18)?.id, 'tn-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('BPC', 18)?.id, 'tn-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('HPC', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('KA', 18)?.id, 'ka-18mt');
   assert.equal(tripIncome.selectRateTableConfig('IOC-KL', 18)?.id, 'kl-18mt');
   assert.equal(tripIncome.selectRateTableConfig('HPC-AP', 18)?.id, 'ap-18mt');
@@ -54,6 +57,9 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(tripIncome.selectRateTableConfig('IOC-TS', 18)?.id, 'ts-18mt');
   assert.equal(tripIncome.selectRateTableConfig('IOC-MH', 18), null);
   assert.equal(tripIncome.corporationStateCode('BPC-TN'), 'TN');
+  assert.equal(tripIncome.corporationStateCode('IOC'), 'TN');
+  assert.equal(tripIncome.corporationStateCode('BPC'), 'TN');
+  assert.equal(tripIncome.corporationStateCode('HPC'), 'TN');
   assert.equal(tripIncome.corporationStateCode(''), '');
   assert.equal(tripIncome.selectRateTableConfig('IOC-TN', 21)?.id, 'tn-21mt');
   assert.equal(tripIncome.selectRateTableConfig('BPC-KA', 21)?.id, 'ka-21mt');
@@ -185,6 +191,24 @@ test('manual corporation is an income fallback and does not override table resol
   assert.equal(tableResult.corporation, 'IOC-TN');
   assert.equal(tableResult.corporationSource, 'route');
   assert.equal(tableResult.rateTable.id, 'tn-18mt');
+});
+
+test('bare IOC, BPC, and HPC use the full TN rate table', () => {
+  for (const corporation of ['IOC', 'BPC', 'HPC']) {
+    const result = tripIncome.computeTripIncome({
+      loadingLocation: 'Unknown Loading',
+      unloadingLocation: 'Unknown Destination',
+      unloadingCorporation: corporation,
+      manualKm: 100,
+      loadingWeightTons: 18,
+      unloadingWeightTons: 18,
+      loadingDate: '2026-10-02T03:00:00Z',
+    }, routeKmTable, opts);
+    assert.equal(result.corporation, corporation);
+    assert.equal(result.corporationSource, 'manual');
+    assert.equal(result.rateTable.id, 'tn-18mt');
+    assert.equal(result.totalIncome, Math.round(18 * expectedRate('tn-18mt', 'km-151-200', '2026-10') * 100) / 100);
+  }
 });
 
 test('months before the rate table starts use Base values', () => {

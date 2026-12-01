@@ -38,6 +38,7 @@ function round2(value) {
 }
 
 const MANGALORE_KEYS = new Set(MANGALORE_BASE_LOADING_LOCATIONS.map(normalizeLocation));
+const TN_BASE_CORPORATIONS = new Set(['IOC', 'BPC', 'HPC']);
 
 // Exact configured names first; otherwise any spelling that mentions Mangalore or MRPL (older KM
 // table rows used "AEGIS-Mangalore" / "MRPL").
@@ -84,9 +85,11 @@ function tonnageClassFor(weightTons) {
 }
 
 // State code of a KM-table corporation: the part after the last dash ('IOC-TN' -> 'TN',
-// 'BPC-KA' -> 'KA'); a bare code ('TN') is returned as-is.
+// 'BPC-KA' -> 'KA'); a bare state code is returned as-is, while bare IOC/BPC/HPC use TN.
 function corporationStateCode(corporation) {
-  const parts = clean(corporation).toUpperCase().split('-').filter(Boolean);
+  const normalized = clean(corporation).toUpperCase();
+  if (TN_BASE_CORPORATIONS.has(normalized)) return 'TN';
+  const parts = normalized.split('-').filter(Boolean);
   return parts.length ? parts[parts.length - 1] : '';
 }
 

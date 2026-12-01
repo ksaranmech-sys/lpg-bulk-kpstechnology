@@ -49,6 +49,8 @@ test('allows saving a manually entered corporation for income fallback', async (
 
   const form = container.querySelector('form');
   const corporationSelect = form.querySelector('select');
+  expect(Array.from(corporationSelect.options).map((option) => option.value))
+    .toEqual(expect.arrayContaining(['IOC', 'BPC', 'HPC']));
   await act(async () => changeSelectValue(corporationSelect, '__manual_corporation__'));
   const manualCorporationInput = Array.from(form.querySelectorAll('.field'))
     .find((field) => field.querySelector('label')?.textContent === 'Manual Corporation *')

@@ -3,6 +3,7 @@ import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
 const MANUAL_CORPORATION_OPTION = '__manual_corporation__';
+const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
 
 function normalizeLocation(value) {
   return String(value || '')
@@ -52,10 +53,10 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(trip.divertDate ? new Date(trip.divertDate).toISOString().slice(0, 10) : '');
-  const corporationOptions = (meta.routeKmTable || [])
-    .map((row) => row.corporation)
-    .filter(Boolean)
-    .filter((value, index, arr) => arr.indexOf(value) === index);
+  const corporationOptions = Array.from(new Set([
+    ...(meta.routeKmTable || []).map((row) => row.corporation).filter(Boolean),
+    ...TN_BASE_CORPORATIONS,
+  ]));
   const savedCorporation = String(trip.unloadingCorporation || '').trim();
   const [selectedCorporation, setSelectedCorporation] = useState(
     (() => {
