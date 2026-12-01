@@ -23,6 +23,13 @@ test('offers vehicle and monthly file selection for diesel verification', async 
         defaultVehicleNumber: 'KA01AB1234',
         createdAt: `${month}-04T00:00:00.000Z`,
         dieselRecords: [{ date: `${month}-02T00:00:00.000Z`, litres: 18 }],
+      }, {
+        _id: 'upload-2',
+        originalName: 'vendor-statement-correction.csv',
+        defaultVehicleNumber: 'KA01AB1234',
+        createdAt: `${month}-05T00:00:00.000Z`,
+        dieselRecords: [{ date: `${month}-02T00:00:00.000Z`, litres: 31 }],
+        defRecords: [],
       }],
     },
   });
@@ -65,12 +72,25 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.xlsx');
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.csv');
   expect(api.listDieselVerifications).toHaveBeenCalled();
-  expect(api.listDieselVerifications).toHaveBeenCalledWith({
-    vehicleId: 'vehicle-1',
-    fromDate: `${month}-01`,
-    toDate: `${month}-02`,
-  });
+  expect(container.querySelector('#saved-diesel-statement').value).toBe('upload-1');
   expect(container.textContent).toContain('vendor-statement.xlsx');
+  expect(Array.from(container.querySelectorAll('button'))
+    .map((button) => button.textContent.trim())).toEqual(expect.arrayContaining([
+    'Download Saved File',
+    'Delete Saved File',
+    'Calculate Diesel Verification',
+  ]));
+  const savedStatementSelect = container.querySelector('#saved-diesel-statement');
+  await act(async () => {
+    savedStatementSelect.value = 'upload-2';
+    savedStatementSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(savedStatementSelect.value).toBe('upload-2');
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Calculate Diesel Verification')
+      .click();
+  });
   const dieselHeaders = Array.from(container.querySelectorAll('thead th')).map((header) => header.textContent);
   expect(dieselHeaders).toEqual([
     'S.No',
@@ -112,26 +132,29 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.textContent).toContain('2.45 km/L');
   expect(container.textContent).toContain('20 L');
   expect(container.textContent).toContain('999 L');
-  expect(container.textContent).toContain('18 L');
+  expect(container.textContent).toContain('31 L');
+  expect(container.textContent).not.toContain('18 L');
   expect(container.textContent).not.toContain('DEF for Trip');
   expect(container.textContent).not.toContain('DEF added in trip');
   expect(container.querySelector('.verification-comparison-scroll')).not.toBeNull();
   expect(container.querySelector('table.diesel-comparison-table')).not.toBeNull();
 
-  const deleteButton = container.querySelector('button[aria-label="Delete vendor-statement.xlsx"]');
+  const deleteButton = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.trim() === 'Delete Saved File');
   expect(deleteButton).not.toBeNull();
   window.confirm = jest.fn().mockReturnValue(false);
   await act(async () => deleteButton.click());
   expect(window.confirm).toHaveBeenCalledWith(
-    'Delete "vendor-statement.xlsx"? This cannot be undone.'
+    'Delete "vendor-statement-correction.csv"? This cannot be undone.'
   );
   expect(api.deleteDieselVerification).not.toHaveBeenCalled();
 
   window.confirm.mockReturnValue(true);
   api.deleteDieselVerification.mockResolvedValue({ data: { message: 'Diesel verification file deleted' } });
   await act(async () => deleteButton.click());
-  expect(api.deleteDieselVerification).toHaveBeenCalledWith('upload-1');
-  expect(container.textContent).not.toContain('vendor-statement.xlsx');
+  expect(api.deleteDieselVerification).toHaveBeenCalledWith('upload-2');
+  expect(container.textContent).not.toContain('vendor-statement-correction.csv');
+  expect(container.textContent).toContain('vendor-statement.xlsx');
 
   const fileInput = container.querySelector('#diesel-verification-file');
   Object.defineProperty(fileInput, 'files', {
@@ -164,7 +187,11 @@ test('refreshes trip diesel automatically and when the page regains focus', asyn
     unloadingDate: `${month}-03T00:00:00.000Z`,
     dieselEntries: [{ volumeLitres: litres }],
   });
-  api.listDieselVerifications.mockResolvedValue({ data: { uploads: [] } });
+  api.listDieselVerifications.mockResolvedValue({
+    data: {
+      uploads: [{ _id: 'diesel-upload', originalName: 'fuel.csv', dieselRecords: [], defRecords: [] }],
+    },
+  });
   api.listTripsForVehicle.mockResolvedValue({ data: { trips: [tripFor(10)] } });
 
   const container = document.createElement('div');
@@ -173,6 +200,11 @@ test('refreshes trip diesel automatically and when the page regains focus', asyn
     await act(async () => root.render(
       <DieselVerificationSection vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }]} loading={false} />
     ));
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent.trim() === 'Calculate Diesel Verification')
+        .click();
+    });
     expect(container.textContent).toContain('10 L');
 
     api.listTripsForVehicle.mockResolvedValue({ data: { trips: [tripFor(42)] } });

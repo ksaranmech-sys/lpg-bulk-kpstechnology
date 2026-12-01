@@ -3,7 +3,6 @@ import * as api from '../../api/api';
 import {
   buildAdvanceVerificationRows,
   formatVerificationAmount,
-  getAdvanceVerificationDateRange,
 } from './advanceVerificationData';
 import { formatVerificationDate } from './dieselVerificationData';
 
@@ -17,22 +16,6 @@ function currentMonth() {
 
 function errorMessage(error, fallback) {
   return error.response?.data?.error || fallback;
-}
-
-async function loadComparisonUploads(vehicleId, vehicleNumber, driverMobileNumber, trips, month, monthUploads = []) {
-  const dateRange = getAdvanceVerificationDateRange(
-    trips,
-    month,
-    monthUploads,
-    vehicleNumber,
-    driverMobileNumber
-  );
-  if (!dateRange) return monthUploads;
-  const response = await api.listAdvanceVerifications({ vehicleId, ...dateRange });
-  const uploadsById = new Map(
-    [...monthUploads, ...(response.data.uploads || [])].map((upload) => [upload._id, upload])
-  );
-  return [...uploadsById.values()];
 }
 
 export default function AdvanceVerificationSection({
@@ -52,7 +35,8 @@ export default function AdvanceVerificationSection({
   const month = controlledMonth ?? internalMonth;
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
-  const [comparisonUploads, setComparisonUploads] = useState([]);
+  const [selectedUploadId, setSelectedUploadId] = useState('');
+  const [calculatedUploadId, setCalculatedUploadId] = useState('');
   const [trips, setTrips] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,8 +55,6 @@ export default function AdvanceVerificationSection({
     ? selectedVehicleId
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === vehicleId);
-  const selectedVehicleNumberRef = useRef(selectedVehicle?.vehicleNumber || '');
-  selectedVehicleNumberRef.current = selectedVehicle?.vehicleNumber || '';
 
   useEffect(() => {
     const validId = vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
@@ -95,7 +77,8 @@ export default function AdvanceVerificationSection({
   useEffect(() => {
     if (!vehicleId || !month) {
       setUploads([]);
-      setComparisonUploads([]);
+      setSelectedUploadId('');
+      setCalculatedUploadId('');
       setTrips([]);
       return undefined;
     }
@@ -103,7 +86,8 @@ export default function AdvanceVerificationSection({
     let active = true;
     let requestInFlight = false;
     setUploads([]);
-    setComparisonUploads([]);
+    setSelectedUploadId('');
+    setCalculatedUploadId('');
     setTrips([]);
 
     async function refreshData(initialLoad = false) {
@@ -119,20 +103,15 @@ export default function AdvanceVerificationSection({
           api.listAdvanceVerifications({ vehicleId, month }),
           api.listTripsForVehicle(vehicleId),
         ]);
-        const nextTrips = tripResponse.data.trips || [];
         const monthUploads = uploadResponse.data.uploads || [];
-        const nextComparisonUploads = await loadComparisonUploads(
-          vehicleId,
-          selectedVehicleNumberRef.current,
-          selectedVehicle?.driverMobile,
-          nextTrips,
-          month,
-          monthUploads
-        );
         if (active) {
           setUploads(monthUploads);
-          setComparisonUploads(nextComparisonUploads);
-          setTrips(nextTrips);
+          setSelectedUploadId((current) => (
+            monthUploads.some((upload) => String(upload._id) === String(current))
+              ? current
+              : String(monthUploads[0]?._id || '')
+          ));
+          setTrips(tripResponse.data.trips || []);
           setError('');
         }
       } catch (requestError) {
@@ -156,17 +135,22 @@ export default function AdvanceVerificationSection({
       window.clearInterval(intervalId);
       window.removeEventListener('focus', refreshOnFocus);
     };
-  }, [vehicleId, month, selectedVehicle?.driverMobile]);
+  }, [vehicleId, month]);
 
+  const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
+  const calculationReady = Boolean(selectedUpload)
+    && String(calculatedUploadId) === String(selectedUploadId);
   const rows = useMemo(
-    () => buildAdvanceVerificationRows(
-      trips,
-      month,
-      comparisonUploads,
-      selectedVehicle?.vehicleNumber,
-      selectedVehicle?.driverMobile
-    ),
-    [trips, month, comparisonUploads, selectedVehicle?.vehicleNumber, selectedVehicle?.driverMobile]
+    () => calculationReady
+      ? buildAdvanceVerificationRows(
+        trips,
+        month,
+        [selectedUpload],
+        selectedVehicle?.vehicleNumber,
+        selectedVehicle?.driverMobile
+      )
+      : [],
+    [trips, month, calculationReady, selectedUpload, selectedVehicle?.vehicleNumber, selectedVehicle?.driverMobile]
   );
 
   async function handleUpload(event) {
@@ -177,22 +161,27 @@ export default function AdvanceVerificationSection({
     setError('');
     setMessage('');
     try {
-      await api.createAdvanceVerification({ vehicleId, month }, file);
+      const response = await api.createAdvanceVerification({ vehicleId, month }, file);
+      const createdUpload = response.data.upload;
       clearSelectedFile();
+      if (createdUpload) {
+        setUploads((current) => [
+          createdUpload,
+          ...current.filter((upload) => String(upload._id) !== String(createdUpload._id)),
+        ]);
+        setSelectedUploadId(String(createdUpload._id));
+      }
+      setCalculatedUploadId('');
       setMessage('Monthly advance statement uploaded.');
       try {
         const uploadResponse = await api.listAdvanceVerifications({ vehicleId, month });
         const monthUploads = uploadResponse.data.uploads || [];
-        const nextComparisonUploads = await loadComparisonUploads(
-          vehicleId,
-          selectedVehicle?.vehicleNumber,
-          selectedVehicle?.driverMobile,
-          trips,
-          month,
-          monthUploads
-        );
-        setUploads(monthUploads);
-        setComparisonUploads(nextComparisonUploads);
+        const refreshedUploads = createdUpload
+          && !monthUploads.some((upload) => String(upload._id) === String(createdUpload._id))
+          ? [createdUpload, ...monthUploads]
+          : monthUploads;
+        setUploads(refreshedUploads);
+        setSelectedUploadId(String(createdUpload?._id || refreshedUploads[0]?._id || ''));
       } catch (refreshError) {
         setError(`The statement was uploaded, but its list could not be refreshed: ${errorMessage(refreshError, 'Request failed')}`);
       }
@@ -201,6 +190,17 @@ export default function AdvanceVerificationSection({
     } finally {
       setSaving(false);
     }
+  }
+
+  function calculateSelectedUpload() {
+    if (!selectedUpload) return;
+    if (!Array.isArray(selectedUpload.advanceRecords)) {
+      setError('The selected advance statement does not contain transaction records.');
+      return;
+    }
+    setError('');
+    setMessage('');
+    setCalculatedUploadId(String(selectedUpload._id));
   }
 
   async function downloadUpload(upload) {
@@ -231,8 +231,12 @@ export default function AdvanceVerificationSection({
     setMessage('');
     try {
       await api.deleteAdvanceVerification(upload._id);
-      setUploads((current) => current.filter((entry) => entry._id !== upload._id));
-      setComparisonUploads((current) => current.filter((entry) => entry._id !== upload._id));
+      const remainingUploads = uploads.filter((entry) => String(entry._id) !== String(upload._id));
+      setUploads(remainingUploads);
+      setSelectedUploadId((current) => (
+        String(current) === String(upload._id) ? String(remainingUploads[0]?._id || '') : current
+      ));
+      setCalculatedUploadId('');
       setMessage('Advance statement deleted.');
     } catch (deleteError) {
       setError(errorMessage(deleteError, 'Failed to delete advance statement'));
@@ -320,43 +324,68 @@ export default function AdvanceVerificationSection({
           {error && <p className="error-text" role="alert">{error}</p>}
           {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-          <h4 style={{ margin: '0 0 8px' }}>Customer statements — {month}</h4>
-          {uploads.length === 0 ? (
+          <h4 style={{ margin: '0 0 8px' }}>Saved advance statements — {month}</h4>
+          {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
             <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
-          ) : (
-            <ul style={{ margin: '0 0 20px', paddingLeft: 20 }}>
-              {uploads.map((upload) => (
-                <li key={upload._id} style={{ marginBottom: 6 }}>
-                  <span>{upload.originalName} · {formatVerificationDate(upload.createdAt)}</span>{' '}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={downloadingId === upload._id || deletingId === upload._id}
-                    onClick={() => downloadUpload(upload)}
-                  >
-                    {downloadingId === upload._id ? 'Downloading...' : 'Download'}
-                  </button>
-                  {' '}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={downloadingId === upload._id || deletingId === upload._id}
-                    onClick={() => deleteUpload(upload)}
-                    aria-label={`Delete ${upload.originalName}`}
-                  >
-                    {deletingId === upload._id ? 'Deleting...' : 'Delete'}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
+          <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+            <div className="field" style={{ minWidth: 260 }}>
+              <label htmlFor="saved-advance-statement">Select saved statement</label>
+              <select
+                id="saved-advance-statement"
+                value={selectedUploadId}
+                disabled={uploads.length === 0 || dataLoading}
+                onChange={(event) => {
+                  setSelectedUploadId(event.target.value);
+                  setCalculatedUploadId('');
+                  setMessage('');
+                  setError('');
+                }}
+              >
+                <option value="">Select a saved statement</option>
+                {uploads.map((upload) => (
+                  <option key={upload._id} value={String(upload._id)}>
+                    {upload.originalName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => selectedUpload && downloadUpload(selectedUpload)}
+              disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
+            >
+              {downloadingId ? 'Downloading...' : 'Download Saved File'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => selectedUpload && deleteUpload(selectedUpload)}
+              disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
+            >
+              {deletingId ? 'Deleting...' : 'Delete Saved File'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={calculateSelectedUpload}
+              disabled={!selectedUpload || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
+            >
+              Calculate Advance Verification
+            </button>
+          </div>
 
           <h4 className="verification-comparison-title">Trip comparison — {selectedVehicle?.vehicleNumber}</h4>
           <small className="verification-comparison-note">
-            Statement advances are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
-            Trip and statement data refresh automatically every 30 seconds while this page is open.
+            Advances from the selected statement are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
+            Trip data refreshes automatically every 30 seconds while this page is open.
           </small>
-          {dataLoading ? <p>Loading trips and statements...</p> : rows.length === 0 ? (
+          {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
+            <p style={{ color: '#666' }}>Upload or select an advance statement to calculate this comparison.</p>
+          ) : !calculationReady ? (
+            <p style={{ color: '#666' }}>Select a saved statement and calculate the advance verification.</p>
+          ) : rows.length === 0 ? (
             <p style={{ color: '#666' }}>No trips found for this vehicle in {month}.</p>
           ) : (
             <div className="verification-comparison-scroll">

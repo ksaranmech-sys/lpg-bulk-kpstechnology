@@ -23,6 +23,12 @@ test('offers vehicle/month statement upload and compares advances with the state
         defaultVehicleNumber: 'KA01AB1234',
         createdAt: `${month}-04T00:00:00.000Z`,
         advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, amount: 1250 }],
+      }, {
+        _id: 'advance-upload-2',
+        originalName: 'advance-statement-correction.csv',
+        defaultVehicleNumber: 'KA01AB1234',
+        createdAt: `${month}-05T00:00:00.000Z`,
+        advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, amount: 875 }],
       }],
     },
   });
@@ -58,12 +64,25 @@ test('offers vehicle/month statement upload and compares advances with the state
   expect(container.querySelector('#advance-verification-file').accept).toContain('.xlsx');
   expect(container.querySelector('#advance-verification-file').accept).toContain('.csv');
   expect(api.listAdvanceVerifications).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month });
-  expect(api.listAdvanceVerifications).toHaveBeenCalledWith({
-    vehicleId: 'vehicle-1',
-    fromDate: `${month}-01`,
-    toDate: `${month}-02`,
-  });
+  expect(container.querySelector('#saved-advance-statement').value).toBe('advance-upload-1');
   expect(container.textContent).toContain('advance-statement.xlsx');
+  expect(Array.from(container.querySelectorAll('button'))
+    .map((button) => button.textContent.trim())).toEqual(expect.arrayContaining([
+    'Download Saved File',
+    'Delete Saved File',
+    'Calculate Advance Verification',
+  ]));
+  const savedStatementSelect = container.querySelector('#saved-advance-statement');
+  await act(async () => {
+    savedStatementSelect.value = 'advance-upload-2';
+    savedStatementSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(savedStatementSelect.value).toBe('advance-upload-2');
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Calculate Advance Verification')
+      .click();
+  });
   const advanceHeaders = Array.from(container.querySelectorAll('thead th')).map((header) => header.textContent);
   expect(advanceHeaders).toEqual([
     'S.No',
@@ -90,7 +109,8 @@ test('offers vehicle/month statement upload and compares advances with the state
   expect(container.textContent).toContain('Loading depot');
   expect(container.textContent).toContain('Customer site');
   expect(container.textContent).toContain('₹1,500');
-  expect(container.textContent).toContain('₹1,250');
+  expect(container.textContent).toContain('₹875');
+  expect(container.textContent).not.toContain('₹1,250');
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
