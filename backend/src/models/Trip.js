@@ -107,6 +107,7 @@ const tripSchema = new mongoose.Schema(
     rtoEntries: { type: [rtoEntrySchema], default: [] },
 
     unloadingLocation: { type: String, trim: true },
+    unloadingCorporation: { type: String, trim: true, maxlength: 100, default: null },
     unloadingWeightTons: { type: Number, default: null, min: 0.01 },
     unloadingDate: { type: Date },
     unloadingExpense: { type: Number, default: 0, min: 0 },

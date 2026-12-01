@@ -161,6 +161,32 @@ test('manual KM load x 2 is used when the route is missing, with the corporation
   assert.deepEqual([result.legs[0].km, result.legs[0].kmSource, result.legs[0].type, result.legs[0].rateLabel], [360, 'manual', 'band', '351~400 KM']);
 });
 
+test('manual corporation is an income fallback and does not override table resolution', () => {
+  const manualTrip = {
+    loadingLocation: 'Unknown Loading',
+    unloadingLocation: 'Unknown Destination',
+    unloadingCorporation: 'IOC-KA',
+    manualKm: 100,
+    loadingWeightTons: 18,
+    unloadingWeightTons: 18,
+    loadingDate: '2026-10-02T03:00:00Z',
+  };
+  const manualResult = tripIncome.computeTripIncome(manualTrip, routeKmTable, opts);
+  assert.equal(manualResult.corporation, 'IOC-KA');
+  assert.equal(manualResult.corporationSource, 'manual');
+  assert.equal(manualResult.rateTable.id, 'ka-18mt');
+  assert.equal(manualResult.totalIncome, Math.round(18 * expectedRate('ka-18mt', 'km-151-200', '2026-10') * 100) / 100);
+
+  const tableResult = tripIncome.computeTripIncome({
+    ...manualTrip,
+    loadingLocation: 'IPPL, Chennai',
+    unloadingLocation: 'Salem',
+  }, routeKmTable, opts);
+  assert.equal(tableResult.corporation, 'IOC-TN');
+  assert.equal(tableResult.corporationSource, 'route');
+  assert.equal(tableResult.rateTable.id, 'tn-18mt');
+});
+
 test('months before the rate table starts use Base values', () => {
   const trip = { loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 10, unloadingWeightTons: 10, loadingDate: '2025-06-10T03:00:00Z' };
   const result = tripIncome.computeTripIncome(trip, routeKmTable, opts);

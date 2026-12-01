@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 
+const MANUAL_CORPORATION_OPTION = '__manual_corporation__';
+
 function normalizeLocation(value) {
   return String(value || '')
     .trim()
@@ -50,8 +52,16 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(trip.divertDate ? new Date(trip.divertDate).toISOString().slice(0, 10) : '');
+  const corporationOptions = (meta.routeKmTable || [])
+    .map((row) => row.corporation)
+    .filter(Boolean)
+    .filter((value, index, arr) => arr.indexOf(value) === index);
+  const savedCorporation = String(trip.unloadingCorporation || '').trim();
   const [selectedCorporation, setSelectedCorporation] = useState(
     (() => {
+      if (savedCorporation) {
+        return corporationOptions.includes(savedCorporation) ? savedCorporation : MANUAL_CORPORATION_OPTION;
+      }
       const currentLocation = trip.unloadingLocation || unloadingLocation;
       if (!currentLocation) return '';
       const match = findRoute(meta.routeKmTable, trip.loadingLocation, currentLocation)
@@ -59,21 +69,26 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
       return match?.corporation || '';
     })()
   );
+  const [manualCorporation, setManualCorporation] = useState(
+    savedCorporation && !corporationOptions.includes(savedCorporation) ? savedCorporation : ''
+  );
+  const isManualCorporation = selectedCorporation === MANUAL_CORPORATION_OPTION;
+  const corporationForRoute = isManualCorporation ? manualCorporation : selectedCorporation;
 
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
-    if (!selectedCorporation) return true;
+    if (!corporationForRoute) return true;
     return (meta.routeKmTable || []).some((row) =>
       String(row?.unloadingLocation || '').trim() === String(loc).trim() &&
-      String(row?.corporation || '').trim() === String(selectedCorporation).trim()
+      String(row?.corporation || '').trim() === String(corporationForRoute).trim()
     );
   });
 
-  const tableTripKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, selectedCorporation);
+  const tableTripKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, corporationForRoute);
   const defaultDivertTripKm = findRouteKm(
     meta.routeKmTable,
     unloadingLocation,
     divertUnloadingLocation,
-    selectedCorporation
+    corporationForRoute
   );
   const defaultTripKm = tableTripKm != null
     ? tableTripKm / 2
@@ -89,13 +104,13 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     }
   }, [defaultTripKm, trip.tripKmOverride, tripKmEdited]);
 
-  const hasFirstLegInTable = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, selectedCorporation) != null
+  const hasFirstLegInTable = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, corporationForRoute) != null
     || defaultTripKm != null;
   // Manual KM Load is required only when the load route is missing from the KM table.
   const manualKmLoadRequired = trip.manualKm == null && Boolean(String(unloadingLocation || '').trim()) && !hasFirstLegInTable;
   // Once a manual KM value has been saved, keep the field visible so it stays editable.
   const manualKmLoadVisible = manualKmLoadRequired || trip.manualKm != null;
-  const formFieldCount = 4 + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
+  const formFieldCount = 4 + Number(isManualCorporation) + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
   const tripKmDivertVisible = isDiverted && Boolean(String(divertUnloadingLocation || '').trim());
   const manualKmDivertRequired = tripKmDivertVisible && defaultDivertTripKm == null;
 
@@ -105,12 +120,12 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     if (String(nextLocation || '').trim() === String(trip.unloadingLocation || '').trim()) {
       const savedTripKm = roundTripToOneWayKm(
         trip.tripKmOverride
-          ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, selectedCorporation)
+          ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute)
           ?? trip.corpKm
       );
       setTripKm(savedTripKm == null ? '' : String(savedTripKm));
     } else {
-      const nextDefaultKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, selectedCorporation);
+      const nextDefaultKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute);
       setTripKm(nextDefaultKm == null ? '' : String(nextDefaultKm / 2));
     }
   }
@@ -136,6 +151,10 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
         return;
       }
     }
+    if (isManualCorporation && !manualCorporation.trim()) {
+      setError('Please enter the corporation.');
+      return;
+    }
     setError('');
     try {
       const numericTripKm = tripKm === '' ? null : Number(tripKm);
@@ -148,6 +167,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
           : undefined;
       await api.setUnloading(tripId, {
         unloadingLocation,
+        unloadingCorporation: isManualCorporation ? manualCorporation.trim() : selectedCorporation || null,
         unloadingWeightTons: Number(unloadingWeightTons),
         unloadingDate,
         tripKmOverride: nextTripKmOverride,
@@ -181,11 +201,25 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             }}
           >
             <option value="">Select corporation...</option>
-            {(meta.routeKmTable || []).map((row) => row.corporation).filter(Boolean).filter((value, index, arr) => arr.indexOf(value) === index).map((corporation) => (
+            {corporationOptions.map((corporation) => (
               <option key={corporation} value={corporation}>{corporation}</option>
             ))}
+            <option value={MANUAL_CORPORATION_OPTION}>Enter corporation manually...</option>
           </select>
         </div>
+        {isManualCorporation && (
+          <div className="field" style={{ margin: 0 }}>
+            <label>Manual Corporation *</label>
+            <input
+              type="text"
+              maxLength={100}
+              value={manualCorporation}
+              onChange={(e) => setManualCorporation(e.target.value)}
+              placeholder="Enter corporation"
+              required
+            />
+          </div>
+        )}
         <div className="field" style={{ margin: 0 }}>
           <label>Unloading Location</label>
           <ComboBoxInput

@@ -10,7 +10,7 @@
 // of the KM table's corporation column: IOC-TN / BPC-TN -> TN table, IOC-KA / BPC-KA -> KA table)
 // and tonnage class (based on loading weight: <= 18 t -> 18MT, else 21MT), in the trip's loading
 // month. When the route itself is not in the KM table (manual KM), the corporation is resolved
-// from a unique corporation serving the unloading location, else from the loading location:
+// from the available route locations; a saved manual corporation is the fallback if unresolved:
 //   km <= 450                 : weight x KM-band rate
 //   km >  450, Mangalore load : weight x km x "451 Mangalore base"
 //   km >  450, other load     : weight x km x "451 Normal base"
@@ -179,7 +179,13 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = (id) => rateTabl
   if (unloadingWeightTons == null) errors.push('Unloading weight (tons) is required to complete trip details.');
   const tonnageClass = weightTons == null ? null : tonnageClassFor(weightTons);
 
-  const { corporation, source: corporationSource, candidates } = resolveCorporation(routeKmTable, loadingLocation, unloadingLocation);
+  const resolvedCorporation = resolveCorporation(routeKmTable, loadingLocation, unloadingLocation);
+  const manualCorporation = clean(trip?.unloadingCorporation);
+  const corporation = resolvedCorporation.corporation || manualCorporation || null;
+  const corporationSource = resolvedCorporation.corporation
+    ? resolvedCorporation.source
+    : manualCorporation ? 'manual' : resolvedCorporation.source;
+  const candidates = resolvedCorporation.candidates;
   if (!corporation && loadingLocation && unloadingLocation) {
     errors.push(corporationSource === 'ambiguous'
       ? `${loadingLocation} \u2192 ${unloadingLocation} is not in the KM table and ${loadingLocation} serves ${candidates.join(' and ')} equally - add the route to the KM table to calculate Trip Income.`

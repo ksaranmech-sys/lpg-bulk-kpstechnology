@@ -229,11 +229,12 @@ async function getTrip(req, res) {
     routeKmTable
   ).value;
   result.driverName = driver?.getDisplayName() || null;
-  result.unloadingCorporation = resolveCorporation(
+  const resolvedCorporation = resolveCorporation(
     routeKmTable,
     result.loadingLocation,
     result.unloadingLocation
-  ).corporation;
+  );
+  result.unloadingCorporation = resolvedCorporation.corporation || result.unloadingCorporation || null;
   // Income figures are for admins only; drivers never see what the customer is billed.
   if (req.user?.role !== ROLES.VEHICLE_USER) {
     result.tripIncome = computeTripIncome(result, routeKmTable);
@@ -260,6 +261,7 @@ async function setUnloading(req, res) {
 
   const {
     unloadingLocation,
+    unloadingCorporation,
     unloadingWeightTons,
     unloadingDate,
     unloadingExpense,
@@ -271,6 +273,16 @@ async function setUnloading(req, res) {
     divertDate,
   } = req.body;
   if (unloadingLocation) trip.unloadingLocation = unloadingLocation;
+  if (unloadingCorporation !== undefined) {
+    if (unloadingCorporation !== null && typeof unloadingCorporation !== 'string') {
+      return res.status(400).json({ error: 'unloadingCorporation must be a string' });
+    }
+    const corporation = String(unloadingCorporation || '').trim();
+    if (corporation.length > 100) {
+      return res.status(400).json({ error: 'unloadingCorporation must be 100 characters or fewer' });
+    }
+    trip.unloadingCorporation = corporation || null;
+  }
   // Weight is compulsory: it drives Trip Income. Accept the saved value when the request omits it
   // (e.g. a turn-only edit), but never allow saving unloading details without one.
   if (unloadingWeightTons !== undefined) {

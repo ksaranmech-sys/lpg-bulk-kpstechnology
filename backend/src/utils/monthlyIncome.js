@@ -1,6 +1,6 @@
 // Monthly Income shown to admins: every unloading of a customer's trips that happened in a month,
 // split first by the vehicle's corporation (IOC, BPC, HPC, ...) and then by the full route
-// corporation from the KM table (IOC-TN, BPC-KA, ...). A trip's
+// corporation from the KM table (IOC-TN, BPC-KA, ...) or its saved manual fallback. A trip's
 // Load leg belongs to the month of its Unloading date; a diverted trip's Divert leg belongs to
 // the month of its Divert (new unloading) date, so the two legs may be billed in different
 // months. Each row carries that leg's income:
@@ -222,7 +222,7 @@ function buildMonthlyIncome(trips, month, routeKmTable, { getRateTable, now, sho
     });
 
   // Main split: the vehicle's corporation (IOC, BPC, HPC, ...); then the billing period (IOC / HPC
-  // are billed per half month, others once); then the full route corporation from the KM table.
+  // are billed per half month, others once); then the resolved route corporation or its fallback.
   const groupBy = (list, keyOf) => {
     const map = new Map();
     list.forEach((row) => {

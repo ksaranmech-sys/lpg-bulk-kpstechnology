@@ -10,9 +10,76 @@ function changeInputValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function changeSelectValue(select, value) {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+  setValue.call(select, value);
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 jest.mock('../../api/api', () => ({
   setUnloading: jest.fn(),
 }));
+
+test('allows saving a manually entered corporation for income fallback', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  api.setUnloading.mockClear();
+  api.setUnloading.mockResolvedValue({});
+  const onSaved = jest.fn();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <UnloadingForm
+        tripId="trip-manual-corporation"
+        trip={{
+          loadingLocation: 'Unknown Loading',
+          unloadingLocation: 'Unknown Destination',
+          unloadingWeightTons: 17.8,
+          unloadingDate: '2026-11-05T00:00:00.000Z',
+          manualKm: 100,
+          isDiverted: false,
+        }}
+        meta={{ routeKmTable: [] }}
+        routeUnloadingOptions={['Unknown Destination']}
+        onSaved={onSaved}
+      />
+    );
+  });
+
+  const form = container.querySelector('form');
+  const corporationSelect = form.querySelector('select');
+  await act(async () => changeSelectValue(corporationSelect, '__manual_corporation__'));
+  const manualCorporationInput = Array.from(form.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Manual Corporation *')
+    .querySelector('input');
+  const unloadingLocationInput = Array.from(form.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Unloading Location')
+    .querySelector('input');
+  await act(async () => changeInputValue(unloadingLocationInput, 'Unknown Destination'));
+
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+  });
+  expect(container.textContent).toContain('Please enter the corporation.');
+  expect(api.setUnloading).not.toHaveBeenCalled();
+
+  await act(async () => changeInputValue(manualCorporationInput, 'Custom Corp-KA'));
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+  });
+
+  expect(api.setUnloading).toHaveBeenCalledWith(
+    'trip-manual-corporation',
+    expect.objectContaining({ unloadingCorporation: 'Custom Corp-KA' })
+  );
+  expect(onSaved).toHaveBeenCalledTimes(1);
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
 
 test('shows the default route KM, lets it be edited, and saves the salary override', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
