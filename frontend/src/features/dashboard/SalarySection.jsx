@@ -33,7 +33,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     }
     setDriverSalariesLoading(true);
     Promise.all(salaryDrivers.map((driver) => (
-      api.getDriverMonthlySalary(user.customer, driver.id || driver._id, salaryMonth)
+      api.getDriverMonthlySalary(user.customer, driver.id || driver._id, salaryMonth, true)
         .then((res) => [driver.id || driver._id, res.data])
         .catch(() => [driver.id || driver._id, null])
     )))
@@ -42,14 +42,18 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, salaryDriverIds, salaryMonth]);
 
+  const isProvisional = Object.values(driverSalaries).some((salary) => salary?.isProvisional);
+
   return (
     <DashboardDisclosure
-      title={`Salary Details (${formatMonthLabel(salaryMonth)})`}
+      title={`Salary Details (${formatMonthLabel(salaryMonth)})${isProvisional ? ' - Rough estimate' : ''}`}
       className="card customer-admin-salary-section"
       style={{ marginTop: 24 }}
     >
       <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
-        {salaryMonth === currentMonth()
+        {isProvisional
+          ? 'Rough estimate only; trip details and adjustments may change. Final salary is available from the 5th of the following month.'
+          : salaryMonth === currentMonth()
           ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
           : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
       </p>

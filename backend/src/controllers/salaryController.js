@@ -5,6 +5,7 @@ const { buildDriverMonthlySummaryPdf, formatMonth } = require('../utils/pdfGener
 const { signPdfToken } = require('../middleware/auth');
 const {
   getLatestCalculableSalaryMonth,
+  getProvisionalSalaryMonth,
   validateSalaryMonth,
   calculateDriverMonthlySalary,
 } = require('../utils/salary');
@@ -13,13 +14,16 @@ const {
 async function getDriverMonthlySalary(req, res) {
   const { customerId, userId } = req.params;
   const month = req.query.month || getLatestCalculableSalaryMonth();
-  const monthError = validateSalaryMonth(month);
+  const today = new Date();
+  const previewRequested = req.query.preview === 'true';
+  const isProvisional = previewRequested && month === getProvisionalSalaryMonth(today);
+  const monthError = validateSalaryMonth(month, today, previewRequested);
   if (monthError) return res.status(400).json({ error: monthError });
 
   const summary = await calculateDriverMonthlySalary(customerId, userId, month);
   if (!summary) return res.status(404).json({ error: 'Driver not found' });
   const { driver, ...response } = summary;
-  res.json(response);
+  res.json({ ...response, isProvisional });
 }
 
 // `driver` query param picks whose PDF to build: the regular driver (default) or the temporary driver.

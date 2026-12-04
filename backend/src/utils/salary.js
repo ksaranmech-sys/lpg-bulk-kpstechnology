@@ -270,13 +270,19 @@ function getLatestCalculableSalaryMonth(today = new Date()) {
   return `${latest.getFullYear()}-${String(latest.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function getProvisionalSalaryMonth(today = new Date()) {
+  if (today.getDate() >= SALARY_AVAILABLE_DAY) return null;
+  const previous = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  return `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`;
+}
+
 // Shared month validation for the salary endpoints - returns an error message or null.
-function validateSalaryMonth(month, today = new Date()) {
+function validateSalaryMonth(month, today = new Date(), allowProvisional = false) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return 'month must use YYYY-MM format';
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   if (month === currentMonth) return null;
   const { available, availableFrom } = getSalaryMonthAvailability(month, today);
-  if (!available) {
+  if (!available && !(allowProvisional && month === getProvisionalSalaryMonth(today))) {
     return `Salary for ${formatMonth(month)} can be calculated only from ${availableFrom.toLocaleDateString('en-IN')} (5th of the following month)`;
   }
   return null;
@@ -619,6 +625,7 @@ module.exports = {
   getSalaryMonthBounds,
   getSalaryMonthAvailability,
   getLatestCalculableSalaryMonth,
+  getProvisionalSalaryMonth,
   validateSalaryMonth,
   getClosedTripsMonthFilter,
   getTripClosedDate,

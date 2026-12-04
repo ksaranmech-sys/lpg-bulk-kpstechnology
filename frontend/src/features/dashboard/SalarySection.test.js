@@ -11,7 +11,7 @@ jest.mock('../../api/api', () => ({
 
 test('shows only drivers whose active dates overlap the selected salary month', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  api.getDriverMonthlySalary.mockResolvedValue({ data: {} });
+  api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: true } });
 
   const salaryMonth = currentMonth();
   const monthStart = new Date(`${salaryMonth}-01T00:00:00`);
@@ -61,6 +61,8 @@ test('shows only drivers whose active dates overlap the selected salary month', 
   expect(salarySection.tagName).toBe('DETAILS');
   expect(salarySection.open).toBe(false);
   expect(salarySection.querySelector(':scope > summary').textContent).toContain('Salary Details');
+  expect(salarySection.querySelector(':scope > summary').textContent).toContain('Rough estimate');
+  expect(container.textContent).toContain('Rough estimate only; trip details and adjustments may change.');
   expect(container.textContent).toContain('Active driver');
   expect(container.textContent).toContain('One day driver');
   expect(container.textContent).not.toContain('Ended driver');
@@ -70,6 +72,7 @@ test('shows only drivers whose active dates overlap the selected salary month', 
     'active-driver',
     'one-day-driver',
   ]);
+  expect(api.getDriverMonthlySalary.mock.calls.every((call) => call[3] === true)).toBe(true);
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;

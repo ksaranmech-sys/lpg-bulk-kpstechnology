@@ -176,8 +176,8 @@ export function createEndpoints(api) {
       api.get(`/customers/${customerId}/income`, { params: month ? { month } : {} }),
     updateCustomerMonthlyIncomeRow: (customerId, tripId, data) =>
       api.patch(`/customers/${customerId}/income/${tripId}`, data),
-    getDriverMonthlySalary: (customerId, driverId, month) =>
-      api.get(`/customers/${customerId}/users/${driverId}/salary`, { params: { month } }),
+    getDriverMonthlySalary: (customerId, driverId, month, preview = false) =>
+      api.get(`/customers/${customerId}/users/${driverId}/salary`, { params: { month, ...(preview ? { preview: true } : {}) } }),
     downloadDriverMonthlySummary: (customerId, driverId, month, which = 'regular') =>
       api.get(`/customers/${customerId}/users/${driverId}/monthly-summary`, { params: { month, driver: which }, responseType: 'blob' }),
     // Direct URL for the salary PDF, carrying a 2-minute scoped token so it can open in a new tab.

@@ -293,6 +293,9 @@ test('salary month is calculable from the 5th of the following month', () => {
   assert.equal(customerController.getLatestCalculableSalaryMonth(new Date(2026, 8, 5)), '2026-08');
   assert.equal(customerController.getLatestCalculableSalaryMonth(new Date(2027, 0, 3)), '2026-11');
   assert.equal(customerController.getLatestCalculableSalaryMonth(new Date(2027, 0, 5)), '2026-12');
+  assert.equal(customerController.getProvisionalSalaryMonth(new Date(2026, 11, 4)), '2026-11');
+  assert.equal(customerController.getProvisionalSalaryMonth(new Date(2026, 11, 5)), null);
+  assert.equal(customerController.getProvisionalSalaryMonth(new Date(2027, 0, 4)), '2026-12');
 });
 
 test('salary month validation permits a live current month but not a future month', () => {
@@ -301,6 +304,11 @@ test('salary month validation permits a live current month but not a future mont
   assert.match(customerController.validateSalaryMonth('2026-10', today), /calculated only from/);
   assert.match(customerController.validateSalaryMonth('2026-08', new Date(2026, 8, 4)), /calculated only from/);
   assert.equal(customerController.validateSalaryMonth('2026-08', new Date(2026, 8, 5)), null);
+  const beforeFinalization = new Date(2026, 11, 4);
+  assert.match(customerController.validateSalaryMonth('2026-11', beforeFinalization), /calculated only from/);
+  assert.equal(customerController.validateSalaryMonth('2026-11', beforeFinalization, true), null);
+  assert.match(customerController.validateSalaryMonth('2027-01', beforeFinalization, true), /calculated only from/);
+  assert.equal(customerController.validateSalaryMonth('2026-10', beforeFinalization, true), null);
 });
 
 test('single trip pages name the regular driver, the temporary driver, or both when a trip straddles the handover', () => {
