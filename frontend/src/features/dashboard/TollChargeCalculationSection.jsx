@@ -122,6 +122,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       )
       : []
   ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber, selectedUpload?.defaultVehicleNumber]);
+  const visibleRows = useMemo(
+    () => rows.filter((row) => row.loadTurnDate && monthKey(row.loadTurnDate) === month),
+    [rows, month]
+  );
 
   function clearFile() {
     setFile(null);
@@ -328,8 +332,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
             earliest dated toll record.
           </small>
-          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : rows.length === 0 ? (
-            <p>No trips found for this vehicle in {month}.</p>
+          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : visibleRows.length === 0 ? (
+            <p>No trips with a Load Turn timestamp in {month}.</p>
           ) : (
             <div className="verification-comparison-scroll">
               <table className="verification-comparison-table toll-calculation-table">
@@ -344,17 +348,13 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row, index) => (
+                  {visibleRows.map((row, index) => (
                     <tr key={row.id}>
                       <td data-label="S.No">{index + 1}</td>
                       <td data-label="Loading">{row.loading || '—'}</td>
                       <td data-label="Unloading">{row.unloading || '—'}</td>
                       <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
-                      <td data-label="Load Turn Date &amp; Time">
-                        {row.loadTurnDate && monthKey(row.loadTurnDate) === month
-                          ? formatDateTime(row.loadTurnDate)
-                          : '—'}
-                      </td>
+                      <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
                       <td data-label="Toll Calculation (Document)">
                         {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
                       </td>

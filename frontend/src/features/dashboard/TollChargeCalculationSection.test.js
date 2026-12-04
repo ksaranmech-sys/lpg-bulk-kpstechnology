@@ -141,9 +141,8 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   expect(row.cells[3].textContent).toBe('12/11/2026');
   expect(row.cells[4].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
   expect(row.cells[5].textContent).toBe('₹180.75');
-  const monthBoundaryRow = container.querySelectorAll('.toll-calculation-table tbody tr')[1];
-  expect(monthBoundaryRow.cells[3].textContent).toBe('30/11/2026');
-  expect(monthBoundaryRow.cells[4].textContent).toBe('—');
+  expect(container.querySelectorAll('.toll-calculation-table tbody tr')).toHaveLength(1);
+  expect(container.textContent).not.toContain('₹100.00');
 
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
