@@ -1316,7 +1316,38 @@ tbody tr:hover { background: #f7fbfa; }
   margin-top: 18px !important;
 }
 
-.monthly-income-section .income-corporation > h4 {
+.monthly-income-section details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.monthly-income-section details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.monthly-income-section details > summary::after {
+  content: '▼';
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #176f78;
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.monthly-income-section details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.monthly-income-section details > summary > h4,
+.monthly-income-section details > summary > h5,
+.monthly-income-section details > summary > h6 {
+  flex: 1 1 auto;
+}
+
+.monthly-income-section .income-corporation > summary > h4 {
   padding: 7px 10px !important;
   border-bottom: 2px solid #2aa6a1 !important;
   border-radius: 7px 7px 0 0;
@@ -1333,7 +1364,7 @@ tbody tr:hover { background: #f7fbfa; }
   background: #fcfdfc !important;
 }
 
-.monthly-income-section .income-period > h5 {
+.monthly-income-section .income-period > summary > h5 {
   padding: 7px 9px;
   border: 1px solid #e0e9e2;
   border-radius: 6px;
@@ -1346,7 +1377,7 @@ tbody tr:hover { background: #f7fbfa; }
   margin-top: 12px !important;
 }
 
-.monthly-income-section .income-group > h6 {
+.monthly-income-section .income-group > summary > h6 {
   margin: 5px 0 5px !important;
   padding: 4px 7px;
   border-bottom: 1px solid #d5e1d8;

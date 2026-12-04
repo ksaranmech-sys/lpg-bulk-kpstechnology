@@ -187,11 +187,13 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
   const routeNote = group.corporations?.length ? ` (${group.corporations.join(', ')} routes)` : '';
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
   return (
-    <div className="income-group" style={{ marginTop: 12 }} data-testid={`income-group-${vehicleCorporation}-${routeCorporation}`}>
-      <h6 style={{ margin: '0 0 6px', fontSize: 13 }}>
-        {group.state}{routeNote}
-        <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
-      </h6>
+    <details className="income-group" style={{ marginTop: 12 }} data-testid={`income-group-${vehicleCorporation}-${routeCorporation}`}>
+      <summary>
+        <h6 style={{ margin: 0, fontSize: 13 }}>
+          {group.state}{routeNote}
+          <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
+        </h6>
+      </summary>
       <div className="income-table-scroll">
         <table className="trip-km-table income-trip-table">
           <colgroup>
@@ -246,7 +248,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
           </tbody>
         </table>
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -284,15 +286,17 @@ function TotalsTable({ label, sub, totals, strong }) {
 function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange }) {
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
   return (
-    <div
+    <details
       className="income-period"
       style={{ marginTop: 12, padding: '10px 12px', border: '1px solid #c9d8cc', borderRadius: 8, background: '#fbfdfb' }}
       data-testid={`income-period-${group.vehicleCorporation}-${period.key}`}
     >
-      <h5 style={{ margin: 0, fontSize: 14 }}>
-        {title}
-        <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {period.totals.trips} unloading{period.totals.trips === 1 ? '' : 's'}</span>
-      </h5>
+      <summary>
+        <h5 style={{ margin: 0, fontSize: 14 }}>
+          {title}
+          <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {period.totals.trips} unloading{period.totals.trips === 1 ? '' : 's'}</span>
+        </h5>
+      </summary>
       {period.states.length === 0 && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#4b5f52' }}>No unloadings in this period.</p>}
       {period.states.map((state) => (
         <IncomeTable
@@ -308,7 +312,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
       {period.states.length > 1 && (
         <TotalsTable label={`Total ${title}`} sub={`${period.totals.pricedTrips} of ${period.totals.trips} unloadings priced`} totals={period.totals} />
       )}
-    </div>
+    </details>
   );
 }
 
@@ -318,11 +322,13 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
-    <div className="income-corporation" style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`}>
-      <h4 style={{ margin: '0 0 4px', fontSize: 15, paddingBottom: 4, borderBottom: '2px solid #1f4d2b' }}>
-        {group.vehicleCorporation}
-        <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {group.totals.trips} unloading{group.totals.trips === 1 ? '' : 's'} - {billing} - {cutoff}</span>
-      </h4>
+    <details className="income-corporation" style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`}>
+      <summary>
+        <h4 style={{ margin: 0, fontSize: 15, paddingBottom: 4, borderBottom: '2px solid #1f4d2b' }}>
+          {group.vehicleCorporation}
+          <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {group.totals.trips} unloading{group.totals.trips === 1 ? '' : 's'} - {billing} - {cutoff}</span>
+        </h4>
+      </summary>
       {group.periods.map((period) => (
         <PeriodBlock
           key={period.key}
@@ -338,7 +344,7 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
       {group.periods.length > 1 && (
         <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} />
       )}
-    </div>
+    </details>
   );
 }
 
@@ -568,6 +574,9 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           }
           .monthly-income-print-area .no-print { display: none !important; }
           .monthly-income-print-area .print-only { display: block !important; }
+          .monthly-income-print-area details:not([open]) > :not(summary) { display: block !important; }
+          .monthly-income-print-area details > summary { list-style: none !important; }
+          .monthly-income-print-area details > summary::after { display: none !important; content: none !important; }
           .monthly-income-print-area .monthly-income-header { display: block !important; margin: 0 0 5pt !important; page-break-after: avoid; break-after: avoid; }
           .monthly-income-print-area h3 {
             font-size: 16pt !important;
