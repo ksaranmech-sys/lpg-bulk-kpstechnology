@@ -246,6 +246,63 @@ test('includes every trip whose local Load Turn date is in the selected month', 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('shows calculation progress and errors beside the trip comparison', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const upload = {
+    _id: 'saved-toll-1',
+    originalName: 'tolls.csv',
+    defaultVehicleNumber: 'KA01AB1234',
+    tollRecords: [],
+  };
+  let rejectPreviousMonth;
+  api.listTollChargeUploads.mockImplementation(({ month }) => (
+    month === '2026-11'
+      ? Promise.resolve({ data: { uploads: [upload] } })
+      : new Promise((resolve, reject) => {
+        rejectPreviousMonth = reject;
+      })
+  ));
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <TollChargeCalculationSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }]}
+        selectedVehicleId="vehicle-1"
+        month="2026-11"
+      />
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  const calculateButton = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent === 'Calculate Toll Charges');
+  await act(async () => {
+    calculateButton.click();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(calculateButton.textContent).toBe('Calculating...');
+  expect(container.querySelector('.toll-calculation-results').textContent)
+    .toContain('Calculating toll charges...');
+
+  await act(async () => {
+    rejectPreviousMonth(new Error('Previous month toll statements unavailable.'));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(container.querySelector('.toll-calculation-results [role="alert"]').textContent)
+    .toBe('Previous month toll statements unavailable.');
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
 test('uses the earliest vehicle-specific toll timestamp for its first trip', () => {
   const rows = buildTollVerificationRows([
     {

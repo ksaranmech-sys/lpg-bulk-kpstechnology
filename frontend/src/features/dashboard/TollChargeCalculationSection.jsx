@@ -38,9 +38,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [uploadsLoading, setUploadsLoading] = useState(false);
   const [tripsLoading, setTripsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [calculating, setCalculating] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [downloadingId, setDownloadingId] = useState('');
   const [error, setError] = useState('');
+  const [calculationError, setCalculationError] = useState('');
   const [uploadsError, setUploadsError] = useState('');
   const [tripError, setTripError] = useState('');
   const [message, setMessage] = useState('');
@@ -95,6 +97,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     setSelectedUploadId('');
     setDocumentRecords(null);
     setError('');
+    setCalculationError('');
     setMessage('');
     setUploadsError('');
     if (!vehicleId || !month) {
@@ -139,6 +142,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   function clearFile() {
     setFile(null);
     setDocumentRecords(null);
+    setCalculationError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
@@ -148,6 +152,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
     setBusy(true);
     setError('');
+    setCalculationError('');
     setMessage('');
     try {
       const response = await api.createTollChargeUpload({ vehicleId, month }, file);
@@ -170,14 +175,16 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   async function calculateSelectedUpload() {
     if (!selectedUpload) return;
     if (!Array.isArray(selectedUpload.tollRecords)) {
-      setError('The saved toll statement does not contain transaction records.');
+      setCalculationError('The saved toll statement does not contain transaction records.');
       return;
     }
     const requestId = ++tripsRequestIdRef.current;
     setError('');
+    setCalculationError('');
     setMessage('');
     setDocumentRecords(null);
     setTripsLoading(true);
+    setCalculating(true);
     const [year, monthNumber] = month.split('-').map(Number);
     const previousMonthKey = previousMonth(new Date(year, monthNumber - 1, 1));
     try {
@@ -194,10 +201,16 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, selectedUpload]));
     } catch (requestError) {
       if (requestId === tripsRequestIdRef.current) {
-        setError(errorMessage(requestError, 'Failed to load trips or previous-month toll statements.'));
+        setCalculationError(errorMessage(
+          requestError,
+          'Failed to load trips or previous-month toll statements.'
+        ));
       }
     } finally {
-      if (requestId === tripsRequestIdRef.current) setTripsLoading(false);
+      if (requestId === tripsRequestIdRef.current) {
+        setTripsLoading(false);
+        setCalculating(false);
+      }
     }
   }
 
@@ -261,6 +274,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             onChange={(event) => {
               setFile(event.target.files?.[0] || null);
               setDocumentRecords(null);
+              setCalculationError('');
               setError('');
               setMessage('');
             }}
@@ -304,6 +318,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             onChange={(event) => {
               setSelectedUploadId(event.target.value);
               setDocumentRecords(null);
+              setCalculationError('');
               setMessage('');
               setError('');
             }}
@@ -336,9 +351,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           type="button"
           className="btn btn-primary"
           onClick={calculateSelectedUpload}
-          disabled={!selectedUpload || uploadsLoading || tripsLoading}
+          disabled={!selectedUpload || uploadsLoading || tripsLoading || calculating}
         >
-          Calculate Toll Charges
+          {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
         </button>
       </div>
       <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
@@ -350,7 +365,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
             earliest dated toll record.
           </small>
-          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : !documentRecords ? (
+          {calculationError ? (
+            <p className="error-text" role="alert">{calculationError}</p>
+          ) : calculating ? (
+            <p role="status">Calculating toll charges...</p>
+          ) : tripsLoading ? <p>Loading trips...</p> : tripError ? null : !documentRecords ? (
             <p>Upload or select a toll statement and calculate to view this comparison.</p>
           ) : rows.length === 0 ? (
             <p>No trips with a Load Turn timestamp in {month}.</p>
