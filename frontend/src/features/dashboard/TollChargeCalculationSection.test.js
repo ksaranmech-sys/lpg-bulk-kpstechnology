@@ -89,6 +89,9 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     await Promise.resolve();
     await Promise.resolve();
   });
+  expect(container.querySelectorAll('details')).toHaveLength(1);
+  expect(Array.from(container.querySelectorAll('h5')).map((heading) => heading.textContent.trim()))
+    .toEqual([`Saved toll statements — 2026-11`, 'Trip comparison — KA01AB1234']);
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
   expect(api.listTollChargeUploads).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' });
   expect(container.textContent).toContain('No driver or trip records are changed');
@@ -116,6 +119,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   expect(api.createTollChargeUpload).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' }, file);
   expect(container.textContent).toContain('Toll statement uploaded and saved.');
   expect(container.querySelector('#saved-toll-statement').value).toBe('saved-toll-1');
+  expect(container.querySelectorAll('details')).toHaveLength(1);
   expect(container.textContent).not.toContain('₹180.75');
 
   const calculateButton = Array.from(container.querySelectorAll('button'))

@@ -288,7 +288,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       {tripError && <p className="error-text" role="alert">{tripError}</p>}
       {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-      <DashboardDisclosure title={`Saved toll statements — ${month}`} headingLevel={5}>
+      <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
+        Saved toll statements — {month}
+      </h5>
       {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
         <p style={{ color: '#666' }}>No saved toll statements for this customer in this month.</p>
       ) : null}
@@ -339,19 +341,18 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           Calculate Toll Charges
         </button>
       </div>
-      </DashboardDisclosure>
-      {documentRecords && (
-        <DashboardDisclosure
-          title={`Trip comparison — ${selectedVehicle?.vehicleNumber}`}
-          headingLevel={5}
-        >
-          <div className="toll-calculation-results" role="status" aria-live="polite">
+      <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
+        Trip comparison — {selectedVehicle?.vehicleNumber}
+      </h5>
+      <div className="toll-calculation-results" role="status" aria-live="polite">
           <small className="verification-comparison-note">
             Document charges are summed from the previous trip&apos;s Load Turn timestamp (inclusive) up to the
             current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
             earliest dated toll record.
           </small>
-          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : rows.length === 0 ? (
+          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : !documentRecords ? (
+            <p>Upload or select a toll statement and calculate to view this comparison.</p>
+          ) : rows.length === 0 ? (
             <p>No trips with a Load Turn timestamp in {month}.</p>
           ) : (
             <div className="verification-comparison-scroll">
@@ -383,9 +384,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
               </table>
             </div>
           )}
-          </div>
-        </DashboardDisclosure>
-      )}
+      </div>
     </DashboardDisclosure>
   );
 }

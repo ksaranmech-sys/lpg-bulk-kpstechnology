@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
-import DashboardDisclosure from './DashboardDisclosure';
 import {
   buildAdvanceVerificationRows,
   formatVerificationAmount,
@@ -325,7 +324,9 @@ export default function AdvanceVerificationSection({
           {error && <p className="error-text" role="alert">{error}</p>}
           {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-          <DashboardDisclosure title={`Saved advance statements — ${month}`} headingLevel={5}>
+          <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
+            Saved advance statements — {month}
+          </h5>
           {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
             <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
           ) : null}
@@ -377,9 +378,10 @@ export default function AdvanceVerificationSection({
             </button>
           </div>
 
-          </DashboardDisclosure>
 
-          <DashboardDisclosure title={`Trip comparison — ${selectedVehicle?.vehicleNumber}`} headingLevel={5}>
+          <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
+            Trip comparison — {selectedVehicle?.vehicleNumber}
+          </h5>
           <small className="verification-comparison-note">
             Advances from the selected statement are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
             Trip data refreshes automatically every 30 seconds while this page is open.
@@ -420,7 +422,6 @@ export default function AdvanceVerificationSection({
               </table>
             </div>
           )}
-          </DashboardDisclosure>
         </>
       )}
     </section>

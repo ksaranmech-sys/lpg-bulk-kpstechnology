@@ -64,6 +64,9 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   await act(async () => {
     root.render(<DieselVerificationSection vehicles={vehicles} loading={false} />);
   });
+  expect(container.querySelectorAll('details')).toHaveLength(0);
+  expect(Array.from(container.querySelectorAll('h5')).map((heading) => heading.textContent.trim()))
+    .toEqual([`Saved diesel statements — ${month}`, 'Trip comparison — KA01AB1234']);
   expect(container.textContent).toContain('Diesel Verification & DEF');
   expect(container.querySelector('#diesel-verification-vehicle').value).toBe('vehicle-1');
   expect(container.querySelector('#diesel-verification-month').type).toBe('month');

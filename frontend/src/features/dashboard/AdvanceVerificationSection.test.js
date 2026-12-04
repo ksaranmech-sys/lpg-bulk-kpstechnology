@@ -56,6 +56,9 @@ test('offers vehicle/month statement upload and compares advances with the state
   await act(async () => {
     root.render(<AdvanceVerificationSection vehicles={vehicles} loading={false} />);
   });
+  expect(container.querySelectorAll('details')).toHaveLength(0);
+  expect(Array.from(container.querySelectorAll('h5')).map((heading) => heading.textContent.trim()))
+    .toEqual([`Saved advance statements — ${month}`, 'Trip comparison — KA01AB1234']);
   expect(container.textContent).toContain('Advance Verification');
   expect(container.querySelector('#advance-verification-vehicle').value).toBe('vehicle-1');
   expect(container.querySelector('#advance-verification-month').type).toBe('month');
