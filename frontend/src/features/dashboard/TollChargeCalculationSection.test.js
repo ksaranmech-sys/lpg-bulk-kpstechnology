@@ -12,7 +12,18 @@ jest.mock('../../api/api', () => ({
   listTripsForVehicle: jest.fn(),
 }));
 
+const originalTimeZone = process.env.TZ;
+
+afterEach(() => {
+  if (originalTimeZone === undefined) {
+    delete process.env.TZ;
+  } else {
+    process.env.TZ = originalTimeZone;
+  }
+});
+
 test('saves toll statements, calculates from saved files, and allows deletion', async () => {
+  process.env.TZ = 'Asia/Kolkata';
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const originalConfirm = window.confirm;
   window.confirm = jest.fn(() => true);
@@ -33,6 +44,15 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
           turnDate: '2026-11-14T12:00:00.000Z',
           loadingLocation: 'Mangalore',
           unloadingLocation: 'Mysore',
+          status: 'closed',
+        },
+        {
+          _id: 'month-boundary-trip',
+          loadingDate: '2026-11-15T00:00:00.000Z',
+          unloadingDate: '2026-11-30T00:00:00.000Z',
+          turnDate: '2026-11-30T22:00:00.000Z',
+          loadingLocation: 'Mangalore',
+          unloadingLocation: 'Chennai',
           status: 'closed',
         },
       ],
@@ -121,6 +141,9 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   expect(row.cells[3].textContent).toBe('12/11/2026');
   expect(row.cells[4].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
   expect(row.cells[5].textContent).toBe('₹180.75');
+  const monthBoundaryRow = container.querySelectorAll('.toll-calculation-table tbody tr')[1];
+  expect(monthBoundaryRow.cells[3].textContent).toBe('30/11/2026');
+  expect(monthBoundaryRow.cells[4].textContent).toBe('—');
 
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
