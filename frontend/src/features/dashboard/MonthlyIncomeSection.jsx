@@ -178,6 +178,9 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
       </td>
       <td className="num" style={right}>{formatMoney(row.diesel)}</td>
       <td className="num" style={right}>{formatMoney(row.amount)}</td>
+      <td className="num" style={right}>
+        {row.tollFromDocument == null ? '-' : formatMoney(row.tollFromDocument)}
+      </td>
     </tr>
   );
 }
@@ -198,7 +201,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
       <div className="income-table-scroll">
         <table className="trip-km-table income-trip-table">
           <colgroup>
-            {[3, 8, 8, 8, 7, 7, 7, 6, 6, 8, 7, 8, 5, 6, 6].map((width, index) => (
+            {[3, 8, 7, 8, 6, 6, 6, 6, 6, 8, 6, 7, 5, 6, 6, 6].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -219,6 +222,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
               <th style={{ ...right, fontSize: 12 }}>TDS</th>
               <th style={{ ...right, fontSize: 12 }}>Diesel</th>
               <th style={{ ...right, fontSize: 12 }}>Amount</th>
+              <th style={{ ...right, fontSize: 12 }}>Toll Calculation (Document)</th>
             </tr>
           </thead>
           <tbody>
@@ -245,6 +249,9 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.tds)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.diesel)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.amount)}</td>
+              <td className="num" style={{ ...right, fontWeight: 700 }}>
+                {Number.isFinite(totals.tollFromDocument) ? formatMoneyNumber(totals.tollFromDocument) : '-'}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -266,6 +273,9 @@ function TotalsRow({ label, sub, totals, strong = false }) {
       <td className="num" style={{ ...right, fontWeight: 700 }}>TDS {formatTotal(totals.tds)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Diesel {formatTotal(totals.diesel)}</td>
       <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>Amount {formatTotal(totals.amount)}</td>
+      <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>
+        Toll {Number.isFinite(totals.tollFromDocument) ? formatMoneyNumber(totals.tollFromDocument) : '-'}
+      </td>
     </tr>
   );
 }

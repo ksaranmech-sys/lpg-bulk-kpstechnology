@@ -90,6 +90,7 @@ test('billing month follows the vehicle corporation cut-off: IOC / HPC calendar 
       ...opts,
       now: currentMonthNow,
     });
+
     assert.deepEqual(current.groups[0].periods.map((period) => [period.label, period.from]), [
       ['1 - 15', '2026-10-01'],
       ['16 - 31', '2026-10-16'],
@@ -406,4 +407,19 @@ test('a month with no unloadings returns empty groups and zero totals', () => {
   const result = monthlyIncome.buildMonthlyIncome(trips, '2026-07', routeKmTable, opts);
   assert.deepEqual(result.groups, []);
   assert.deepEqual(result.totals, { trips: 0, pricedTrips: 0, tripIncome: 0, shortage: null, recoveryExtra: 0, tds: 0, diesel: 0, amount: 0 });
+});
+
+test('adds toll document amounts to the load-leg income rows and totals', () => {
+  const tollTrip = {
+    ...trips[0],
+    turnDate: new Date('2026-09-11T03:00:00Z'),
+  };
+  const result = monthlyIncome.buildMonthlyIncome([tollTrip], '2026-09', routeKmTable, {
+    ...opts,
+    tollChargesByTripId: new Map([[String(tollTrip._id), 1875]]),
+  });
+  const row = result.groups[0].periods[0].states[0].rows[0];
+  assert.equal(row.tollFromDocument, 1875);
+  assert.equal(result.groups[0].periods[0].totals.tollFromDocument, 1875);
+  assert.equal(result.totals.tollFromDocument, 1875);
 });

@@ -133,6 +133,15 @@ async function listTollChargeUploads(req, res) {
   return res.json({ uploads: uploads.map(publicUpload) });
 }
 
+async function loadTollChargeUploadsForCustomerMonths(customer, months) {
+  for (const month of months) {
+    await reparseLegacyTollUploads({ customer, month });
+  }
+  return TollChargeCalculation.find({ customer, month: { $in: months } })
+    .populate('vehicle', 'vehicleNumber')
+    .lean();
+}
+
 async function createTollChargeUpload(req, res) {
   if (!req.file) return res.status(400).json({ error: 'A PDF, .xls/.xlsx, or .csv toll statement is required' });
   const { vehicleId, month } = req.body;
@@ -211,6 +220,7 @@ async function deleteTollChargeUpload(req, res) {
 
 module.exports = {
   listTollChargeUploads,
+  loadTollChargeUploadsForCustomerMonths,
   createTollChargeUpload,
   downloadTollChargeUpload,
   deleteTollChargeUpload,

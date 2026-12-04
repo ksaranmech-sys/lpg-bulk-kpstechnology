@@ -77,7 +77,8 @@ function sumRows(rows) {
   const priced = rows.filter((row) => Number.isFinite(row.tripIncome));
   const total = (key) => round2(priced.reduce((sum, row) => sum + row[key], 0));
   const shortageRows = rows.filter((row) => Number.isFinite(row.shortage));
-  return {
+  const tollRows = rows.filter((row) => Number.isFinite(row.tollFromDocument));
+  const totals = {
     trips: rows.length,
     pricedTrips: priced.length,
     tripIncome: total('tripIncome'),
@@ -89,6 +90,10 @@ function sumRows(rows) {
     diesel: total('diesel'),
     amount: total('amount'),
   };
+  if (tollRows.length) {
+    totals.tollFromDocument = round2(tollRows.reduce((sum, row) => sum + row.tollFromDocument, 0));
+  }
+  return totals;
 }
 
 // Cut-off day for a vehicle corporation: 0 = calendar month, N = the month runs to the Nth of the
@@ -147,7 +152,7 @@ function periodsFor(vehicleCorporation, month) {
 // One row per unloading of the trip: the Load leg (dated by Unloading date) and, for a diverted
 // trip, the Divert leg (dated by Divert date). Legs without their unloading date are not yet
 // billable and are skipped.
-function unloadingRows(trip, income, shortageRatePerKg) {
+function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId) {
   const vehicleCorporation = trip.vehicle?.corporation || null;
   const base = {
     tripId: String(trip._id),
@@ -178,6 +183,9 @@ function unloadingRows(trip, income, shortageRatePerKg) {
       : calculatedShortage;
     const recoveryExtra = Number.isFinite(adjustment?.recoveryExtra) ? adjustment.recoveryExtra : 0;
     const tdsOverride = Number.isFinite(adjustment?.tdsOverride) ? adjustment.tdsOverride : null;
+    const tollFromDocument = leg?.leg === 'load'
+      ? tollChargesByTripId?.get(String(trip._id))
+      : undefined;
     return {
       ...base,
       leg: leg?.leg || 'load',
@@ -193,6 +201,7 @@ function unloadingRows(trip, income, shortageRatePerKg) {
       shortage,
       recoveryExtra,
       ...splitIncome(legIncome, shortage ?? 0, recoveryExtra, tdsOverride),
+      ...(Number.isFinite(tollFromDocument) ? { tollFromDocument } : {}),
     };
   };
 
@@ -207,14 +216,24 @@ function unloadingRows(trip, income, shortageRatePerKg) {
 }
 
 // trips: plain trip objects with `vehicle` populated ({ vehicleNumber }); routeKmTable: KM table rows.
-function buildMonthlyIncome(trips, month, routeKmTable, { getRateTable, now, shortageRatePerKg } = {}) {
+function buildMonthlyIncome(trips, month, routeKmTable, {
+  getRateTable,
+  now,
+  shortageRatePerKg,
+  tollChargesByTripId,
+} = {}) {
   const calculationTime = now || new Date();
   const options = {};
   if (getRateTable) options.getRateTable = getRateTable;
   options.now = calculationTime;
 
   const rows = trips
-    .flatMap((trip) => unloadingRows(trip, computeTripIncome(trip, routeKmTable, options), shortageRatePerKg))
+    .flatMap((trip) => unloadingRows(
+      trip,
+      computeTripIncome(trip, routeKmTable, options),
+      shortageRatePerKg,
+      tollChargesByTripId
+    ))
     .filter((row) => row.month === month)
     .sort((a, b) => {
       const byDate = new Date(a.unloadingDate) - new Date(b.unloadingDate);

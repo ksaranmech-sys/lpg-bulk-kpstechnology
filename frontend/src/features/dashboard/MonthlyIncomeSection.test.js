@@ -41,13 +41,16 @@ const row = (overrides) => ({
 function response(month, groups) {
   const all = groups.flatMap((g) => g.periods.flatMap((p) => p.states.flatMap((s) => s.rows)));
   const sum = (key) => all.reduce((s, r) => s + (r[key] || 0), 0);
+  const tollRows = all.filter((r) => Number.isFinite(r.tollFromDocument));
+  const totals = { trips: all.length, pricedTrips: all.filter((r) => r.tripIncome != null).length, tripIncome: sum('tripIncome'), shortage: sum('shortage'), tds: sum('tds'), diesel: sum('diesel'), amount: sum('amount') };
+  if (tollRows.length) totals.tollFromDocument = sum('tollFromDocument');
   return {
     data: {
       month,
       rates,
       cutoffDays: { BPC: 5 },
       groups,
-      totals: { trips: all.length, pricedTrips: all.filter((r) => r.tripIncome != null).length, tripIncome: sum('tripIncome'), shortage: sum('shortage'), tds: sum('tds'), diesel: sum('diesel'), amount: sum('amount') },
+      totals,
     },
   };
 }
@@ -101,13 +104,13 @@ afterEach(() => {
 });
 
 test('shows last month by default, split by vehicle corporation then route corporation, with the TDS / Diesel / Amount split', async () => {
-  const kaState = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [row({ shortage: 100, amount: 5780 })], totals: { trips: 1, pricedTrips: 1, tripIncome: 10000.7, shortage: 100.4, tds: 200.5, diesel: 3920.6, amount: 5780.1 } };
+  const kaState = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [row({ shortage: 100, amount: 5780, tollFromDocument: 1875 })], totals: { trips: 1, pricedTrips: 1, tripIncome: 10000.7, shortage: 100.4, tds: 200.5, diesel: 3920.6, amount: 5780.1, tollFromDocument: 1875 } };
   const tnState = { state: 'TN', known: true, corporations: ['IOC-TN'], rows: [
     row({ tripId: 't2', vehicleNumber: 'TN01BB0001', corporation: 'IOC-TN', state: 'TN', tripIncome: null, tds: null, diesel: null, amount: null, status: 'open', notes: ['Loading weight (tons) is required to calculate Trip Income.'] }),
     row({ sNo: 2, tripId: 't3', leg: 'divert', vehicleNumber: 'TN01BB0002', corporation: 'IOC-TN', state: 'TN', loadingLocation: 'Chengalpattu', unloadingLocation: 'Salem', unloadingDate: '2026-09-12T03:00:00Z', tripIncome: 5000, tds: 100, diesel: 1960, amount: 2940 }),
   ], totals: { trips: 2, pricedTrips: 1, tripIncome: 5000, tds: 100, diesel: 1960, amount: 2940 } };
   const bpcState = { state: 'TN', known: true, corporations: ['BPC-TN'], rows: [row({ tripId: 't4', vehicleNumber: 'TN02CC0001', vehicleCorporation: 'BPC', cutoffDay: 5, corporation: 'BPC-TN', state: 'TN', unloadingDate: '2026-10-03T03:00:00Z', tripIncome: 7000, tds: 140, diesel: 2744, amount: 4116 })], totals: { trips: 1, pricedTrips: 1, tripIncome: 7000, tds: 140, diesel: 2744, amount: 4116 } };
-  const iocTotals = { trips: 3, pricedTrips: 2, tripIncome: 15000, tds: 300, diesel: 5880, amount: 8720 };
+  const iocTotals = { trips: 3, pricedTrips: 2, tripIncome: 15000, tds: 300, diesel: 5880, amount: 8720, tollFromDocument: 1875 };
   const empty = { trips: 0, pricedTrips: 0, tripIncome: 0, tds: 0, diesel: 0, amount: 0 };
   api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [
     { vehicleCorporation: 'BPC', known: true, cutoffDay: 5, halfMonth: false, periods: [{ key: 'month', label: '6 - 5 (next month)', from: '2026-09-06', to: '2026-10-05', states: [bpcState], totals: bpcState.totals }], totals: bpcState.totals },
@@ -157,6 +160,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(firstHalf.textContent).toContain('TDS 300');
   expect(firstHalf.textContent).toContain('Diesel 5,880');
   expect(firstHalf.textContent).toContain('Amount 8,720');
+  expect(firstHalf.textContent).toContain('Toll 1,875.00');
   expect(firstHalf.textContent).not.toContain('TDS ₹');
   const bpc = container.querySelector('[data-testid="income-group-BPC-month-BPC-TN"]');
   const ka = container.querySelector('[data-testid="income-group-IOC-first-half-IOC-KA"]');
@@ -173,7 +177,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   const headers = Array.from(ka.querySelectorAll('thead th')).map((th) => th.textContent);
   expect(headers).toEqual([
     'S.No', 'Vehicle Number', 'Loading location', 'Unloading location', 'Loading date', 'Load weight (tons)', 'Unloading date',
-    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery', 'TDS', 'Diesel', 'Amount',
+    'KM for income', 'Rate used', 'Trip Income', 'Shortage', 'Recovery', 'TDS', 'Diesel', 'Amount', 'Toll Calculation (Document)',
   ]);
   expect(ka.querySelector('thead').textContent).not.toMatch(/loss above 40|trip income x|\(trip income - tds\)/i);
   expect(ka.textContent).not.toMatch(/451 Mangalore base|0~50 KM/i);
@@ -182,9 +186,9 @@ test('shows last month by default, split by vehicle corporation then route corpo
   )));
   expect(kaRows[0]).toEqual([
     '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05/09/2026', '18 t', '07/09/2026',
-    '76.00', '3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00',
+    '76.00', '3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00', '1,875.00',
   ]);
-  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780']);
+  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780', '1,875.00']);
   expect(kaRows[1].slice(1).join('')).not.toContain('₹');
   expect(ka.querySelector('tbody tr td a').getAttribute('href')).toBe('/trips/t1');
   expect(ka.querySelector('tbody tr td:nth-child(2)').textContent).not.toContain('IOC');

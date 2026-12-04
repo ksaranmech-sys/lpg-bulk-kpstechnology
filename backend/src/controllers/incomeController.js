@@ -3,12 +3,17 @@
 const metaRoutes = require('../routes/metaRoutes');
 const Trip = require('../models/Trip');
 const settings = require('../utils/settings');
+const { loadTollChargeUploadsForCustomerMonths } = require('./tollChargeCalculationController');
 const {
   validateIncomeMonth,
   defaultIncomeMonth,
   buildMonthlyIncome,
   loadTripsForMonth,
 } = require('../utils/monthlyIncome');
+const {
+  getTollStatementMonths,
+  buildTollChargesByTripId,
+} = require('../utils/monthlyIncomeTolls');
 
 // GET /api/v1/customers/:customerId/income?month=YYYY-MM
 async function getCustomerMonthlyIncome(req, res) {
@@ -18,8 +23,24 @@ async function getCustomerMonthlyIncome(req, res) {
   if (monthError) return res.status(400).json({ error: monthError });
 
   const trips = await loadTripsForMonth(customerId, month);
+  const vehicleIds = [...new Set(trips.filter((trip) => trip.turnDate).map((trip) => String(trip.vehicle?._id || '')))]
+    .filter(Boolean);
+  let tollChargesByTripId = new Map();
+  if (vehicleIds.length) {
+    const allVehicleTrips = await Trip.find({ customer: customerId, vehicle: { $in: vehicleIds } })
+      .populate('vehicle', 'vehicleNumber')
+      .lean();
+    const statementMonths = getTollStatementMonths(trips);
+    const tollUploads = statementMonths.length
+      ? await loadTollChargeUploadsForCustomerMonths(customerId, statementMonths)
+      : [];
+    tollChargesByTripId = buildTollChargesByTripId(trips, allVehicleTrips, tollUploads);
+  }
   const shortageRatePerKg = settings.getShortageRates()[0]?.amountPerKg ?? null;
-  res.json(buildMonthlyIncome(trips, month, metaRoutes.loadRouteKmTable(), { shortageRatePerKg }));
+  res.json(buildMonthlyIncome(trips, month, metaRoutes.loadRouteKmTable(), {
+    shortageRatePerKg,
+    tollChargesByTripId,
+  }));
 }
 
 // PATCH /api/v1/customers/:customerId/income/:tripId
