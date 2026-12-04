@@ -97,7 +97,7 @@ export function buildTollVerificationRows(
         id: trip._id,
         loading: trip.loadingLocation || '',
         unloading: trip.unloadingLocation || '',
-        unloadingDate: trip.unloadingDate || null,
+        loadTurnDate: trip.turnDate || null,
         tollFromDocument: interval ? amountCents / 100 : null,
       };
     });
