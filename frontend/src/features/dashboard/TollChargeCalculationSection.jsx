@@ -244,7 +244,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   }
 
   return (
-    <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} className="card toll-charge-calculation">
+    <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} style={{ marginTop: 24 }}>
       <p>
         Upload a toll statement to share it across all vehicles for this customer in {month}.
         Calculations also use saved toll statements from the previous month. Toll rows are matched by vehicle number;
