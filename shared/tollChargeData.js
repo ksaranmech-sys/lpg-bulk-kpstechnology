@@ -1,3 +1,3 @@
-const { buildTollVerificationRows } = require('./tollChargeData.cjs');
+import tollChargeData from './tollChargeData.cjs';
 
-export { buildTollVerificationRows };
+export const buildTollVerificationRows = tollChargeData.buildTollVerificationRows;
