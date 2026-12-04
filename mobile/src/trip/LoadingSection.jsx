@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { formatDateTime, toDateInputValue, toTimeInputValue } from '@kps/shared';
+import {
+  formatDateTime,
+  toDateInputValue,
+  toDateTimeLocalInputValue,
+  toTimeInputValue,
+} from '@kps/shared';
 import { api, assetToUploadFile, errorMessage } from '../api';
 import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker, TimeField } from '../ui';
 import { spacing } from '../theme';
@@ -17,6 +22,8 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const entryMinDateTime = toDateTimeLocalInputValue(trip.entryMinDate);
+  const entryMinDate = entryMinDateTime.slice(0, 10);
   const loadingOptions = Array.from(new Set((meta.routeKmTable || []).map((row) => row.loadingLocation).filter(Boolean)));
 
   async function submit() {
@@ -27,12 +34,20 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
       setBusy(false);
       return;
     }
+    if (!loadingDate) {
+      setError('Loading date is required.');
+      setBusy(false);
+      return;
+    }
+    const effectiveLoadingTime = loadingTime || (
+      loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : '00:00'
+    );
     try {
       await api.setLoadingDetailsWithPhoto(
         trip._id,
         {
           loadingLocation,
-          loadingDate: new Date(`${loadingDate}T${loadingTime}`).toISOString(),
+          loadingDate: new Date(`${loadingDate}T${effectiveLoadingTime}`).toISOString(),
           loadingWeightTons: loadingWeightTons === '' ? null : Number(loadingWeightTons),
           loadingExpense: Number(cleanerExpense || 0),
           turnExpense: Number(turn || 0),
@@ -60,14 +75,14 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
         placeholder="Select or enter loading location"
       />
       <DateField label="Date of Loading" value={loadingDate} onChange={setDate} min={toDateInputValue(trip.entryMinDate)} />
-      <TimeField label="Time of Loading" value={loadingTime} onChange={setTime} />
+      <TimeField label="Time of Loading (Optional)" value={loadingTime} onChange={setTime} />
       <Field label="Loading Weight (tons) *"><NumberInput value={loadingWeightTons} onChangeText={setLoadingWeightTons} placeholder="e.g. 17.8" /></Field>
       <Field label="Loading Cleaner Expense (Rs)"><NumberInput value={cleanerExpense} onChangeText={setCleanerExpense} /></Field>
       <Field label="Turn (Rs)"><NumberInput value={turn} onChangeText={setTurn} /></Field>
       <Field label="Parking (Rs)"><NumberInput value={parking} onChangeText={setParking} /></Field>
       <PhotoPicker label="Parking Photo" asset={photo} onChange={setPhoto} />
       <ButtonRow>
-        <Button title="Save" onPress={submit} loading={busy} disabled={!loadingDate || !loadingTime} style={{ flex: 1 }} />
+        <Button title="Save" onPress={submit} loading={busy} disabled={!loadingDate} style={{ flex: 1 }} />
         {onCancel && <Button title="Cancel" variant="secondary" onPress={onCancel} disabled={busy} style={{ flex: 1 }} />}
       </ButtonRow>
     </View>
