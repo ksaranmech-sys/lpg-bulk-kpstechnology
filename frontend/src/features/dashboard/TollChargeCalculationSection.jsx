@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
-import { buildTollVerificationRows, formatDateTime } from '@kps/shared';
+import { buildTollVerificationRows, formatDateTime, previousMonth } from '@kps/shared';
 import { formatVerificationDate } from './dieselVerificationData';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
@@ -14,6 +14,18 @@ function errorMessage(error, fallback = 'Failed to calculate toll charges from t
   return error.response?.data?.error
     || (error.name !== 'AxiosError' && error.message)
     || fallback;
+}
+
+function tollRecordsFromUploads(uploads) {
+  return uploads.flatMap((upload) => {
+    if (!Array.isArray(upload.tollRecords)) {
+      throw new Error('A saved toll statement does not contain transaction records.');
+    }
+    return upload.tollRecords.map((record) => ({
+      ...record,
+      vehicleNumber: record.vehicleNumber || upload.defaultVehicleNumber || '',
+    }));
+  });
 }
 
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month }) {
@@ -165,14 +177,23 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     setMessage('');
     setDocumentRecords(null);
     setTripsLoading(true);
+    const [year, monthNumber] = month.split('-').map(Number);
+    const previousMonthKey = previousMonth(new Date(year, monthNumber - 1, 1));
     try {
-      const response = await api.listTripsForVehicle(vehicleId);
+      const [tripsResponse, previousUploadsResponse] = await Promise.all([
+        api.listTripsForVehicle(vehicleId),
+        api.listTollChargeUploads({ vehicleId, month: previousMonthKey }),
+      ]);
       if (requestId !== tripsRequestIdRef.current) return;
-      setTrips(response.data.trips || []);
-      setDocumentRecords(selectedUpload.tollRecords);
+      const previousMonthUploads = previousUploadsResponse.data.uploads;
+      if (!Array.isArray(previousMonthUploads)) {
+        throw new Error('The previous month toll statements could not be loaded.');
+      }
+      setTrips(tripsResponse.data.trips || []);
+      setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, selectedUpload]));
     } catch (requestError) {
       if (requestId === tripsRequestIdRef.current) {
-        setError(errorMessage(requestError, 'Failed to load trips for toll calculation.'));
+        setError(errorMessage(requestError, 'Failed to load trips or previous-month toll statements.'));
       }
     } finally {
       if (requestId === tripsRequestIdRef.current) setTripsLoading(false);
@@ -228,7 +249,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       </h4>
       <p>
         Upload a toll statement to share it across all vehicles for this customer in {month}.
-        Toll rows are matched by vehicle number;
+        Calculations also use saved toll statements from the previous month. Toll rows are matched by vehicle number;
         rows without a vehicle number stay assigned to the vehicle selected at upload. No driver or trip records are changed.
       </p>
       <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
