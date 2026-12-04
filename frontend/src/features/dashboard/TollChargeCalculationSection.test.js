@@ -112,14 +112,15 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     'S.No',
     'Loading',
     'Unloading',
+    'Unloading Date',
     'Load Turn Date & Time',
     'Toll Calculation (Document)',
   ]);
   const row = container.querySelector('.toll-calculation-table tbody tr');
   expect(row.cells[0].textContent).toBe('1');
-  expect(row.cells[3].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
-  expect(row.cells[3].textContent).not.toBe('12/11/2026');
-  expect(row.cells[4].textContent).toBe('₹180.75');
+  expect(row.cells[3].textContent).toBe('12/11/2026');
+  expect(row.cells[4].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
+  expect(row.cells[5].textContent).toBe('₹180.75');
 
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
@@ -211,7 +212,7 @@ test('refreshes trip Load Turn timestamps before calculating saved tolls', async
   });
 
   expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('.toll-calculation-table tbody tr').cells[4].textContent)
+  expect(container.querySelector('.toll-calculation-table tbody tr').cells[5].textContent)
     .toBe('₹100.00');
 
   await act(async () => root.unmount());

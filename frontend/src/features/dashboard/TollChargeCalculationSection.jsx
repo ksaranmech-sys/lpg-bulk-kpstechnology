@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import { buildTollVerificationRows, formatDateTime } from '@kps/shared';
+import { formatVerificationDate } from './dieselVerificationData';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -337,6 +338,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <th>S.No</th>
                     <th>Loading</th>
                     <th>Unloading</th>
+                    <th>Unloading Date</th>
                     <th>Load Turn Date &amp; Time</th>
                     <th>Toll Calculation (Document)</th>
                   </tr>
@@ -347,6 +349,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                       <td data-label="S.No">{index + 1}</td>
                       <td data-label="Loading">{row.loading || '—'}</td>
                       <td data-label="Unloading">{row.unloading || '—'}</td>
+                      <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
                       <td data-label="Load Turn Date &amp; Time">{row.loadTurnDate ? formatDateTime(row.loadTurnDate) : '—'}</td>
                       <td data-label="Toll Calculation (Document)">
                         {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
