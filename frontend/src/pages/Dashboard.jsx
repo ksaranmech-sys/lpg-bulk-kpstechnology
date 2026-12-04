@@ -22,6 +22,7 @@ import VehicleExpensesCombinedSection from '../features/dashboard/VehicleExpense
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
 import MaintenanceReminderPopup from '../features/dashboard/MaintenanceReminderPopup';
 import VerificationCombinedSection from '../features/dashboard/VerificationCombinedSection';
+import DashboardDisclosure from '../features/dashboard/DashboardDisclosure';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -63,8 +64,7 @@ export default function Dashboard() {
           <DieselPriceTable user={user} />
           <RateTables user={user} />
           <CustomerList user={user} customers={customers} setCustomers={setCustomers} />
-          <section className="card" aria-label="Vehicle management" style={{ order: -2 }}>
-            <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Management</h3>
+          <DashboardDisclosure title="Vehicle Management" className="card" ariaLabel="Vehicle management" style={{ order: -2 }}>
             <VehiclesTable
               key={selectedCustomerId || 'all'}
               customerId={vehicleManagementCustomerId}
@@ -75,7 +75,7 @@ export default function Dashboard() {
               vehicleExpenses={vehicleExpenses}
               loading={loading}
             />
-          </section>
+          </DashboardDisclosure>
         </>
       )}
       {user?.role === 'customer_admin' && (

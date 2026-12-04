@@ -1,9 +1,9 @@
 import React from 'react';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function VehicleList({ selectedCustomerId, loading, vehicles }) {
   return (
-    <div className="card superadmin-vehicle-list" style={{ marginTop: 14 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Vehicles</h3>
+    <DashboardDisclosure title="Vehicles" className="card superadmin-vehicle-list" style={{ marginTop: 14 }}>
       {!selectedCustomerId ? (
         <p style={{ margin: 0, color: '#666' }}>Select a customer to view and manage vehicles.</p>
       ) : loading ? (
@@ -33,6 +33,6 @@ export default function VehicleList({ selectedCustomerId, loading, vehicles }) {
           )}
         </div>
       )}
-    </div>
+    </DashboardDisclosure>
   );
 }

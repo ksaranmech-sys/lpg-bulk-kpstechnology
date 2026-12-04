@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 const DEFAULT_NAME = 'Shortage';
 
@@ -93,10 +94,11 @@ export default function ShortageRateForm({ user }) {
   if (user?.role !== 'super_admin') return null;
 
   return (
-    <div className="card" style={{ marginBottom: 20, padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '18px 18px 0' }}>
-        <h3 className="section-title" style={{ margin: 0 }}>Shortage Rate</h3>
-      </div>
+    <DashboardDisclosure
+      title="Shortage Rate"
+      className="card"
+      style={{ marginBottom: 20, padding: 0, overflow: 'hidden' }}
+    >
 
       {!rate || isEditing ? (
         <div style={{ padding: '18px', marginTop: 8 }}>
@@ -144,6 +146,6 @@ export default function ShortageRateForm({ user }) {
           </div>
         </div>
       )}
-    </div>
+    </DashboardDisclosure>
   );
 }

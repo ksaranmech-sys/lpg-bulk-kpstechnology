@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 import {
   buildDieselVerificationRows,
   formatVerificationAmount,
@@ -326,72 +327,73 @@ export default function DieselVerificationSection({
           {error && <p className="error-text" role="alert">{error}</p>}
           {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-          <h4 style={{ margin: '0 0 8px' }}>Saved diesel statements — {month}</h4>
-          {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
-            <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
-          ) : null}
-          <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-            <div className="field" style={{ minWidth: 260 }}>
-              <label htmlFor="saved-diesel-statement">Select saved statement</label>
-              <select
-                id="saved-diesel-statement"
-                value={selectedUploadId}
-                disabled={uploads.length === 0 || dataLoading}
-                onChange={(event) => {
-                  setSelectedUploadId(event.target.value);
-                  setCalculatedUploadId('');
-                  setMessage('');
-                  setError('');
-                }}
+          <DashboardDisclosure title={`Saved diesel statements — ${month}`} headingLevel={5}>
+            {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
+              <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
+            ) : null}
+            <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+              <div className="field" style={{ minWidth: 260 }}>
+                <label htmlFor="saved-diesel-statement">Select saved statement</label>
+                <select
+                  id="saved-diesel-statement"
+                  value={selectedUploadId}
+                  disabled={uploads.length === 0 || dataLoading}
+                  onChange={(event) => {
+                    setSelectedUploadId(event.target.value);
+                    setCalculatedUploadId('');
+                    setMessage('');
+                    setError('');
+                  }}
+                >
+                  <option value="">Select a saved statement</option>
+                  {uploads.map((upload) => (
+                    <option key={upload._id} value={String(upload._id)}>
+                      {upload.originalName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => selectedUpload && downloadUpload(selectedUpload)}
+                disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
               >
-                <option value="">Select a saved statement</option>
-                {uploads.map((upload) => (
-                  <option key={upload._id} value={String(upload._id)}>
-                    {upload.originalName}
-                  </option>
-                ))}
-              </select>
+                {downloadingId ? 'Downloading...' : 'Download Saved File'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => selectedUpload && deleteUpload(selectedUpload)}
+                disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
+              >
+                {deletingId ? 'Deleting...' : 'Delete Saved File'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={calculateSelectedUpload}
+                disabled={!selectedUpload || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
+              >
+                Calculate Diesel Verification
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => selectedUpload && downloadUpload(selectedUpload)}
-              disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
-            >
-              {downloadingId ? 'Downloading...' : 'Download Saved File'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => selectedUpload && deleteUpload(selectedUpload)}
-              disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
-            >
-              {deletingId ? 'Deleting...' : 'Delete Saved File'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={calculateSelectedUpload}
-              disabled={!selectedUpload || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
-            >
-              Calculate Diesel Verification
-            </button>
-          </div>
+          </DashboardDisclosure>
 
-          <h4 className="verification-comparison-title">Trip comparison — {selectedVehicle?.vehicleNumber}</h4>
-          <small className="verification-comparison-note">
-            Diesel and DEF from the selected statement are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
-            Trip data refreshes automatically every 30 seconds while this page is open.
-          </small>
-          {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
-            <p style={{ color: '#666' }}>Upload or select a diesel statement to calculate this comparison.</p>
-          ) : !calculationReady ? (
-            <p style={{ color: '#666' }}>Select a saved statement and calculate the diesel verification.</p>
-          ) : rows.length === 0 ? (
-            <p style={{ color: '#666' }}>No trips found for this vehicle in {month}.</p>
-          ) : (
-            <div className="verification-comparison-scroll">
-              <table className="verification-comparison-table diesel-comparison-table">
+          <DashboardDisclosure title={`Trip comparison — ${selectedVehicle?.vehicleNumber}`} headingLevel={5}>
+            <small className="verification-comparison-note">
+              Diesel and DEF from the selected statement are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
+              Trip data refreshes automatically every 30 seconds while this page is open.
+            </small>
+            {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
+              <p style={{ color: '#666' }}>Upload or select a diesel statement to calculate this comparison.</p>
+            ) : !calculationReady ? (
+              <p style={{ color: '#666' }}>Select a saved statement and calculate the diesel verification.</p>
+            ) : rows.length === 0 ? (
+              <p style={{ color: '#666' }}>No trips found for this vehicle in {month}.</p>
+            ) : (
+              <div className="verification-comparison-scroll">
+                <table className="verification-comparison-table diesel-comparison-table">
                 <thead>
                   <tr>
                     <th style={cellStyle}>S.No</th>
@@ -424,9 +426,10 @@ export default function DieselVerificationSection({
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          )}
+                </table>
+              </div>
+            )}
+          </DashboardDisclosure>
         </>
       )}
     </section>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import { buildTollVerificationRows, formatDateTime, previousMonth } from '@kps/shared';
 import { formatVerificationDate } from './dieselVerificationData';
+import DashboardDisclosure from './DashboardDisclosure';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -243,10 +244,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   }
 
   return (
-    <section className="card toll-charge-calculation" aria-labelledby="toll-charge-calculation-title">
-      <h4 id="toll-charge-calculation-title" className="section-title" style={{ marginTop: 0 }}>
-        Toll Charge Calculation
-      </h4>
+    <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} className="card toll-charge-calculation">
       <p>
         Upload a toll statement to share it across all vehicles for this customer in {month}.
         Calculations also use saved toll statements from the previous month. Toll rows are matched by vehicle number;
@@ -290,7 +288,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       {tripError && <p className="error-text" role="alert">{tripError}</p>}
       {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-      <h5 style={{ margin: '18px 0 8px' }}>Saved toll statements — {month}</h5>
+      <DashboardDisclosure title={`Saved toll statements — ${month}`} headingLevel={5}>
       {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
         <p style={{ color: '#666' }}>No saved toll statements for this customer in this month.</p>
       ) : null}
@@ -341,9 +339,13 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           Calculate Toll Charges
         </button>
       </div>
+      </DashboardDisclosure>
       {documentRecords && (
-        <div className="toll-calculation-results" role="status" aria-live="polite">
-          <h5>Trip comparison — {selectedVehicle?.vehicleNumber}</h5>
+        <DashboardDisclosure
+          title={`Trip comparison — ${selectedVehicle?.vehicleNumber}`}
+          headingLevel={5}
+        >
+          <div className="toll-calculation-results" role="status" aria-live="polite">
           <small className="verification-comparison-note">
             Document charges are summed from the previous trip&apos;s Load Turn timestamp (inclusive) up to the
             current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
@@ -381,8 +383,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
               </table>
             </div>
           )}
-        </div>
+          </div>
+        </DashboardDisclosure>
       )}
-    </section>
+    </DashboardDisclosure>
   );
 }

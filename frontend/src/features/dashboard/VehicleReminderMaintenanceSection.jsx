@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function VehicleReminderMaintenanceSection({
   vehicles,
@@ -19,17 +20,24 @@ export default function VehicleReminderMaintenanceSection({
   }, [vehicles]);
 
   if (loading) return (
-    <section className="card" style={{ order: 9999 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Reminders &amp; Maintenance</h3>
+    <DashboardDisclosure
+      title="Vehicle Reminders & Maintenance"
+      className="card"
+      style={{ order: 9999 }}
+    >
       <p>Loading vehicles...</p>
-    </section>
+    </DashboardDisclosure>
   );
 
   if (vehicles.length === 0) return null;
 
   return (
-    <section className="card" data-dashboard-section="vehicle-reminders-maintenance" style={{ order: 9999 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Reminders &amp; Maintenance</h3>
+    <DashboardDisclosure
+      title="Vehicle Reminders & Maintenance"
+      className="card"
+      dashboardSection="vehicle-reminders-maintenance"
+      style={{ order: 9999 }}
+    >
       <div className="field" style={{ maxWidth: 420 }}>
         <label htmlFor="reminder-maintenance-vehicle">Select Vehicle</label>
         <select
@@ -45,26 +53,36 @@ export default function VehicleReminderMaintenanceSection({
         </select>
       </div>
 
-      <h4 className="section-title" style={{ marginBottom: 12 }}>Reminder / Expiry Dates</h4>
-      <VehicleReminderEditor
-        vehicles={vehicles}
-        setVehicles={setVehicles}
-        selectedVehicleId={selectedVehicleId}
-        onSelectedVehicleId={setSelectedVehicleId}
-        hideVehicleSelector
-        hideHeading
-      />
+      <DashboardDisclosure
+        title="Reminder / Expiry Dates"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleReminderEditor
+          vehicles={vehicles}
+          setVehicles={setVehicles}
+          selectedVehicleId={selectedVehicleId}
+          onSelectedVehicleId={setSelectedVehicleId}
+          hideVehicleSelector
+          hideHeading
+        />
+      </DashboardDisclosure>
 
-      <h4 className="section-title" style={{ marginTop: 24, marginBottom: 12 }}>Vehicle Maintenance</h4>
-      <VehicleMaintenanceSection
-        vehicles={vehicles}
-        loading={loading}
-        onVehicleUpdated={onVehicleUpdated}
-        selectedVehicleId={selectedVehicleId}
-        onSelectedVehicleId={setSelectedVehicleId}
-        hideVehicleSelector
-        hideHeading
-      />
-    </section>
+      <DashboardDisclosure
+        title="Vehicle Maintenance"
+        headingLevel={4}
+        style={{ marginTop: 24 }}
+      >
+        <VehicleMaintenanceSection
+          vehicles={vehicles}
+          loading={loading}
+          onVehicleUpdated={onVehicleUpdated}
+          selectedVehicleId={selectedVehicleId}
+          onSelectedVehicleId={setSelectedVehicleId}
+          hideVehicleSelector
+          hideHeading
+        />
+      </DashboardDisclosure>
+    </DashboardDisclosure>
   );
 }

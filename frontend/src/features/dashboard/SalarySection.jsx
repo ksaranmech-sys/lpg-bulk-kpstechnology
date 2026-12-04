@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function SalarySection({ user, customerData, allDriverUsers = [], leaves, leavesLoading }) {
   const [driverSalaries, setDriverSalaries] = useState({});
@@ -42,10 +43,11 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   }, [user, salaryDriverIds, salaryMonth]);
 
   return (
-    <div className="card customer-admin-salary-section" style={{ marginTop: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Salary Details ({formatMonthLabel(salaryMonth)})</h3>
-      </div>
+    <DashboardDisclosure
+      title={`Salary Details (${formatMonthLabel(salaryMonth)})`}
+      className="card customer-admin-salary-section"
+      style={{ marginTop: 24 }}
+    >
       <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
         {salaryMonth === currentMonth()
           ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
@@ -187,6 +189,6 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
           </div>
         )}
       </div>
-    </div>
+    </DashboardDisclosure>
   );
 }

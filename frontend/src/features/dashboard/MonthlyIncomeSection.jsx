@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { currentMonth, previousMonth, formatMonthLabel, formatDateLong } from '@kps/shared';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 const money = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : 'NA');
@@ -528,7 +529,13 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   }
 
   return (
-    <div className={`card monthly-income-section monthly-income-print-area ${className}`} style={{ marginTop: 24 }} data-testid="monthly-income">
+    <DashboardDisclosure
+      title={`Monthly Income (${formatMonthLabel(month)})${isArchivedMonth ? ' - Archived' : ''}`}
+      className={`card monthly-income-section monthly-income-print-area ${className}`}
+      style={{ marginTop: 24 }}
+      dashboardSection="monthly-income"
+      testId="monthly-income"
+    >
       <style>{`
         @page { size: A4 landscape; margin: 8mm 9mm; }
 
@@ -574,6 +581,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           }
           .monthly-income-print-area .no-print { display: none !important; }
           .monthly-income-print-area .print-only { display: block !important; }
+          .monthly-income-print-area:not([open]) > :not(summary),
           .monthly-income-print-area details:not([open]) > :not(summary) { display: block !important; }
           .monthly-income-print-area details > summary { list-style: none !important; }
           .monthly-income-print-area details > summary::after { display: none !important; content: none !important; }
@@ -683,7 +691,6 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         .monthly-income-print-area .print-only { display: none; }
       `}</style>
       <div className="monthly-income-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Monthly Income ({formatMonthLabel(month)}){isArchivedMonth ? ' - Archived' : ''}</h3>
         <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {recentMonthKeys.map(monthButton)}
           {incomeRows.length > 0 && (editing ? (
@@ -802,6 +809,6 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           </div>
         )}
       </div>
-    </div>
+    </DashboardDisclosure>
   );
 }

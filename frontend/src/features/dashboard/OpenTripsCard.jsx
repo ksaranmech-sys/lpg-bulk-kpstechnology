@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatTripRoute, formatMonthLabel, groupTripsByMonth, isTripDeletableWithinDays } from '@kps/shared';
 import * as api from '../../api/api';
 import { useVehicleTrips } from './useVehicleTrips';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, setSelectedVehicleId }) {
   const [deletingTripId, setDeletingTripId] = useState('');
@@ -26,8 +27,7 @@ export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, se
   }
 
   return (
-    <div className="card" style={{ marginBottom: 20 }}>
-      <h3 style={{ marginTop: 0, marginBottom: 12 }}>Trip History</h3>
+    <DashboardDisclosure title="Trip History" className="card" style={{ marginBottom: 20 }}>
       <h3 className="section-title" style={{ marginTop: 0 }}>Total Vehicles: {loading ? '...' : vehicles.length}</h3>
       <div className="field">
         <label htmlFor="closed-trip-vehicle">Select Vehicle</label>
@@ -81,6 +81,6 @@ export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, se
           {showArchivedTrips ? 'Hide archived bills' : `View archived bills (${archivedTrips.length})`}
         </button>
       )}
-    </div>
+    </DashboardDisclosure>
   );
 }

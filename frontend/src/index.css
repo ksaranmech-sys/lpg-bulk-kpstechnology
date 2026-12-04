@@ -1273,6 +1273,40 @@ tbody tr:hover { background: #f7fbfa; }
   cursor: pointer;
 }
 
+.dashboard-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.dashboard-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-disclosure > summary::after {
+  content: '▼';
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #176f78;
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.dashboard-disclosure[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.dashboard-disclosure > summary > .dashboard-disclosure-title {
+  flex: 1 1 auto;
+  margin: 0 !important;
+}
+
+.dashboard-disclosure-content {
+  margin-top: 12px;
+}
+
 .monthly-income-section {
   margin-top: 24px !important;
   max-width: 100%;

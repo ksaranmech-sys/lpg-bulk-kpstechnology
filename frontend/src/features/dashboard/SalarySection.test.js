@@ -57,6 +57,10 @@ test('shows only drivers whose active dates overlap the selected salary month', 
   });
   await act(async () => {});
 
+  const salarySection = container.querySelector('.customer-admin-salary-section');
+  expect(salarySection.tagName).toBe('DETAILS');
+  expect(salarySection.open).toBe(false);
+  expect(salarySection.querySelector(':scope > summary').textContent).toContain('Salary Details');
   expect(container.textContent).toContain('Active driver');
   expect(container.textContent).toContain('One day driver');
   expect(container.textContent).not.toContain('Ended driver');

@@ -76,6 +76,10 @@ async function click(element) {
   await act(async () => {});
 }
 
+async function expandDisclosure(disclosure) {
+  if (!disclosure.open) await click(disclosure.querySelector(':scope > summary'));
+}
+
 async function setInputValue(input, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
   await act(async () => {
@@ -117,6 +121,9 @@ test('shows last month by default, split by vehicle corporation then route corpo
 
   expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-09');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (September 2026)');
+  const report = container.querySelector('[data-testid="monthly-income"]');
+  expect(report.tagName).toBe('DETAILS');
+  expect(report.open).toBe(false);
 
   // main split by vehicle corporation (BPC first alphabetically), sub split by route state
   const corporations = Array.from(container.querySelectorAll('[data-testid^="income-corporation-"]'));
@@ -125,6 +132,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   const disclosures = Array.from(container.querySelectorAll('.monthly-income-section details'));
   expect(disclosures.length).toBeGreaterThan(corporations.length);
   expect(disclosures.every((el) => !el.open)).toBe(true);
+  await expandDisclosure(report);
   expect(corporations[0].querySelector('h4').textContent).toContain('BPC');
   expect(corporations[0].querySelector('h4').textContent).toContain('up to the 5th of the next month');
   expect(corporations[1].querySelector('h4').textContent).toContain('calendar month');
@@ -256,6 +264,7 @@ test('the three most recent completed months are one click away; older months ar
   api.getCustomerMonthlyIncome.mockImplementation((_, month) => Promise.resolve(response(month, [])));
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
   expect(container.textContent).toContain('No unloadings in September 2026');
   expect(container.querySelector('#income-month')).toBeNull();
 
@@ -320,6 +329,10 @@ test('one monthly edit/save control applies edits across all report rows', async
   api.updateCustomerMonthlyIncomeRow.mockResolvedValue({});
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-corporation-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-period-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-group-"]'));
   await click(container.querySelector('[data-testid="income-edit-month"]'));
   expect(container.querySelectorAll('[data-testid="income-save-month"]')).toHaveLength(1);
   const tableRows = container.querySelectorAll('.income-trip-table tbody tr');
@@ -411,12 +424,14 @@ test('opens the browser print dialog for saving Monthly Income as PDF', async ()
     .find((button) => button.textContent.includes('Print / Save PDF'));
   const printStyles = container.querySelector('.monthly-income-print-area style').textContent;
 
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
   await click(printButton);
 
   expect(print).toHaveBeenCalledTimes(1);
   expect(document.title).toBe('Monthly-Income_September-2026');
   expect(printStyles).toContain('@page { size: A4 landscape');
   expect(printStyles).toContain('.container > *:not(.monthly-income-print-wrapper)');
+  expect(printStyles).toContain('.monthly-income-print-area:not([open]) > :not(summary)');
   expect(printStyles).toContain('details:not([open]) > :not(summary) { display: block !important; }');
   expect(container.querySelector('.monthly-income-print-wrapper .monthly-income-print-area')).not.toBeNull();
   window.dispatchEvent(new Event('afterprint'));

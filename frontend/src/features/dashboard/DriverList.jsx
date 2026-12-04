@@ -4,6 +4,7 @@ import { currentMonth, EMPTY_DRIVER_FORM } from '@kps/shared';
 import * as api from '../../api/api';
 import AddDriverForm from './AddDriverForm';
 import DriverEditForm from './DriverEditForm';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function DriverList({ user, vehicles, setVehicles, customerData, setCustomerData, driverUsers, embedded = false }) {
   const [driverForm, setDriverForm] = useState(EMPTY_DRIVER_FORM);
@@ -268,9 +269,12 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   );
 
   return (
-    <div className={embedded ? '' : 'card customer-admin-driver-list'} style={embedded ? undefined : { marginTop: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h3 className="section-title" style={{ marginTop: 0, marginBottom: 0 }}>Vehicle & Driver List</h3>
+    <DashboardDisclosure
+      title="Vehicle & Driver List"
+      className={embedded ? '' : 'card customer-admin-driver-list'}
+      style={embedded ? undefined : { marginTop: 24 }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <input
           aria-label="Active drivers month"
           type="month"
@@ -378,6 +382,6 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
           onSubmit={addDriver}
         />
       )}
-    </div>
+    </DashboardDisclosure>
   );
 }

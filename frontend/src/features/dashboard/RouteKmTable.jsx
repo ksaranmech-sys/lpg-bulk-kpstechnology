@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function RouteKmTable({ user }) {
   const [routeKmTable, setRouteKmTable] = useState([]);
@@ -94,8 +95,7 @@ export default function RouteKmTable({ user }) {
   }
 
   return (
-    <div className="card" style={{ marginBottom: 20 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>KM Table</h3>
+    <DashboardDisclosure title="KM Table" className="card" style={{ marginBottom: 20 }}>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
@@ -231,6 +231,6 @@ export default function RouteKmTable({ user }) {
           </button>
         </div>
       </div>
-    </div>
+    </DashboardDisclosure>
   );
 }

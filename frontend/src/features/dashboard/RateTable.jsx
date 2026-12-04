@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 import { formatMonthLabel } from './DieselPriceTable';
 
 const VISIBLE_MONTHS = 12;
@@ -193,9 +194,13 @@ export default function RateTable({ user, tableId, title, initialTable = null })
     || formatMonthLabel(month);
 
   return (
-    <div className="card ioc-rate-card" style={{ marginBottom: 20 }} data-testid={`rate-table-${tableId}`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 className="section-title" style={{ marginTop: 0, marginBottom: 0 }}>{heading}</h3>
+    <DashboardDisclosure
+      title={heading}
+      className="card ioc-rate-card"
+      style={{ marginBottom: 20 }}
+      testId={`rate-table-${tableId}`}
+    >
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {!editMode && (
             <button type="button" className="btn" onClick={startEdit} disabled={loading || !table}>
@@ -341,6 +346,6 @@ export default function RateTable({ user, tableId, title, initialTable = null })
           </>
         )}
       </p>
-    </div>
+    </DashboardDisclosure>
   );
 }

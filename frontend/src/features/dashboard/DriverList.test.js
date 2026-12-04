@@ -32,6 +32,10 @@ test('shows vehicle and corporation on the left and driver contact details on th
   });
 
   const row = container.querySelector('.list-item');
+  const driverSection = container.querySelector('.dashboard-disclosure');
+  expect(driverSection.tagName).toBe('DETAILS');
+  expect(driverSection.open).toBe(false);
+  expect(driverSection.querySelector(':scope > summary').textContent).toContain('Vehicle & Driver List');
   expect(row.textContent).toContain('KA01AB1234, IOC');
   expect(row.textContent).not.toContain('Corporation:');
   expect(row.textContent).toContain('Ravi');

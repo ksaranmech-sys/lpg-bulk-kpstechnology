@@ -4,6 +4,7 @@ import {
   companyNameInput, emailInput, mobileNumberInput, USERNAME_HTML_PATTERN, USERNAME_RULE_HINT, usernameInput,
 } from '@kps/shared';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function CustomerList({ user, customers, setCustomers }) {
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -112,8 +113,11 @@ export default function CustomerList({ user, customers, setCustomers }) {
   }
 
   return (
-    <div className="superadmin-customer-section">
-      <h2 className="section-title">Customers ({customers.length})</h2>
+    <DashboardDisclosure
+      title={`Customers (${customers.length})`}
+      headingLevel={2}
+      className="superadmin-customer-section"
+    >
       {customersLoading && <p>Loading customers...</p>}
       {customersError && <p className="error-text">{customersError}</p>}
       {!customersLoading && !customersError && customers.length === 0 && <p>No customers found yet.</p>}
@@ -220,6 +224,6 @@ export default function CustomerList({ user, customers, setCustomers }) {
           {customerSaving ? 'Saving...' : 'Save changes'}
         </button>
       </div>
-    </div>
+    </DashboardDisclosure>
   );
 }

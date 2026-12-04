@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
+import DashboardDisclosure from './DashboardDisclosure';
 
 function currentMonth() {
   const date = new Date();
@@ -22,25 +23,37 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
 
   if (loading) {
     return (
-      <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
+      <DashboardDisclosure
+        title="Diesel, DEF, Advance & Toll Verification"
+        className="card"
+        dashboardSection="verification"
+        style={{ order: 9999 }}
+      >
         <p>Loading vehicles...</p>
-      </section>
+      </DashboardDisclosure>
     );
   }
 
   if (vehicles.length === 0) {
     return (
-      <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
+      <DashboardDisclosure
+        title="Diesel, DEF, Advance & Toll Verification"
+        className="card"
+        dashboardSection="verification"
+        style={{ order: 9999 }}
+      >
         <p>No vehicles available for verification.</p>
-      </section>
+      </DashboardDisclosure>
     );
   }
 
   return (
-    <section className="card" data-dashboard-section="verification" style={{ order: 9999 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Diesel, DEF, Advance &amp; Toll Verification</h3>
+    <DashboardDisclosure
+      title="Diesel, DEF, Advance & Toll Verification"
+      className="card"
+      dashboardSection="verification"
+      style={{ order: 9999 }}
+    >
       <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 220 }}>
           <label htmlFor="verification-vehicle">Select Vehicle</label>
@@ -68,37 +81,47 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         </div>
       </div>
 
-      <h4 className="section-title" style={{ marginTop: 20, marginBottom: 12 }}>Diesel Verification &amp; DEF</h4>
-      <DieselVerificationSection
-        vehicles={vehicles}
-        loading={false}
-        selectedVehicleId={selectedVehicleId}
-        month={month}
-        onSelectedVehicleId={setSelectedVehicleId}
-        onMonth={setMonth}
-        hideVehicleSelector
-        hideMonthSelector
-        hideHeading
-      />
+      <DashboardDisclosure
+        title="Diesel Verification & DEF"
+        headingLevel={4}
+        style={{ marginTop: 20 }}
+      >
+        <DieselVerificationSection
+          vehicles={vehicles}
+          loading={false}
+          selectedVehicleId={selectedVehicleId}
+          month={month}
+          onSelectedVehicleId={setSelectedVehicleId}
+          onMonth={setMonth}
+          hideVehicleSelector
+          hideMonthSelector
+          hideHeading
+        />
+      </DashboardDisclosure>
 
-      <h4 className="section-title" style={{ marginTop: 24, marginBottom: 12 }}>Advance Verification</h4>
-      <AdvanceVerificationSection
-        vehicles={vehicles}
-        loading={false}
-        selectedVehicleId={selectedVehicleId}
-        month={month}
-        onSelectedVehicleId={setSelectedVehicleId}
-        onMonth={setMonth}
-        hideVehicleSelector
-        hideMonthSelector
-        hideHeading
-      />
+      <DashboardDisclosure
+        title="Advance Verification"
+        headingLevel={4}
+        style={{ marginTop: 24 }}
+      >
+        <AdvanceVerificationSection
+          vehicles={vehicles}
+          loading={false}
+          selectedVehicleId={selectedVehicleId}
+          month={month}
+          onSelectedVehicleId={setSelectedVehicleId}
+          onMonth={setMonth}
+          hideVehicleSelector
+          hideMonthSelector
+          hideHeading
+        />
+      </DashboardDisclosure>
 
       <TollChargeCalculationSection
         vehicles={vehicles}
         selectedVehicleId={selectedVehicleId}
         month={month}
       />
-    </section>
+    </DashboardDisclosure>
   );
 }

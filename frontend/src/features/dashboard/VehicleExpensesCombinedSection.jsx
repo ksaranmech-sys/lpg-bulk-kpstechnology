@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import VehicleExpensesSection from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function VehicleExpensesCombinedSection({
   vehicles,
@@ -23,25 +24,37 @@ export default function VehicleExpensesCombinedSection({
 
   if (loading) {
     return (
-      <section className="card" data-dashboard-section="vehicle-expenses" style={{ marginTop: 24 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Expenses</h3>
+      <DashboardDisclosure
+        title="Vehicle Expenses"
+        className="card"
+        dashboardSection="vehicle-expenses"
+        style={{ marginTop: 24 }}
+      >
         <p>Loading vehicle expenses...</p>
-      </section>
+      </DashboardDisclosure>
     );
   }
 
   if (vehicles.length === 0) {
     return (
-      <section className="card" data-dashboard-section="vehicle-expenses" style={{ marginTop: 24 }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Expenses</h3>
+      <DashboardDisclosure
+        title="Vehicle Expenses"
+        className="card"
+        dashboardSection="vehicle-expenses"
+        style={{ marginTop: 24 }}
+      >
         <p>No vehicles found.</p>
-      </section>
+      </DashboardDisclosure>
     );
   }
 
   return (
-    <section className="card" data-dashboard-section="vehicle-expenses" style={{ marginTop: 24 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Expenses</h3>
+    <DashboardDisclosure
+      title="Vehicle Expenses"
+      className="card"
+      dashboardSection="vehicle-expenses"
+      style={{ marginTop: 24 }}
+    >
       <div className="field" style={{ maxWidth: 420 }}>
         <label htmlFor="combined-expense-vehicle">Vehicle Number</label>
         <select
@@ -70,8 +83,11 @@ export default function VehicleExpensesCombinedSection({
       />
 
       {canManage && (
-        <>
-          <h4 className="section-title" style={{ marginTop: 24, marginBottom: 12 }}>Manage Vehicle Expenses</h4>
+        <DashboardDisclosure
+          title="Manage Vehicle Expenses"
+          headingLevel={4}
+          style={{ marginTop: 24 }}
+        >
           <VehicleExpenseManagementSection
             vehicles={vehicles}
             customerId={customerId}
@@ -80,8 +96,8 @@ export default function VehicleExpensesCombinedSection({
             hideVehicleSelector
             hideHeading
           />
-        </>
+        </DashboardDisclosure>
       )}
-    </section>
+    </DashboardDisclosure>
   );
 }

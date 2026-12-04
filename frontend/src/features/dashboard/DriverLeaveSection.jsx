@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLeaveEntries } from './useLeaveEntries';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function DriverLeaveSection({ leaves, setLeaves, leavesLoading, leaveError, setLeaveError }) {
   const {
@@ -9,8 +10,7 @@ export default function DriverLeaveSection({ leaves, setLeaves, leavesLoading, l
   } = useLeaveEntries({ leaves, setLeaves, setLeaveError });
 
   return (
-    <div className="card" style={{ marginTop: 24 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Leave Entries</h3>
+    <DashboardDisclosure title="Leave Entries" className="card" style={{ marginTop: 24 }}>
       {leaveError && <div className="error-text" style={{ marginBottom: 12 }}>{leaveError}</div>}
       {leavesLoading ? <p>Loading leave entries...</p> : visibleLeaves.length === 0 ? (
         <p>No leave entries found.</p>
@@ -86,6 +86,6 @@ export default function DriverLeaveSection({ leaves, setLeaves, leavesLoading, l
           {leaveSaving ? 'Saving...' : 'Add Leave'}
         </button>
       </form>
-    </div>
+    </DashboardDisclosure>
   );
 }

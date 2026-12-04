@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import { formatDateTime } from '@kps/shared';
+import DashboardDisclosure from './DashboardDisclosure';
 
 const VISIBLE_MONTHS = 12;
 const STATE_COL_WIDTH = 140;
@@ -171,9 +172,8 @@ export default function DieselPriceTable({ user }) {
   const lastSyncedAt = formatSyncedAt(table?.lastSyncedAt);
 
   return (
-    <div className="card diesel-price-card" style={{ marginBottom: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 className="section-title" style={{ marginTop: 0, marginBottom: 0 }}>Average Diesel Price</h3>
+    <DashboardDisclosure title="Average Diesel Price" className="card diesel-price-card" style={{ marginBottom: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {!editMode && (
             <>
@@ -281,6 +281,6 @@ export default function DieselPriceTable({ user }) {
         clear a cell to let it auto-fill again. The first column ({months.length ? formatMonthLabel(months[0]) : 'Dec-24'}) holds
         each state&apos;s base diesel price, the Price Escalation reference of the Rate/KM/Ton tables.
       </p>
-    </div>
+    </DashboardDisclosure>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatTripRoute, formatMonthLabel, groupTripsByMonth } from '@kps/shared';
 import * as api from '../../api/api';
 import { useVehicleTrips } from './useVehicleTrips';
+import DashboardDisclosure from './DashboardDisclosure';
 
 export default function ClosedTripHistory({ selectedVehicleId }) {
   const {
@@ -10,12 +11,10 @@ export default function ClosedTripHistory({ selectedVehicleId }) {
   } = useVehicleTrips(selectedVehicleId);
 
   return (
-    <div className="card" style={{ marginTop: 24 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Trip History</h3>
+    <DashboardDisclosure title="Trip History" className="card" style={{ marginTop: 24 }}>
       {closedTripsLoading ? <p>Loading trips...</p> : (
         <div className="grid-2">
-          <div>
-            <h4 className="section-title">Open Trips ({openTrips.length})</h4>
+          <DashboardDisclosure title={`Open Trips (${openTrips.length})`} headingLevel={4}>
             {openTrips.length === 0 ? (
               <p style={{ color: '#666' }}>No open trips.</p>
             ) : openTrips.map((trip) => (
@@ -29,9 +28,8 @@ export default function ClosedTripHistory({ selectedVehicleId }) {
                 <Link className="btn secondary" to={`/trips/${trip._id}`}>Edit</Link>
               </div>
             ))}
-          </div>
-          <div>
-            <h4 className="section-title">Closed Trips ({visibleClosedTrips.length})</h4>
+          </DashboardDisclosure>
+          <DashboardDisclosure title={`Closed Trips (${visibleClosedTrips.length})`} headingLevel={4}>
             {visibleClosedTrips.length === 0 ? (
               <p style={{ color: '#666' }}>No closed trips.</p>
             ) : groupTripsByMonth(visibleClosedTrips).map(({ monthKey, monthTrips }) => (
@@ -57,9 +55,9 @@ export default function ClosedTripHistory({ selectedVehicleId }) {
                 {showArchivedTrips ? 'Hide archived bills' : `View archived bills (${archivedTrips.length})`}
               </button>
             )}
-          </div>
+          </DashboardDisclosure>
         </div>
       )}
-    </div>
+    </DashboardDisclosure>
   );
 }

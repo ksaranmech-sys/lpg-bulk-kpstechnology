@@ -11,7 +11,7 @@ jest.mock('./VehicleExpenseManagementSection', () => ({ vehicles, selectedVehicl
 ));
 
 test('uses one selector for the expense summary and expense manager', async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  global.IS_REACT_ACT_ENVIRONMENT = true;
   const vehicles = [
     { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' },
     { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678' },
@@ -31,6 +31,19 @@ test('uses one selector for the expense summary and expense manager', async () =
     );
   });
 
+  const expensesSection = container.querySelector('[data-dashboard-section="vehicle-expenses"]');
+  expect(expensesSection.tagName).toBe('DETAILS');
+  expect(expensesSection.open).toBe(false);
+  const managementSection = Array.from(container.querySelectorAll('details'))
+    .find((section) => section.querySelector(':scope > summary')?.textContent.includes('Manage Vehicle Expenses'));
+  expect(managementSection).not.toBeNull();
+  expect(managementSection.open).toBe(false);
+  await act(async () => {
+    expensesSection.querySelector(':scope > summary').click();
+    managementSection.querySelector(':scope > summary').click();
+  });
+  expect(expensesSection.open).toBe(true);
+  expect(managementSection.open).toBe(true);
   expect(container.querySelectorAll('select')).toHaveLength(1);
   expect(container.textContent).toContain('Expense summary for KA01AB1234');
   expect(container.textContent).toContain('Expense manager for KA01AB1234');
@@ -45,5 +58,5 @@ test('uses one selector for the expense summary and expense manager', async () =
   expect(container.textContent).toContain('Expense manager for KA02CD5678');
 
   await act(async () => root.unmount());
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  global.IS_REACT_ACT_ENVIRONMENT = false;
 });

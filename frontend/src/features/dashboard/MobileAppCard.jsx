@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import * as api from '../../api/api';
+import DashboardDisclosure from './DashboardDisclosure';
 
 // "Get the mobile app" card: a QR code drivers scan to install LPG Fleet Driver. The link is
 // saved on the server so every super admin sees the same code (APK link now, Play Store later).
@@ -50,8 +51,7 @@ export default function MobileAppCard() {
   const previewUrl = url.trim() || savedUrl;
 
   return (
-    <div className="card superadmin-app-section" style={{ marginBottom: 20 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>LPG Fleet Driver — Mobile App</h3>
+    <DashboardDisclosure title="LPG Fleet Driver — Mobile App" className="card superadmin-app-section" style={{ marginBottom: 20 }}>
       <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div ref={canvasWrapRef} style={{ textAlign: 'center' }}>
           {previewUrl ? (
@@ -88,6 +88,6 @@ export default function MobileAppCard() {
           </div>
         </form>
       </div>
-    </div>
+    </DashboardDisclosure>
   );
 }
