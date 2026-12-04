@@ -190,6 +190,18 @@ test('parses toll transaction times and vehicle numbers', async () => {
   ]);
 });
 
+test('parses tollReaderDate workbook headers', async () => {
+  const csv = Buffer.from(
+    'tollReaderDate,truckNo,amount\n'
+    + '2026-11-26 12:30:00,TN28BL6304,2610\n'
+    + '2026-11-27 00:02:29,TN28BL6304,295\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
+    { date: new Date('2026-11-26T07:00:00.000Z'), amount: 2610, vehicleNumber: 'TN28BL6304' },
+    { date: new Date('2026-11-26T18:32:29.000Z'), amount: 295, vehicleNumber: 'TN28BL6304' },
+  ]);
+});
+
 test('lists saved toll statements scoped to the authorized vehicle and month', async (t) => {
   const originals = { find: TollChargeCalculation.find, findById: Vehicle.findById };
   const vehicleId = '507f1f77bcf86cd799439011';
@@ -456,5 +468,22 @@ test('parses all multi-line Toll Reader PDF rows by Toll Reader Time, not file o
     date: new Date('2026-11-07T19:30:00.000Z'),
     amount: 275,
     vehicleNumber: 'KA01AH6269',
+  }]);
+});
+
+test('keeps Toll Reader Time when a separate TXN date follows it', async () => {
+  const pdf = await pdfBuffer([
+    'Wallet Account Statement',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '27-11-2026',
+    '01:58:26',
+    '27-11-2026',
+    '03:24:55 TN28BL6304 DEBIT VANAGARAM TOLL PLAZA 360034 B06 179573009476707 295 4697 4402',
+  ]);
+
+  assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [{
+    date: new Date('2026-11-26T20:28:26.000Z'),
+    amount: 295,
+    vehicleNumber: 'TN28BL6304',
   }]);
 });

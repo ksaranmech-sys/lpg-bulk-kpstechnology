@@ -143,7 +143,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'postingdate',
         'dateandtime',
       ].includes(header) || (includeTollHeaders && header === 'txntime')) dateColumn = columnNumber;
-      if (includeTollHeaders && header === 'tollreadertime') tollReaderTimeColumn = columnNumber;
+      if (includeTollHeaders && ['tollreadertime', 'tollreaderdate'].includes(header)) tollReaderTimeColumn = columnNumber;
       if ([
         'amount',
         'advance',
@@ -344,13 +344,16 @@ function parseTollReaderPdfRecords(lines) {
     const dateMatches = [...line.matchAll(datePattern)];
     if (dateMatches.length) {
       finishPendingDebit();
-      tollReaderDateText = dateMatches[0][0];
-      tollReaderDate = parseTollDate(tollReaderDateText);
+      if (!/\d{1,2}:\d{2}/.test(tollReaderDateText)) {
+        tollReaderDateText = dateMatches[0][0];
+        tollReaderDate = parseTollDate(tollReaderDateText);
+      }
     }
     if (tollReaderDateText && !/\d{1,2}:\d{2}/.test(tollReaderDateText)) {
       const times = [...line.matchAll(timePattern)];
       if (times.length) {
-        tollReaderDate = parseTollDate(`${tollReaderDateText} ${times[0][0]}`);
+        tollReaderDateText = `${tollReaderDateText} ${times[0][0]}`;
+        tollReaderDate = parseTollDate(tollReaderDateText);
       }
     }
 

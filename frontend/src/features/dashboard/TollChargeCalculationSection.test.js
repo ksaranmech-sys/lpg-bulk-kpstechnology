@@ -155,6 +155,68 @@ test('uses the earliest vehicle-specific toll timestamp for its first trip', () 
   expect(rows[0].tollFromDocument).toBe(65);
 });
 
+test('refreshes trip Load Turn timestamps before calculating saved tolls', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  api.listTollChargeUploads.mockResolvedValue({
+    data: {
+      uploads: [{
+        _id: 'saved-toll-1',
+        originalName: 'tolls.csv',
+        defaultVehicleNumber: 'TN28BJ6378',
+        tollRecords: [
+          { date: '2026-11-02T11:00:00.000Z', amount: 100, vehicleNumber: 'TN28BJ6378' },
+          { date: '2026-11-02T12:00:00.000Z', amount: 200, vehicleNumber: 'TN28BJ6378' },
+          { date: '2026-11-02T13:00:00.000Z', amount: 300, vehicleNumber: 'TN28BJ6378' },
+        ],
+      }],
+    },
+  });
+  const trip = {
+    _id: 'trip-1',
+    loadingDate: '2026-11-01T00:00:00.000Z',
+    unloadingDate: '2026-11-02T00:00:00.000Z',
+    loadingLocation: 'IPPL, Chennai',
+    unloadingLocation: 'Trichy',
+    status: 'closed',
+  };
+  api.listTripsForVehicle
+    .mockResolvedValueOnce({
+      data: { trips: [{ ...trip, turnDate: '2026-11-02T14:00:00.000Z' }] },
+    })
+    .mockResolvedValueOnce({
+      data: { trips: [{ ...trip, turnDate: '2026-11-02T12:00:00.000Z' }] },
+    });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <TollChargeCalculationSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'TN28BJ6378' }]}
+        selectedVehicleId="vehicle-1"
+        month="2026-11"
+      />
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  const calculateButton = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent === 'Calculate Toll Charges');
+  await act(async () => {
+    calculateButton.click();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('.toll-calculation-table tbody tr').cells[4].textContent)
+    .toBe('₹100.00');
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
 test('shares a statement across vehicles without reusing unnumbered rows', () => {
   const trips = [{
     _id: 'trip',

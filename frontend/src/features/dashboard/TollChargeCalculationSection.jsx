@@ -32,6 +32,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [tripError, setTripError] = useState('');
   const [message, setMessage] = useState('');
   const fileInputRef = useRef(null);
+  const tripsRequestIdRef = useRef(0);
 
   const vehicleId = selectedVehicleId
     && vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
@@ -42,6 +43,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
   useEffect(() => {
     let active = true;
+    const requestId = ++tripsRequestIdRef.current;
     if (!vehicleId) {
       setTrips([]);
       setTripsLoading(false);
@@ -56,13 +58,15 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     setTripError('');
     api.listTripsForVehicle(vehicleId)
       .then((response) => {
-        if (active) setTrips(response.data.trips || []);
+        if (active && requestId === tripsRequestIdRef.current) setTrips(response.data.trips || []);
       })
       .catch((requestError) => {
-        if (active) setTripError(errorMessage(requestError, 'Failed to load trips for toll calculation.'));
+        if (active && requestId === tripsRequestIdRef.current) {
+          setTripError(errorMessage(requestError, 'Failed to load trips for toll calculation.'));
+        }
       })
       .finally(() => {
-        if (active) setTripsLoading(false);
+        if (active && requestId === tripsRequestIdRef.current) setTripsLoading(false);
       });
 
     return () => {
@@ -150,15 +154,29 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     }
   }
 
-  function calculateSelectedUpload() {
+  async function calculateSelectedUpload() {
     if (!selectedUpload) return;
     if (!Array.isArray(selectedUpload.tollRecords)) {
       setError('The saved toll statement does not contain transaction records.');
       return;
     }
+    const requestId = ++tripsRequestIdRef.current;
     setError('');
     setMessage('');
-    setDocumentRecords(selectedUpload.tollRecords);
+    setDocumentRecords(null);
+    setTripsLoading(true);
+    try {
+      const response = await api.listTripsForVehicle(vehicleId);
+      if (requestId !== tripsRequestIdRef.current) return;
+      setTrips(response.data.trips || []);
+      setDocumentRecords(selectedUpload.tollRecords);
+    } catch (requestError) {
+      if (requestId === tripsRequestIdRef.current) {
+        setError(errorMessage(requestError, 'Failed to load trips for toll calculation.'));
+      }
+    } finally {
+      if (requestId === tripsRequestIdRef.current) setTripsLoading(false);
+    }
   }
 
   async function downloadUpload(upload) {
