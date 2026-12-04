@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
-import { buildTollVerificationRows, formatDateTime, monthKey } from '@kps/shared';
+import { buildTollVerificationRows, formatDateTime } from '@kps/shared';
 import { formatVerificationDate } from './dieselVerificationData';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
@@ -122,10 +122,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       )
       : []
   ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber, selectedUpload?.defaultVehicleNumber]);
-  const visibleRows = useMemo(
-    () => rows.filter((row) => row.loadTurnDate && monthKey(row.loadTurnDate) === month),
-    [rows, month]
-  );
 
   function clearFile() {
     setFile(null);
@@ -332,7 +328,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
             earliest dated toll record.
           </small>
-          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : visibleRows.length === 0 ? (
+          {tripsLoading ? <p>Loading trips...</p> : tripError ? null : rows.length === 0 ? (
             <p>No trips with a Load Turn timestamp in {month}.</p>
           ) : (
             <div className="verification-comparison-scroll">
@@ -348,7 +344,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row, index) => (
+                  {rows.map((row, index) => (
                     <tr key={row.id}>
                       <td data-label="S.No">{index + 1}</td>
                       <td data-label="Loading">{row.loading || '—'}</td>

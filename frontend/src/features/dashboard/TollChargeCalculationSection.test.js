@@ -160,6 +160,69 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('includes every trip whose local Load Turn date is in the selected month', async () => {
+  process.env.TZ = 'Asia/Kolkata';
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const loadTurnDate = '2026-11-30T22:00:00.000Z';
+  api.listTollChargeUploads.mockResolvedValue({
+    data: {
+      uploads: [{
+        _id: 'december-toll',
+        originalName: 'december-tolls.csv',
+        defaultVehicleNumber: 'KA01AB1234',
+        tollRecords: [
+          { date: '2026-11-30T21:30:00.000Z', amount: 75, vehicleNumber: 'KA01AB1234' },
+        ],
+      }],
+    },
+  });
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'december-load-turn',
+        loadingDate: '2026-11-29T00:00:00.000Z',
+        unloadingDate: '2026-11-30T00:00:00.000Z',
+        turnDate: loadTurnDate,
+        loadingLocation: 'IPPL, Chennai',
+        unloadingLocation: 'Trichy',
+        status: 'closed',
+      }],
+    },
+  });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <TollChargeCalculationSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }]}
+        selectedVehicleId="vehicle-1"
+        month="2026-12"
+      />
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Calculate Toll Charges')
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  const row = container.querySelector('.toll-calculation-table tbody tr');
+  expect(row).not.toBeNull();
+  expect(row.cells[3].textContent).toBe('30/11/2026');
+  expect(row.cells[4].textContent).toBe(formatDateTime(loadTurnDate));
+  expect(row.cells[4].textContent).toContain('01/12/2026');
+  expect(row.cells[5].textContent).toBe('₹75.00');
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
 test('uses the earliest vehicle-specific toll timestamp for its first trip', () => {
   const rows = buildTollVerificationRows([
     {

@@ -1,4 +1,4 @@
-import { salaryMonthOfTrip } from './tripVerificationIntervals.js';
+import { monthKey } from './dates.js';
 
 function timestampValue(value) {
   if (value == null || value === '') return null;
@@ -18,6 +18,10 @@ function orderedTollTrips(trips) {
 
 function normalizeVehicleNumber(value) {
   return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function hasLoadTurnInMonth(trip, month) {
+  return Boolean(trip.turnDate) && monthKey(trip.turnDate) === month;
 }
 
 function recordsForVehicle(records, vehicleNumber, defaultVehicleNumber) {
@@ -50,7 +54,7 @@ export function buildTollVerificationRows(
   const intervalsByTrip = new Map(
     sortedTrips
       .map((trip, index) => {
-        if (salaryMonthOfTrip(trip) !== month) return null;
+        if (!hasLoadTurnInMonth(trip, month)) return null;
         const previousTurnDate = index === 0
           ? earliestStatementTimestamp
           : timestampValue(sortedTrips[index - 1].turnDate);
@@ -68,7 +72,7 @@ export function buildTollVerificationRows(
   const countedStatementRecords = new Set();
 
   return sortedTrips
-    .filter((trip) => salaryMonthOfTrip(trip) === month)
+    .filter((trip) => hasLoadTurnInMonth(trip, month))
     .map((trip) => {
       const interval = intervalsByTrip.get(trip._id);
       const matchingRecords = [];
