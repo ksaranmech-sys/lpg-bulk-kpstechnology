@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DashboardDisclosure from './DashboardDisclosure';
 
 export default function SalarySection({ user, customerData, allDriverUsers = [], leaves, leavesLoading }) {
@@ -9,6 +10,8 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   const [driverSalariesLoading, setDriverSalariesLoading] = useState(false);
   const [salaryMonth, setSalaryMonth] = useState(currentMonth);
   const [showArchivedSalary, setShowArchivedSalary] = useState(false);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const salaryVehicles = customerData?.vehicles || [];
 
   const monthStart = new Date(`${salaryMonth}-01T00:00:00`);
   const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0, 23, 59, 59, 999);
@@ -24,6 +27,9 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
 
     return (!joiningDate || joiningDate <= monthEnd) && (!resigningDate || resigningDate >= monthStart);
   });
+  const visibleSalaryDrivers = selectedVehicleId
+    ? salaryDrivers.filter((driver) => String(driver.vehicle || '') === selectedVehicleId)
+    : salaryDrivers;
   const salaryDriverIds = salaryDrivers.map((driver) => driver.id || driver._id).join(',');
 
   useEffect(() => {
@@ -57,13 +63,27 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
           ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
           : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
       </p>
+      {salaryVehicles.length > 0 && (
+        <div className="field" style={{ maxWidth: 420 }}>
+          <label htmlFor="salary-vehicle-filter">Select Vehicle</label>
+          <SearchableVehicleSelect
+            id="salary-vehicle-filter"
+            vehicles={salaryVehicles}
+            value={selectedVehicleId}
+            onChange={setSelectedVehicleId}
+            allOptionLabel="All vehicles"
+          />
+        </div>
+      )}
       {salaryDrivers.length === 0 ? (
         <p>No drivers active during this month.</p>
       ) : driverSalariesLoading ? (
         <p>Loading salary details...</p>
+      ) : visibleSalaryDrivers.length === 0 ? (
+        <p>No drivers active during this month for the selected vehicle.</p>
       ) : (
         <div style={{ display: 'grid', gap: 20 }}>
-          {salaryDrivers.map((driver) => {
+          {visibleSalaryDrivers.map((driver) => {
             const driverId = driver.id || driver._id;
             const salary = driverSalaries[driverId];
             const leavesTaken = leaves.reduce((totalDays, leave) => {

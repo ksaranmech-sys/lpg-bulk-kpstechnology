@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { currentMonth, EMPTY_DRIVER_FORM } from '@kps/shared';
 import * as api from '../../api/api';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import AddDriverForm from './AddDriverForm';
 import DriverEditForm from './DriverEditForm';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -18,6 +19,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   const [showAddDriverForm, setShowAddDriverForm] = useState(false);
   const [reactivatingId, setReactivatingId] = useState('');
   const [activeMonth, setActiveMonth] = useState(currentMonth);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
 
   async function addDriver(e) {
     e.preventDefault();
@@ -215,6 +217,9 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   }
 
   const customerVehicles = customerData?.vehicles || vehicles;
+  const visibleCustomerVehicles = selectedVehicleId
+    ? customerVehicles.filter((vehicle) => String(vehicle._id) === selectedVehicleId)
+    : customerVehicles;
   const monthStart = new Date(`${activeMonth}-01T00:00:00.000Z`);
   const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0, 23, 59, 59, 999));
   const activeMonthDrivers = driverUsers.filter((driver) => {
@@ -274,7 +279,23 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
       className={embedded ? '' : 'card customer-admin-driver-list'}
       style={embedded ? undefined : { marginTop: 24 }}
     >
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        {customerVehicles.length > 0 && (
+          <div className="field" style={{ width: 'min(100%, 320px)', marginBottom: 0 }}>
+            <label htmlFor="driver-list-vehicle-filter">Select Vehicle</label>
+            <SearchableVehicleSelect
+              id="driver-list-vehicle-filter"
+              vehicles={customerVehicles}
+              value={selectedVehicleId}
+              onChange={(vehicleId) => {
+                setSelectedVehicleId(vehicleId);
+                setSelectedDrivers([]);
+                setDriverEditId('');
+              }}
+              allOptionLabel="All vehicles"
+            />
+          </div>
+        )}
         <input
           aria-label="Active drivers month"
           type="month"
@@ -294,7 +315,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
           <p>No vehicles or drivers found.</p>
         ) : (
           <>
-          {customerVehicles.map((vehicle) => {
+          {visibleCustomerVehicles.map((vehicle) => {
             const drivers = driversForVehicle(vehicle._id);
             const rows = drivers.length ? drivers : [null];
             return rows.map((driver, index) => (
@@ -318,7 +339,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
             </div>
             ));
           })}
-          {unassignedDrivers.map((driver) => (
+          {!selectedVehicleId && unassignedDrivers.map((driver) => (
             <div key={`unassigned-${driver.id || driver._id}`} className="list-item" style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'center', gap: 16 }}>
               <input
                 type="checkbox"

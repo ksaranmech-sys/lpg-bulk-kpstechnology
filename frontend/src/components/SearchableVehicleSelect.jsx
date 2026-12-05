@@ -7,6 +7,7 @@ export default function SearchableVehicleSelect({
   onChange,
   getOptionLabel = (vehicle) => vehicle.vehicleNumber || '',
   placeholder = 'Select vehicle',
+  allOptionLabel,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -14,11 +15,14 @@ export default function SearchableVehicleSelect({
   const containerRef = useRef(null);
   const inputRef = useRef(null);
 
-  const options = useMemo(() => vehicles.map((vehicle) => ({
-    vehicle,
-    value: String(vehicle._id),
-    label: getOptionLabel(vehicle),
-  })), [vehicles, getOptionLabel]);
+  const options = useMemo(() => [
+    ...(allOptionLabel ? [{ value: '', label: allOptionLabel }] : []),
+    ...vehicles.map((vehicle) => ({
+      vehicle,
+      value: String(vehicle._id),
+      label: getOptionLabel(vehicle),
+    })),
+  ], [vehicles, getOptionLabel, allOptionLabel]);
   const selectedOption = options.find((option) => option.value === String(value));
   const filteredOptions = options.filter((option) => (
     option.label.toLowerCase().includes(query.trim().toLowerCase())

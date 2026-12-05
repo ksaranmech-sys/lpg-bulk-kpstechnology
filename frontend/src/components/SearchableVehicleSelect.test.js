@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import SearchableVehicleSelect from './SearchableVehicleSelect';
 
 function VehicleSelectHarness() {
-  const [selectedVehicleId, setSelectedVehicleId] = useState('vehicle-1');
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const vehicles = [
     { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', driverName: 'Ashok' },
     { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678', driverName: 'Ravi' },
@@ -17,6 +17,7 @@ function VehicleSelectHarness() {
         value={selectedVehicleId}
         onChange={setSelectedVehicleId}
         getOptionLabel={(vehicle) => `${vehicle.vehicleNumber} | ${vehicle.driverName}`}
+        allOptionLabel="All vehicles"
       />
       <span>{selectedVehicleId}</span>
     </>
@@ -31,6 +32,7 @@ test('filters vehicles by typed text and selects the matching vehicle', async ()
   await act(async () => root.render(<VehicleSelectHarness />));
 
   const input = container.querySelector('#vehicle-search');
+  expect(input.value).toBe('All vehicles');
   await act(async () => {
     input.focus();
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
