@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
@@ -57,17 +58,15 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
         <div className="field" style={{ minWidth: 220 }}>
           <label htmlFor="verification-vehicle">Select Vehicle</label>
-          <select
+          <SearchableVehicleSelect
             id="verification-vehicle"
+            vehicles={vehicles}
             value={selectedVehicleId}
-            onChange={(event) => setSelectedVehicleId(event.target.value)}
-          >
-            {vehicles.map((vehicle) => (
-              <option key={vehicle._id} value={String(vehicle._id)}>
-                {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedVehicleId}
+            getOptionLabel={(vehicle) => (
+              `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`
+            )}
+          />
         </div>
         <div className="field">
           <label htmlFor="verification-month">Report Month</label>
