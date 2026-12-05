@@ -75,7 +75,7 @@ export default function VehicleReminderMaintenanceSection({
       <DashboardDisclosure
         title="Vehicle Maintenance"
         headingLevel={4}
-        style={{ marginTop: 24 }}
+        style={{ marginTop: 12 }}
       >
         <VehicleMaintenanceSection
           vehicles={vehicles}
@@ -90,7 +90,7 @@ export default function VehicleReminderMaintenanceSection({
       </DashboardDisclosure>
 
       <DashboardDisclosure
-        title="Warranty Details"
+        title="Warranty Details/Major work done"
         headingLevel={4}
         style={{ marginTop: 12 }}
       >

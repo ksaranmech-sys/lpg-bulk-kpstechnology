@@ -50,9 +50,12 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
   expect(sections).toEqual([
     'Reminder / Expiry Dates',
     'Vehicle Maintenance',
-    'Warranty Details',
+    'Warranty Details/Major work done',
     'Tyre Details',
   ]);
+  expect(Array.from(content.children)
+    .filter((child) => child.tagName === 'DETAILS')
+    .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px']);
 
   await act(async () => {
     const select = container.querySelector('#reminder-maintenance-vehicle');
