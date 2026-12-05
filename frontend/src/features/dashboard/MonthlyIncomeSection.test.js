@@ -38,7 +38,7 @@ const row = (overrides) => ({
   ...overrides,
 });
 
-function response(month, groups) {
+function response(month, groups, taxLabel = 'TDS') {
   const all = groups.flatMap((g) => g.periods.flatMap((p) => p.states.flatMap((s) => s.rows)));
   const sum = (key) => all.reduce((s, r) => s + (r[key] || 0), 0);
   const tollRows = all.filter((r) => Number.isFinite(r.tollFromDocument));
@@ -48,6 +48,7 @@ function response(month, groups) {
     data: {
       month,
       rates,
+      taxLabel,
       cutoffDays: { BPC: 5 },
       groups,
       totals,
@@ -215,6 +216,33 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(divertCells[9]).toBe('5,000.00');
   const openRow = Array.from(tn.querySelectorAll('tbody tr')).find((tr) => tr.textContent.includes('TN01BB0001'));
   expect(openRow.querySelector('td:nth-child(2)').textContent).toContain('Open');
+  await unmount();
+});
+
+test('uses the IGST label for Company(GST) monthly income columns and totals', async () => {
+  const totals = { trips: 2, pricedTrips: 2, tripIncome: 20000, shortage: 0, recoveryExtra: 0, tds: 3600, diesel: 8000, amount: 12000 };
+  const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [row({ tds: 1800, diesel: 4000, amount: 6000 })], totals: { ...totals, trips: 1, pricedTrips: 1, tripIncome: 10000, tds: 1800, diesel: 4000, amount: 6000 } };
+  const secondState = { state: 'TN', known: true, corporations: ['IOC-TN'], rows: [row({ tripId: 't2', vehicleNumber: 'KA01AA0002', tds: 1800, diesel: 4000, amount: 6000 })], totals: state.totals };
+  api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [{
+    vehicleCorporation: 'IOC',
+    known: true,
+    cutoffDay: 0,
+    halfMonth: false,
+    periods: [{ key: 'month', label: '1 - 30', states: [state, secondState], totals }],
+    totals,
+  }], 'IGST'));
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="gst-customer" /></MemoryRouter>);
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-corporation-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-period-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-group-"]'));
+
+  const table = container.querySelector('.income-trip-table');
+  expect(Array.from(table.querySelectorAll('thead th')).map((header) => header.textContent)).toContain('IGST');
+  expect(Array.from(table.querySelectorAll('thead th')).map((header) => header.textContent)).not.toContain('TDS');
+  expect(container.textContent).toContain('IGST 3,600');
+
   await unmount();
 });
 

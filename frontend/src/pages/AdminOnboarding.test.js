@@ -15,7 +15,7 @@ jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'super_admin' } }),
 }));
 
-test('onboarding submits the GST Registered checkbox value', async () => {
+test('onboarding submits company GST and company type checkbox values', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -24,17 +24,26 @@ test('onboarding submits the GST Registered checkbox value', async () => {
   });
 
   await act(async () => root.render(<AdminOnboarding />));
-  const checkbox = container.querySelector('input[type="checkbox"]');
+  const checkbox = container.querySelector('[aria-label="Company GST"]');
+  const proprietorCheckbox = container.querySelector('[aria-label="Proprietor"]');
+  const partnershipCheckbox = container.querySelector('[aria-label="Partnership"]');
   expect(container.querySelector('.admin-onboarding-credentials').querySelectorAll('.field')).toHaveLength(3);
   expect(checkbox.checked).toBe(false);
 
   await act(async () => checkbox.click());
+  await act(async () => proprietorCheckbox.click());
   expect(checkbox.checked).toBe(true);
+  expect(proprietorCheckbox.checked).toBe(true);
+  expect(partnershipCheckbox.checked).toBe(false);
 
   await act(async () => container.querySelector('form').dispatchEvent(
     new Event('submit', { bubbles: true, cancelable: true }),
   ));
-  expect(api.createCustomer).toHaveBeenCalledWith(expect.objectContaining({ gstRegistered: true }));
+  expect(api.createCustomer).toHaveBeenCalledWith(expect.objectContaining({
+    gstRegistered: true,
+    proprietor: true,
+    partnership: false,
+  }));
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

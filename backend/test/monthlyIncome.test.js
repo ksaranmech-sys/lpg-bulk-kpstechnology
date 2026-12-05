@@ -158,6 +158,37 @@ test('TDS is 2% of income, and diesel/amount shares apply to the remaining 98%',
   assert.deepEqual(monthlyIncome.splitIncome(null), { tds: null, diesel: null, amount: null });
 });
 
+test('customer type selects the correct TDS or IGST rate and split base', () => {
+  const partnershipTax = monthlyIncome.taxConfigurationForCustomer({ partnership: true });
+  const proprietorTax = monthlyIncome.taxConfigurationForCustomer({ proprietor: true });
+  const companyTax = monthlyIncome.taxConfigurationForCustomer({ gstRegistered: true });
+
+  assert.equal(partnershipTax.rate, 0.02);
+  assert.deepEqual(monthlyIncome.splitIncome(10000, 800, 0, null, partnershipTax), {
+    tds: 200, diesel: 3920, amount: 5080,
+  });
+  assert.equal(proprietorTax.rate, 0.01);
+  assert.deepEqual(monthlyIncome.splitIncome(10000, 800, 0, null, proprietorTax), {
+    tds: 100, diesel: 3960, amount: 5140,
+  });
+  assert.equal(companyTax.label, 'IGST');
+  assert.equal(companyTax.rate, 0.18);
+  assert.deepEqual(monthlyIncome.splitIncome(10000, 800, 0, null, companyTax), {
+    tds: 1800, diesel: 4000, amount: 5200,
+  });
+
+  const companyReport = monthlyIncome.buildMonthlyIncome([trips[0]], '2026-09', routeKmTable, {
+    ...opts,
+    customer: { gstRegistered: true },
+  });
+  const companyRow = companyReport.groups[0].periods[0].states[0].rows[0];
+  assert.equal(companyReport.taxLabel, 'IGST');
+  assert.equal(companyReport.rates.igst, 0.18);
+  assert.equal(companyRow.tds, Math.round(companyRow.tripIncome * 0.18 * 100) / 100);
+  assert.equal(companyRow.diesel, Math.round(companyRow.tripIncome * 0.4 * 100) / 100);
+  assert.equal(companyRow.amount, Math.round(companyRow.tripIncome * 0.6 * 100) / 100);
+});
+
 test('calculates shortage only above 40 kg and subtracts it from 60% of gross trip income', () => {
   const trip = {
     _id: 'shortage',

@@ -47,7 +47,7 @@ function incomeNumberText(value) {
   return value == null ? '' : String(value);
 }
 
-function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
+function IncomeTableRow({ row, draft, editing, saving, onDraftChange, taxLabel = 'TDS' }) {
   const loadingWeight = draft?.loadingWeightTons ?? incomeNumberText(row.loadingWeightTons);
   const incomeKm = draft?.incomeKm ?? incomeNumberText(row.incomeKm);
   const incomeRate = draft?.incomeRate ?? incomeNumberText(row.incomeRate);
@@ -164,7 +164,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
         {editing ? (
           <input
             className="no-print income-edit-input"
-            aria-label={`TDS for ${row.vehicleNumber} ${row.leg}`}
+            aria-label={`${taxLabel} for ${row.vehicleNumber} ${row.leg}`}
             type="number"
             min="0"
             max="1000000000"
@@ -186,7 +186,7 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange }) {
 }
 
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
-function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange }) {
+function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange, taxLabel }) {
   const { rows, totals } = group;
   const routeNote = group.corporations?.length ? ` (${group.corporations.join(', ')} routes)` : '';
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
@@ -219,7 +219,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
               <th style={{ ...right, fontSize: 12 }}>Trip Income</th>
               <th style={{ ...right, fontSize: 12 }}>Shortage</th>
               <th style={{ ...right, fontSize: 12 }}>Recovery</th>
-              <th style={{ ...right, fontSize: 12 }}>TDS</th>
+              <th style={{ ...right, fontSize: 12 }}>{taxLabel}</th>
               <th style={{ ...right, fontSize: 12 }}>Diesel</th>
               <th style={{ ...right, fontSize: 12 }}>Amount</th>
               <th style={{ ...right, fontSize: 12 }}>Toll Calculation (Document)</th>
@@ -234,6 +234,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
                 editing={editing}
                 saving={saving}
                 onDraftChange={onDraftChange}
+                taxLabel={taxLabel}
               />
             ))}
             <tr>
@@ -260,7 +261,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
   );
 }
 
-function TotalsRow({ label, sub, totals, strong = false }) {
+function TotalsRow({ label, sub, totals, strong = false, taxLabel = 'TDS' }) {
   return (
     <tr>
       <td style={{ ...cell, fontWeight: 700 }}>
@@ -270,7 +271,7 @@ function TotalsRow({ label, sub, totals, strong = false }) {
       <td className="num" style={{ ...right, fontWeight: 700 }}>Trip Income {formatTotal(totals.tripIncome)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Shortage {formatTotal(totals.shortage)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Recovery {formatTotal(totals.recoveryExtra ?? 0)}</td>
-      <td className="num" style={{ ...right, fontWeight: 700 }}>TDS {formatTotal(totals.tds)}</td>
+      <td className="num" style={{ ...right, fontWeight: 700 }}>{taxLabel} {formatTotal(totals.tds)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Diesel {formatTotal(totals.diesel)}</td>
       <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>Amount {formatTotal(totals.amount)}</td>
       <td className="num" style={{ ...right, fontWeight: strong ? 800 : 700 }}>
@@ -280,12 +281,12 @@ function TotalsRow({ label, sub, totals, strong = false }) {
   );
 }
 
-function TotalsTable({ label, sub, totals, strong }) {
+function TotalsTable({ label, sub, totals, strong, taxLabel }) {
   return (
     <div style={{ marginTop: 10, overflowX: 'auto' }}>
       <table className="trip-km-table income-totals-table">
         <tbody>
-          <TotalsRow label={label} sub={sub} totals={totals} strong={strong} />
+          <TotalsRow label={label} sub={sub} totals={totals} strong={strong} taxLabel={taxLabel} />
         </tbody>
       </table>
     </div>
@@ -294,7 +295,7 @@ function TotalsTable({ label, sub, totals, strong }) {
 
 // One billing period of a vehicle corporation: IOC / HPC have "1 - 15" and "16 - 30" blocks,
 // everyone else a single block covering the whole (cut-off adjusted) month.
-function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange }) {
+function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange, taxLabel }) {
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
   return (
     <details
@@ -318,10 +319,11 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
           editing={editing}
           saving={saving}
           onDraftChange={onDraftChange}
+          taxLabel={taxLabel}
         />
       ))}
       {period.states.length > 1 && (
-        <TotalsTable label={`Total ${title}`} sub={`${period.totals.pricedTrips} of ${period.totals.trips} unloadings priced`} totals={period.totals} />
+        <TotalsTable label={`Total ${title}`} sub={`${period.totals.pricedTrips} of ${period.totals.trips} unloadings priced`} totals={period.totals} taxLabel={taxLabel} />
       )}
     </details>
   );
@@ -329,7 +331,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
 
 // Main split: one block per vehicle corporation (IOC, BPC, HPC, ...), then per billing period,
 // then a table per KM-table route corporation.
-function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftChange }) {
+function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftChange, taxLabel }) {
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
@@ -350,17 +352,18 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
           editing={editing}
           saving={saving}
           onDraftChange={onDraftChange}
+          taxLabel={taxLabel}
         />
       ))}
       {group.periods.length > 1 && (
-        <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} />
+        <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} taxLabel={taxLabel} />
       )}
     </details>
   );
 }
 
 // Admin-only: every unloading in a month (a trip's Load leg by its Unloading date, a diverted
-// trip's Divert leg by its Divert date) with that leg's Trip Income -> TDS / Diesel / Amount
+// trip's Divert leg by its Divert date) with that leg's Trip Income -> TDS or IGST / Diesel / Amount
 // split, one table per corporation. Shows last month by default; the month before it is one
 // two clicks away and older months are "archived" behind a month picker.
 export default function MonthlyIncomeSection({ customerId, className = '' }) {
@@ -478,7 +481,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       if (draft.tds !== incomeNumberText(row.tds)) {
         const value = draft.tds === '' ? null : Number(draft.tds);
         if (value !== null && (!Number.isFinite(value) || value < 0)) {
-          setSaveError(`TDS for ${row.vehicleNumber} must be non-negative.`);
+          setSaveError(`${taxLabel} for ${row.vehicleNumber} must be non-negative.`);
           return;
         }
         changes.tdsOverride = value;
@@ -516,6 +519,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   }
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
+  const taxLabel = income?.taxLabel || 'TDS';
   const monthButton = (key) => (
     <button
       key={key}
@@ -781,13 +785,14 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           editing={editing}
           saving={saving}
           onDraftChange={updateIncomeDraft}
+          taxLabel={taxLabel}
         />
       ))}
       {!loading && !error && income && income.groups.length > 1 && (
         <div style={{ marginTop: 20, overflowX: 'auto' }}>
           <table className="trip-km-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', tableLayout: 'auto' }}>
             <tbody>
-              <TotalsRow label="Total - all corporations" sub={`${income.totals.pricedTrips} of ${income.totals.trips} unloadings priced`} totals={income.totals} strong />
+              <TotalsRow label="Total - all corporations" sub={`${income.totals.pricedTrips} of ${income.totals.trips} unloadings priced`} totals={income.totals} strong taxLabel={taxLabel} />
             </tbody>
           </table>
         </div>

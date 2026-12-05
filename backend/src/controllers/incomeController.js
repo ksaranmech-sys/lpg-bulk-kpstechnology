@@ -1,7 +1,8 @@
-// Monthly Income endpoint: a customer's trips for one month with TDS / Diesel / Amount split,
+// Monthly Income endpoint: a customer's trips for one month with the applicable tax / Diesel / Amount split,
 // grouped by corporation. Admin-only (super_admin or the customer's own admin).
 const metaRoutes = require('../routes/metaRoutes');
 const Trip = require('../models/Trip');
+const Customer = require('../models/Customer');
 const settings = require('../utils/settings');
 const { loadTollChargeUploadsForCustomerMonths } = require('./tollChargeCalculationController');
 const {
@@ -22,7 +23,11 @@ async function getCustomerMonthlyIncome(req, res) {
   const monthError = validateIncomeMonth(month);
   if (monthError) return res.status(400).json({ error: monthError });
 
-  const trips = await loadTripsForMonth(customerId, month);
+  const [customer, trips] = await Promise.all([
+    Customer.findById(customerId).lean(),
+    loadTripsForMonth(customerId, month),
+  ]);
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
   const vehicleIds = [...new Set(trips.filter((trip) => trip.turnDate).map((trip) => String(trip.vehicle?._id || '')))]
     .filter(Boolean);
   let tollChargesByTripId = new Map();
@@ -40,6 +45,7 @@ async function getCustomerMonthlyIncome(req, res) {
   res.json(buildMonthlyIncome(trips, month, metaRoutes.loadRouteKmTable(), {
     shortageRatePerKg,
     tollChargesByTripId,
+    customer,
   }));
 }
 

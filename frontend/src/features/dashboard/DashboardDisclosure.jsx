@@ -8,6 +8,7 @@ export default function DashboardDisclosure({
   ariaLabel,
   dashboardSection,
   testId,
+  defaultOpen = false,
   children,
 }) {
   const Heading = `h${headingLevel}`;
@@ -19,6 +20,7 @@ export default function DashboardDisclosure({
       aria-label={ariaLabel}
       data-dashboard-section={dashboardSection}
       data-testid={testId}
+      open={defaultOpen || undefined}
     >
       <summary>
         <Heading className="dashboard-disclosure-title section-title">{title}</Heading>

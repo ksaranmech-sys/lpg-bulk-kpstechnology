@@ -36,6 +36,7 @@ test('createCustomer accepts a company name of letters and spaces', async () => 
   assert.equal(await run(rules.createCustomer, validCreate), null);
   assert.equal(await run(rules.createCustomer, { ...validCreate, gstRegistered: true }), null);
   assert.equal((await run(rules.createCustomer, { ...validCreate, gstRegistered: 'yes' }))?.field, 'gstRegistered');
+  assert.equal(await run(rules.createCustomer, { ...validCreate, proprietor: true, partnership: false }), null);
 });
 
 test('customer GST registration defaults to false and stores the selected value', () => {

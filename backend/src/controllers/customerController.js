@@ -9,14 +9,14 @@ const { pickCurrentDriver } = require('../utils/driverAssignment');
 const { withTyreExpenseNumbers } = require('../utils/vehicleTyres');
 
 // POST /api/v1/customers   (super_admin only - onboards a new customer/subgroup)
-// body: { companyName, mobileNumber, email, address, gstRegistered, adminUsername, adminPassword }
+// body: { companyName, mobileNumber, email, address, gstRegistered, proprietor, partnership, adminUsername, adminPassword }
 async function createCustomer(req, res) {
-  const { companyName, mobileNumber, email, address, gstRegistered, adminUsername, adminPassword } = req.body;
+  const { companyName, mobileNumber, email, address, gstRegistered, proprietor, partnership, adminUsername, adminPassword } = req.body;
   if (!companyName || !mobileNumber || !email || !adminUsername || !adminPassword) {
     return res.status(400).json({ error: 'companyName, mobileNumber, email, adminUsername, adminPassword are required' });
   }
 
-  const customer = await Customer.create({ companyName, mobileNumber, email, address, gstRegistered });
+  const customer = await Customer.create({ companyName, mobileNumber, email, address, gstRegistered, proprietor, partnership });
 
   const adminUser = new User({
     username: adminUsername,
@@ -97,6 +97,8 @@ async function updateCustomer(req, res) {
     address,
     isActive,
     gstRegistered,
+    proprietor,
+    partnership,
     adminUsername,
     adminPassword,
   } = req.body;
@@ -110,6 +112,8 @@ async function updateCustomer(req, res) {
   if (address !== undefined) customer.address = address.trim();
   if (typeof isActive === 'boolean') customer.isActive = isActive;
   if (typeof gstRegistered === 'boolean') customer.gstRegistered = gstRegistered;
+  if (typeof proprietor === 'boolean') customer.proprietor = proprietor;
+  if (typeof partnership === 'boolean') customer.partnership = partnership;
 
   const adminUser = await User.findOne({ customer: customerId, role: ROLES.CUSTOMER_ADMIN });
   if (!adminUser && (adminUsername || adminPassword)) {

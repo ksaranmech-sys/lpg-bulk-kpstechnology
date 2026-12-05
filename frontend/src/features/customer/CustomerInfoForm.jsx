@@ -10,6 +10,9 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
     address: '',
     adminUsername: '',
     adminPassword: '',
+    gstRegistered: false,
+    proprietor: false,
+    partnership: false,
   });
   const [customerEditError, setCustomerEditError] = useState('');
   const [customerEditSaving, setCustomerEditSaving] = useState(false);
@@ -25,6 +28,9 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
       address: data.customer?.address || '',
       adminUsername: adminUser?.username || '',
       adminPassword: '',
+      gstRegistered: Boolean(data.customer?.gstRegistered),
+      proprietor: Boolean(data.customer?.proprietor),
+      partnership: Boolean(data.customer?.partnership),
     });
     setCustomerEditChanged(false);
   }, [data]);
@@ -46,6 +52,9 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
         address: customerEditForm.address,
         adminUsername: customerEditForm.adminUsername,
         adminPassword: customerEditForm.adminPassword || undefined,
+        gstRegistered: customerEditForm.gstRegistered,
+        proprietor: customerEditForm.proprietor,
+        partnership: customerEditForm.partnership,
       };
       const res = await api.updateCustomer(customerId, payload);
       setData((current) => ({
@@ -94,6 +103,26 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
             <label>Admin Password</label>
             <input type="password" autoComplete="new-password" value={customerEditForm.adminPassword} onChange={(e) => updateCustomerEditField('adminPassword', e.target.value)} placeholder="Leave blank to keep current password" />
           </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 16 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input type="checkbox" checked={customerEditForm.gstRegistered} onChange={(e) => updateCustomerEditField('gstRegistered', e.target.checked)} aria-label="Company GST" />
+            Company(GST)
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input type="checkbox" checked={customerEditForm.proprietor} onChange={(e) => {
+              updateCustomerEditField('proprietor', e.target.checked);
+              if (e.target.checked) updateCustomerEditField('partnership', false);
+            }} aria-label="Proprietor" />
+            Proprietor
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input type="checkbox" checked={customerEditForm.partnership} onChange={(e) => {
+              updateCustomerEditField('partnership', e.target.checked);
+              if (e.target.checked) updateCustomerEditField('proprietor', false);
+            }} aria-label="Partnership" />
+            Partnership
+          </label>
         </div>
         {customerEditError && <div className="error-text">{customerEditError}</div>}
         {customerEditChanged && !customerEditSaving && (

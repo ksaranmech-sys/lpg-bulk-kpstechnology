@@ -219,11 +219,25 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
 }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.customer-business-types {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
 .admin-onboarding-credentials {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   align-items: end;
+}
+.admin-onboarding-gst {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
 }
 .admin-onboarding-gst label {
   display: flex;
@@ -1292,6 +1306,10 @@ tbody tr:hover { background: #f7fbfa; }
   color: #176f78;
   font-size: 11px;
   transition: transform 0.15s ease;
+}
+
+.superadmin-customer-section > summary::after {
+  display: none;
 }
 
 .dashboard-disclosure[open] > summary::after {

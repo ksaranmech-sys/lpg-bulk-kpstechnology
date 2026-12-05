@@ -4,9 +4,9 @@
 // Load leg belongs to the month of its Unloading date; a diverted trip's Divert leg belongs to
 // the month of its Divert (new unloading) date, so the two legs may be billed in different
 // months. Each row carries that leg's income:
-//   TDS    = Trip Income x 2%, unless an admin has saved a per-leg TDS override
-//   Diesel = (Trip Income - TDS) x 40%
-//   Amount = (Trip Income - TDS) x 60% - Shortage + Recovery adjustment
+//   Partnership TDS = Trip Income x 2%; Proprietor TDS = Trip Income x 1%
+//   Company(GST) IGST = Trip Income x 18%, shown separately (not deducted from the split)
+//   Diesel / Amount shares use income after TDS, or gross income for Company(GST)
 // An admin may override a leg's income KM; Trip Income is recalculated with that distance.
 // Shortage is weight loss above 40 kg times the configured Rs/Kg rate, reported only on the Load
 // leg to avoid double-counting diverted trips.
@@ -20,8 +20,13 @@ const dieselPrices = require('./dieselPrices');
 const { MONTHLY_INCOME_CUTOFF_DAY, MONTHLY_INCOME_HALF_MONTH_CORPORATIONS, MONTHLY_INCOME_HALF_MONTH_DAY } = require('../config/constants');
 
 const TDS_RATE = 0.02;
+const PROPRIETOR_TDS_RATE = 0.01;
+const IGST_RATE = 0.18;
 const DIESEL_SHARE = 0.4;
 const AMOUNT_SHARE = 0.6;
+const DEFAULT_TAX = { type: 'tds', label: 'TDS', rate: TDS_RATE, deductFromIncome: true };
+const PROPRIETOR_TAX = { type: 'tds', label: 'TDS', rate: PROPRIETOR_TDS_RATE, deductFromIncome: true };
+const COMPANY_GST_TAX = { type: 'igst', label: 'IGST', rate: IGST_RATE, deductFromIncome: false };
 const IST_OFFSET = '+05:30';
 const UNKNOWN_VEHICLE_CORPORATION = 'No vehicle corporation';
 const UNKNOWN_STATE = 'Unknown route';
@@ -60,16 +65,22 @@ function monthBounds(month) {
   return { start: new Date(`${month}-01T00:00:00${IST_OFFSET}`), end: new Date(`${next}-01T00:00:00${IST_OFFSET}`) };
 }
 
-function splitIncome(income, shortage = 0, recoveryExtra = 0, tdsOverride = null) {
+function taxConfigurationForCustomer(customer = {}) {
+  if (customer.gstRegistered) return COMPANY_GST_TAX;
+  if (customer.proprietor) return PROPRIETOR_TAX;
+  return DEFAULT_TAX;
+}
+
+function splitIncome(income, shortage = 0, recoveryExtra = 0, tdsOverride = null, tax = DEFAULT_TAX) {
   if (!Number.isFinite(income)) return { tds: null, diesel: null, amount: null };
-  const tds = Number.isFinite(tdsOverride) ? round2(tdsOverride) : round2(income * TDS_RATE);
-  const net = income - tds;
+  const taxAmount = Number.isFinite(tdsOverride) ? round2(tdsOverride) : round2(income * tax.rate);
+  const splitIncomeAmount = tax.deductFromIncome ? income - taxAmount : income;
   const shortageAmount = Number.isFinite(shortage) ? shortage : 0;
   const adjustment = Number.isFinite(recoveryExtra) ? recoveryExtra : 0;
   return {
-    tds,
-    diesel: round2(net * DIESEL_SHARE),
-    amount: round2(net * AMOUNT_SHARE - shortageAmount - adjustment),
+    tds: taxAmount,
+    diesel: round2(splitIncomeAmount * DIESEL_SHARE),
+    amount: round2(splitIncomeAmount * AMOUNT_SHARE - shortageAmount - adjustment),
   };
 }
 
@@ -152,7 +163,7 @@ function periodsFor(vehicleCorporation, month) {
 // One row per unloading of the trip: the Load leg (dated by Unloading date) and, for a diverted
 // trip, the Divert leg (dated by Divert date). Legs without their unloading date are not yet
 // billable and are skipped.
-function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId) {
+function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId, tax) {
   const vehicleCorporation = trip.vehicle?.corporation || null;
   const base = {
     tripId: String(trip._id),
@@ -200,7 +211,7 @@ function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId) {
       tripIncome: legIncome,
       shortage,
       recoveryExtra,
-      ...splitIncome(legIncome, shortage ?? 0, recoveryExtra, tdsOverride),
+      ...splitIncome(legIncome, shortage ?? 0, recoveryExtra, tdsOverride, tax),
       ...(Number.isFinite(tollFromDocument) ? { tollFromDocument } : {}),
     };
   };
@@ -221,8 +232,10 @@ function buildMonthlyIncome(trips, month, routeKmTable, {
   now,
   shortageRatePerKg,
   tollChargesByTripId,
+  customer,
 } = {}) {
   const calculationTime = now || new Date();
+  const tax = taxConfigurationForCustomer(customer);
   const options = {};
   if (getRateTable) options.getRateTable = getRateTable;
   options.now = calculationTime;
@@ -232,7 +245,8 @@ function buildMonthlyIncome(trips, month, routeKmTable, {
       trip,
       computeTripIncome(trip, routeKmTable, options),
       shortageRatePerKg,
-      tollChargesByTripId
+      tollChargesByTripId,
+      tax
     ))
     .filter((row) => row.month === month)
     .sort((a, b) => {
@@ -288,7 +302,15 @@ function buildMonthlyIncome(trips, month, routeKmTable, {
 
   return {
     month,
-    rates: { tds: TDS_RATE, diesel: DIESEL_SHARE, amount: AMOUNT_SHARE, shortagePerKg: shortageRatePerKg ?? null },
+    taxLabel: tax.label,
+    taxType: tax.type,
+    rates: {
+      tds: tax.type === 'tds' ? tax.rate : 0,
+      igst: tax.type === 'igst' ? tax.rate : 0,
+      diesel: DIESEL_SHARE,
+      amount: AMOUNT_SHARE,
+      shortagePerKg: shortageRatePerKg ?? null,
+    },
     cutoffDays: MONTHLY_INCOME_CUTOFF_DAY,
     halfMonthCorporations: MONTHLY_INCOME_HALF_MONTH_CORPORATIONS,
     halfMonthDay: MONTHLY_INCOME_HALF_MONTH_DAY,
@@ -322,6 +344,7 @@ module.exports = {
   defaultIncomeMonth,
   monthBounds,
   splitIncome,
+  taxConfigurationForCustomer,
   cutoffDayFor,
   billingMonthOf,
   billingPeriodOf,

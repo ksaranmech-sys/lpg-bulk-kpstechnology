@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext';
 export default function AdminOnboarding() {
   const { user } = useAuth();
   const [form, setForm] = useState({
-    companyName: '', mobileNumber: '', email: '', address: '', gstRegistered: false, adminUsername: '', adminPassword: '',
+    companyName: '', mobileNumber: '', email: '', address: '', gstRegistered: false, proprietor: false, partnership: false, adminUsername: '', adminPassword: '',
   });
   // Admin username follows the company name until the operator types their own.
   const [usernameEdited, setUsernameEdited] = useState(false);
@@ -70,8 +70,35 @@ export default function AdminOnboarding() {
                 type="checkbox"
                 checked={form.gstRegistered}
                 onChange={(e) => setForm((current) => ({ ...current, gstRegistered: e.target.checked }))}
+                aria-label="Company GST"
               />
-              GST Registered
+              Company(GST)
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={form.proprietor}
+                onChange={(e) => setForm((current) => ({
+                  ...current,
+                  proprietor: e.target.checked,
+                  partnership: e.target.checked ? false : current.partnership,
+                }))}
+                aria-label="Proprietor"
+              />
+              Proprietor
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={form.partnership}
+                onChange={(e) => setForm((current) => ({
+                  ...current,
+                  partnership: e.target.checked,
+                  proprietor: e.target.checked ? false : current.proprietor,
+                }))}
+                aria-label="Partnership"
+              />
+              Partnership
             </label>
           </div>
         </div>

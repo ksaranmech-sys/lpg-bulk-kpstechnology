@@ -58,6 +58,8 @@ export default function CustomerList({ user, customers, setCustomers }) {
           adminUsername: customer.adminUsername || '',
           adminPassword: '',
           gstRegistered: Boolean(customer.gstRegistered),
+          proprietor: Boolean(customer.proprietor),
+          partnership: Boolean(customer.partnership),
         }])
     ));
     setCustomerEditMode(true);
@@ -117,6 +119,7 @@ export default function CustomerList({ user, customers, setCustomers }) {
       title={`Customers (${customers.length})`}
       headingLevel={2}
       className="superadmin-customer-section"
+      defaultOpen
     >
       {customersLoading && <p>Loading customers...</p>}
       {customersError && <p className="error-text">{customersError}</p>}
@@ -181,16 +184,44 @@ export default function CustomerList({ user, customers, setCustomers }) {
                 onChange={(event) => updateCustomerDraft(customer._id, 'adminPassword', event.target.value)}
                 aria-label="Customer admin password"
               />
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(customerDrafts[customer._id]?.gstRegistered)}
-                  onChange={(event) => updateCustomerDraft(customer._id, 'gstRegistered', event.target.checked)}
-                  aria-label="GST Registered"
-                  style={{ width: 18, height: 18, margin: 0, padding: 0 }}
-                />
-                GST Registered
-              </label>
+              <div className="customer-business-types">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(customerDrafts[customer._id]?.gstRegistered)}
+                    onChange={(event) => updateCustomerDraft(customer._id, 'gstRegistered', event.target.checked)}
+                    aria-label="Company GST"
+                    style={{ width: 18, height: 18, margin: 0, padding: 0 }}
+                  />
+                  Company(GST)
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(customerDrafts[customer._id]?.proprietor)}
+                    onChange={(event) => {
+                      updateCustomerDraft(customer._id, 'proprietor', event.target.checked);
+                      if (event.target.checked) updateCustomerDraft(customer._id, 'partnership', false);
+                    }}
+                    aria-label="Proprietor"
+                    style={{ width: 18, height: 18, margin: 0, padding: 0 }}
+                  />
+                  Proprietor
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(customerDrafts[customer._id]?.partnership)}
+                    onChange={(event) => {
+                      updateCustomerDraft(customer._id, 'partnership', event.target.checked);
+                      if (event.target.checked) updateCustomerDraft(customer._id, 'proprietor', false);
+                    }}
+                    aria-label="Partnership"
+                    style={{ width: 18, height: 18, margin: 0, padding: 0 }}
+                  />
+                  Partnership
+                </label>
+              </div>
             </div>
           ) : (
             <>

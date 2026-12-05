@@ -13,6 +13,8 @@ const customerSchema = new mongoose.Schema(
     email: { type: String, required: true, trim: true, lowercase: true },
     address: { type: String, trim: true },
     gstRegistered: { type: Boolean, default: false },
+    proprietor: { type: Boolean, default: false },
+    partnership: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

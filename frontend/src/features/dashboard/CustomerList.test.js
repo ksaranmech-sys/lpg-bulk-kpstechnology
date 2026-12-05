@@ -48,13 +48,15 @@ test('super admins can edit customer address, admin login, and GST status', asyn
   ));
   await act(async () => {});
 
+  expect(container.querySelector('.superadmin-customer-section').open).toBe(true);
+
   await act(async () => container.querySelector('[aria-label="Select Alpha Gas"]').click());
   await act(async () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Edit selected').click());
 
   expect(container.querySelector('[aria-label="Customer address"]').value).toBe('Old Address');
   expect(container.querySelector('[aria-label="Customer admin username"]').value).toBe('alphaadmin');
   expect(container.querySelector('[aria-label="Customer admin password"]').type).toBe('password');
-  const gstCheckbox = container.querySelector('[aria-label="GST Registered"]');
+  const gstCheckbox = container.querySelector('[aria-label="Company GST"]');
   expect(gstCheckbox.checked).toBe(false);
 
   await act(async () => {

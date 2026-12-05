@@ -1,7 +1,44 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Trip = require('../src/models/Trip');
-const { updateCustomerMonthlyIncomeRow } = require('../src/controllers/incomeController');
+const Customer = require('../src/models/Customer');
+const { getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow } = require('../src/controllers/incomeController');
+
+test('monthly income uses the customer GST type to return IGST rules', async () => {
+  const originalTripFind = Trip.find;
+  const originalCustomerFindById = Customer.findById;
+  Trip.find = (filter) => {
+    assert.equal(filter.customer, 'customer-1');
+    return {
+      populate() { return this; },
+      lean: async () => [],
+    };
+  };
+  Customer.findById = (customerId) => {
+    assert.equal(customerId, 'customer-1');
+    return { lean: async () => ({ gstRegistered: true, proprietor: false, partnership: false }) };
+  };
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; },
+  };
+
+  try {
+    await getCustomerMonthlyIncome({
+      params: { customerId: 'customer-1' },
+      query: { month: '2026-09' },
+    }, response);
+  } finally {
+    Trip.find = originalTripFind;
+    Customer.findById = originalCustomerFindById;
+  }
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.taxLabel, 'IGST');
+  assert.equal(response.body.rates.tds, 0);
+  assert.equal(response.body.rates.igst, 0.18);
+});
 
 test('monthly income edits update trip weight and per-leg overrides', async () => {
   const originalFindOne = Trip.findOne;
