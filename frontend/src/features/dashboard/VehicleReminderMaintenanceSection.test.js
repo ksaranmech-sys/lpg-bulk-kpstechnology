@@ -10,6 +10,14 @@ jest.mock('./VehicleMaintenanceSection', () => ({ vehicles, selectedVehicleId })
   <div>Maintenance for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
 ));
 
+jest.mock('../driver/VehicleWarrantyDetails', () => ({ vehicle }) => (
+  <div>Warranty for {vehicle?.vehicleNumber}</div>
+));
+
+jest.mock('../driver/VehicleTyreDetails', () => ({ vehicle }) => (
+  <div>Tyres for {vehicle?.vehicleNumber}</div>
+));
+
 test('uses one vehicle selector for reminders and maintenance', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const vehicles = [
@@ -33,6 +41,18 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
   expect(container.querySelectorAll('select')).toHaveLength(1);
   expect(container.textContent).toContain('Reminder for KA01AB1234');
   expect(container.textContent).toContain('Maintenance for KA01AB1234');
+  expect(container.textContent).toContain('Warranty for KA01AB1234');
+  expect(container.textContent).toContain('Tyres for KA01AB1234');
+  const content = container.querySelector('details > .dashboard-disclosure-content');
+  const sections = Array.from(content.children)
+    .filter((child) => child.tagName === 'DETAILS')
+    .map((section) => section.querySelector(':scope > summary').textContent.trim());
+  expect(sections).toEqual([
+    'Reminder / Expiry Dates',
+    'Vehicle Maintenance',
+    'Warranty Details',
+    'Tyre Details',
+  ]);
 
   await act(async () => {
     const select = container.querySelector('#reminder-maintenance-vehicle');
@@ -42,6 +62,8 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
 
   expect(container.textContent).toContain('Reminder for KA02CD5678');
   expect(container.textContent).toContain('Maintenance for KA02CD5678');
+  expect(container.textContent).toContain('Warranty for KA02CD5678');
+  expect(container.textContent).toContain('Tyres for KA02CD5678');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

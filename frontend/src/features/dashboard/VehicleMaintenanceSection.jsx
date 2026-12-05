@@ -9,6 +9,7 @@ export default function VehicleMaintenanceSection({
   onSelectedVehicleId,
   hideVehicleSelector = false,
   hideHeading = false,
+  hideWarrantyAndTyres = false,
 }) {
   const [internalVehicleId, setInternalVehicleId] = useState('');
   const selectedVehicleId = controlledVehicleId ?? internalVehicleId;
@@ -56,6 +57,7 @@ export default function VehicleMaintenanceSection({
             key={selectedVehicle?._id || 'no-vehicle'}
             vehicle={selectedVehicle}
             onVehicleUpdated={onVehicleUpdated}
+            hideWarrantyAndTyres={hideWarrantyAndTyres}
           />
         </>
       )}

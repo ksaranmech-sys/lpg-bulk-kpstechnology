@@ -46,7 +46,7 @@ function usedKm(component, currentOdometer) {
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
-export default function VehicleMaintenance({ vehicle, onVehicleUpdated }) {
+export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarrantyAndTyres = false }) {
   const [components, setComponents] = useState(() => maintenanceRows(vehicle?.maintenanceComponents));
   const [newComponentName, setNewComponentName] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -249,11 +249,15 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated }) {
       </form>
       {error && <p className="error-text" role="alert">{error}</p>}
       {message && <p role="status" style={{ color: '#2f855a' }}>{message}</p>}
-      <VehicleWarrantyDetails vehicle={vehicle} onVehicleUpdated={onVehicleUpdated} />
-      <h4 style={{ margin: '20px 0 8px', color: 'var(--green-900)' }}>Tyre Details</h4>
-      <div>
-        <VehicleTyreDetails vehicle={vehicle} />
-      </div>
+      {!hideWarrantyAndTyres && (
+        <>
+          <VehicleWarrantyDetails vehicle={vehicle} onVehicleUpdated={onVehicleUpdated} />
+          <h4 style={{ margin: '20px 0 8px', color: 'var(--green-900)' }}>Tyre Details</h4>
+          <div>
+            <VehicleTyreDetails vehicle={vehicle} />
+          </div>
+        </>
+      )}
     </section>
   );
 }

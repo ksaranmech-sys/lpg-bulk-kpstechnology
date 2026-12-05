@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
+import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
+import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
 
 export default function VehicleReminderMaintenanceSection({
@@ -18,6 +20,8 @@ export default function VehicleReminderMaintenanceSection({
         : vehicles[0]?._id || ''
     ));
   }, [vehicles]);
+
+  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(selectedVehicleId));
 
   if (loading) return (
     <DashboardDisclosure
@@ -81,7 +85,24 @@ export default function VehicleReminderMaintenanceSection({
           onSelectedVehicleId={setSelectedVehicleId}
           hideVehicleSelector
           hideHeading
+          hideWarrantyAndTyres
         />
+      </DashboardDisclosure>
+
+      <DashboardDisclosure
+        title="Warranty Details"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
+      </DashboardDisclosure>
+
+      <DashboardDisclosure
+        title="Tyre Details"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleTyreDetails vehicle={selectedVehicle} />
       </DashboardDisclosure>
     </DashboardDisclosure>
   );
