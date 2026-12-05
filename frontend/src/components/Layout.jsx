@@ -42,19 +42,16 @@ export default function Layout({ children, reminders = [] }) {
     <div className="app-shell">
       <div className="topbar">
         {user ? (
-          <span className="topbar-user-name">
-            {user.displayName || user.name || user.username}
-            <small className="topbar-user-role">({user.role})</small>
-          </span>
+          <span className="topbar-user-name">{user.displayName || user.name || user.username}</span>
         ) : (
           <Link to="/" className="topbar-brand">
-            <h1>KPS Technology — Fleet Management</h1>
+            <h1>Developed by KPS Technology</h1>
           </Link>
         )}
         <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {user && (
             <Link to="/" className="topbar-site-title">
-              KPS Technology — Fleet Management
+              Developed by KPS Technology
             </Link>
           )}
           {user && <ReminderCenter reminders={reminders} />}

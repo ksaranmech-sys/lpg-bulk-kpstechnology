@@ -47,7 +47,6 @@ body {
 .topbar > div { flex-wrap: wrap; justify-content: flex-end; }
 .topbar-brand { color: white; text-decoration: none; }
 .topbar .topbar-user-name { color: white; font-size: 22px; line-height: 1.2; font-weight: 700; }
-.topbar-user-role { color: rgba(255, 255, 255, 0.78); font-size: 12px; font-weight: 500; }
 .topbar-site-title { color: rgba(255, 255, 255, 0.82); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .topbar-site-title:hover { color: white; text-decoration: underline; }
 

@@ -27,10 +27,10 @@ test('shows the larger user name on the left and smaller site title with the act
 
   const topbar = container.querySelector('.topbar');
   expect(topbar.firstElementChild.className).toBe('topbar-user-name');
-  expect(topbar.firstElementChild.textContent).toContain('KPS Transports Admin');
-  expect(topbar.querySelector('.topbar-user-role').textContent).toBe('(customer_admin)');
+  expect(topbar.firstElementChild.textContent).toBe('KPS Transports Admin');
+  expect(topbar.textContent).not.toContain('customer_admin');
   expect(topbar.querySelector('.topbar-actions .topbar-site-title').textContent)
-    .toBe('KPS Technology — Fleet Management');
+    .toBe('Developed by KPS Technology');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
