@@ -70,7 +70,7 @@ export default function ReminderCenter({ reminders = [] }) {
             )}
             {documentReminders.length > 0 && (
               <>
-                <p style={{ color: '#555' }}>These vehicle documents are expired or expiring within 7 days:</p>
+                <p style={{ color: '#555' }}>These vehicle documents are expired or expire in less than 30 days:</p>
                 <ul style={{ margin: '0 0 20px', paddingLeft: 20 }}>
                   {documentReminders.map((reminder) => (
                     <li key={reminder.key} style={{ marginBottom: 8 }}>

@@ -48,3 +48,19 @@ test('alerts only below the reminder threshold and keeps overdue components in t
     overdue: true,
   });
 });
+
+test('does not alert at the exact reminder threshold, including when both values are zero', () => {
+  const vehicle = {
+    _id: 'vehicle-1',
+    vehicleNumber: 'KA01AB1234',
+    lastKnownOdometer: 1000,
+    maintenanceComponents: [{
+      name: 'Engine Oil',
+      startingOdometerKm: 1000,
+      expectedKm: 0,
+      reminderKm: 0,
+    }],
+  };
+
+  expect(getMaintenanceReminderAlerts([vehicle])).toEqual([]);
+});

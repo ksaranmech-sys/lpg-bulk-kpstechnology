@@ -1,5 +1,11 @@
 import { getVehicleReminderItems } from './getVehicleReminderItems';
 
+function dateOffsetByDays(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 const vehicles = [{
   _id: 'vehicle-1',
   vehicleNumber: 'KA01AB1234',
@@ -30,6 +36,20 @@ test('combines expiring document and maintenance reminders for the reminder cent
     itemName: 'Engine Oil',
     statusText: 'Due in 499 km',
   });
+});
+
+test('includes expired documents and those expiring in under 30 days, but excludes day 30', () => {
+  const reminders = getVehicleReminderItems([{
+    _id: 'vehicle-3',
+    vehicleNumber: 'KA03EF9012',
+    documentReminders: {
+      expired: { label: 'Expired Permit', expiryDate: dateOffsetByDays(-1) },
+      in29Days: { label: 'Permit', expiryDate: dateOffsetByDays(29) },
+      in30Days: { label: 'Insurance', expiryDate: dateOffsetByDays(30) },
+    },
+  }], { includeMaintenanceReminders: false });
+
+  expect(reminders.map((reminder) => reminder.itemName)).toEqual(['Expired Permit', 'Permit']);
 });
 
 test('can exclude document reminders when the current view only exposes maintenance alerts', () => {

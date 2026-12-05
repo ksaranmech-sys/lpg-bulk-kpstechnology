@@ -17,7 +17,7 @@ export function getMaintenanceReminderAlerts(vehicles = []) {
       ) return [];
 
       const remainingKm = expectedKm - (currentOdometer - startingOdometer);
-      if (remainingKm > 0 && remainingKm >= reminderKm) return [];
+      if (remainingKm >= reminderKm) return [];
       return [{
         key: `${vehicle._id}-${component.name}`,
         vehicleNumber: vehicle.vehicleNumber,
