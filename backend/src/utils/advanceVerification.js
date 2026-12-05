@@ -384,6 +384,53 @@ function parseTollReaderPdfRecords(lines) {
   return records;
 }
 
+function parseHpclFastagPdfRecords(lines) {
+  const rowStarts = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const candidate = lines.slice(index, index + 3).join('').replace(/\s+/g, '');
+    const vehicleMatch = candidate.match(/^([A-Z]{2}\d{2}[A-Z]{1,3}\d{4})/i);
+    if (vehicleMatch) {
+      rowStarts.push({ index, vehicleNumber: vehicleMatch[1].toUpperCase() });
+    }
+  }
+
+  const records = [];
+  rowStarts.forEach((start, rowIndex) => {
+    const end = rowStarts[rowIndex + 1]?.index ?? lines.length;
+    const rowLines = lines.slice(start.index, end);
+    const activityLineIndex = rowLines.findIndex((line) => /\bPool\s+to\s+Tag\b/i.test(line));
+    if (activityLineIndex < 0) return;
+
+    const rowText = rowLines.join(' ')
+      .replace(/(\d{1,2}[-/.]\d{1,2}[-/.]\d)\s+(\d{3})/g, '$1$2')
+      .replace(/(\d{1,2}:\d)\s+(\d:\d{2})/g, '$1$2');
+    const travelDateTime = rowText.match(
+      /\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s+\d{1,2}:\d{2}:\d{2}/
+    )?.[0];
+    const date = travelDateTime ? parseTollDate(travelDateTime) : null;
+    if (!date) {
+      throw new Error(`HPCL Fastag PDF row ${start.index + 1} needs a Travel date and time.`);
+    }
+
+    const balanceLines = rowLines.slice(activityLineIndex, activityLineIndex + 3).join(' ');
+    const activityIndex = balanceLines.search(/\bPool\s+to\s+Tag\b/i);
+    const balanceText = balanceLines.slice(activityIndex).replace(/\bPool\s+to\s+Tag\b/i, '');
+    const balances = [...balanceText.matchAll(/-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g)];
+    if (balances.length < 4) {
+      throw new Error(`HPCL Fastag PDF row ${start.index + 1} needs a Closing TAG Balance value.`);
+    }
+
+    records.push({
+      date,
+      amount: parseAmount(balances[3][0], `HPCL Fastag PDF row ${start.index + 1}`),
+      vehicleNumber: start.vehicleNumber,
+    });
+  });
+
+  if (!records.length) throw new Error('No dated Pool to Tag toll records were found in the PDF.');
+  return records;
+}
+
 async function parsePdfRecords(
   buffer,
   targetVehicleNumber,
@@ -401,6 +448,14 @@ async function parsePdfRecords(
 
   const lines = String(text || '').replace(/\u00a0/g, ' ').split(/\r?\n/);
   const normalizedHeaders = normalizeHeader(lines.slice(0, 40).join(' '));
+  if (
+    includeTollHeaders
+    && normalizedHeaders.includes('traveldate')
+    && normalizedHeaders.includes('closingtagbalance')
+    && normalizedHeaders.includes('activity')
+  ) {
+    return parseHpclFastagPdfRecords(lines);
+  }
   const hasDateHeader = normalizedHeaders.includes('date')
     || (includeTollHeaders && (
       normalizedHeaders.includes('tollreadertime')

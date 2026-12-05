@@ -96,7 +96,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 4);
+  assert.equal(savedUpload.tollRecordsParserVersion, 5);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -322,7 +322,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 4);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 5);
   assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-26T20:28:26.000Z');
   assert.equal(legacyUpload.tollRecords[0].amount, 295);
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-26T20:28:26.000Z');
@@ -419,6 +419,60 @@ test('parses toll-specific headers from Excel and selectable-text PDF documents'
     amount: 80.25,
     vehicleNumber: 'KA02CD5678',
   }]);
+});
+
+test('uses HPCL Fastag Travel date/time and Closing TAG Balance for Pool to Tag rows', async () => {
+  const pdf = await pdfBuffer([
+    'STATEMENT OF ACCOUNT',
+    'Consolidated Transaction Details',
+    'Vehicle Number Travel date time Processed date time Activity Pool Dr/Cr Tag Dr/Cr Closing Pool Balance Closing TAG Balance (Rs)',
+    'KA01AG',
+    '9418',
+    '30-11-2',
+    '026 07:2',
+    '6:23',
+    '30-11-2',
+    '026 07:2',
+    '6:56',
+    '007420635',
+    '220_045001',
+    'Guduru Toll Plaza 045001 Toll -585.00 0.00',
+    'KA01AG',
+    '9418',
+    '30-11-2',
+    '026 07:2',
+    '6:23',
+    '30-11-2',
+    '026 07:2',
+    '6:55',
+    '007420635',
+    '220_045001_AUTOPAY',
+    'Guduru Toll Plaza 045001 Pool to Tag -585.00 +585.00 4909.60 585.00',
+    'KA01AG',
+    '9418',
+    '29-11-2',
+    '026 21:0',
+    '3:33',
+    '29-11-2',
+    '026 21:0',
+    '4:07',
+    '213888090',
+    '000407768_350032_AUTOPAY',
+    'Komalla Fee Plaza 350032 Pool to Tag -380.00 +380.00 6179.60 380.00',
+  ]);
+
+  assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [
+    {
+      date: new Date('2026-11-30T01:56:23.000Z'),
+      amount: 585,
+      vehicleNumber: 'KA01AG9418',
+    },
+    {
+      date: new Date('2026-11-29T15:33:33.000Z'),
+      amount: 380,
+      vehicleNumber: 'KA01AG9418',
+    },
+  ]);
 });
 
 test('parses all multi-line Toll Reader PDF rows by Toll Reader Time, not file order', async () => {

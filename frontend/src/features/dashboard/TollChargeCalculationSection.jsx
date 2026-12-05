@@ -282,6 +282,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           <small>
             Include a Toll Reader Time, transaction date, or Txn Time and an Amount, Debit, or Toll Amount/Charge column.
             If both Toll Reader Time and Txn Time are present, Toll Reader Time is used; rows need not be chronological.
+            HPCL Fastag statements use Travel date/time and Closing TAG Balance, importing Pool to Tag rows only.
             Vehicle Number is optional; rows without one stay assigned to the vehicle selected at upload.
             Timestamps without a timezone are interpreted as IST.
             PDFs must contain selectable text.
