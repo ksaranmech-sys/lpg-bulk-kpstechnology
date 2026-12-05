@@ -29,6 +29,9 @@ body {
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1500;
   background: linear-gradient(115deg, #183b4b, #176f78);
   color: white;
   padding: 16px clamp(18px, 4vw, 48px);
