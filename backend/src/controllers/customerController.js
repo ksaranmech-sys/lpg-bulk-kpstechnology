@@ -15,6 +15,9 @@ async function createCustomer(req, res) {
   if (!companyName || !mobileNumber || !email || !adminUsername || !adminPassword) {
     return res.status(400).json({ error: 'companyName, mobileNumber, email, adminUsername, adminPassword are required' });
   }
+  if ([gstRegistered, proprietor, partnership].filter((selected) => selected === true).length > 1) {
+    return res.status(400).json({ error: 'Only one of Company(GST), Proprietor, or Partnership can be selected' });
+  }
 
   const customer = await Customer.create({ companyName, mobileNumber, email, address, gstRegistered, proprietor, partnership });
 
@@ -105,15 +108,36 @@ async function updateCustomer(req, res) {
 
   const customer = await Customer.findById(customerId);
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
+  if ([gstRegistered, proprietor, partnership].filter((selected) => selected === true).length > 1) {
+    return res.status(400).json({ error: 'Only one of Company(GST), Proprietor, or Partnership can be selected' });
+  }
 
   if (companyName) customer.companyName = companyName.trim();
   if (mobileNumber) customer.mobileNumber = mobileNumber.trim();
   if (email) customer.email = email.trim().toLowerCase();
   if (address !== undefined) customer.address = address.trim();
   if (typeof isActive === 'boolean') customer.isActive = isActive;
-  if (typeof gstRegistered === 'boolean') customer.gstRegistered = gstRegistered;
-  if (typeof proprietor === 'boolean') customer.proprietor = proprietor;
-  if (typeof partnership === 'boolean') customer.partnership = partnership;
+  const selectedBusinessType = [
+    ['gstRegistered', gstRegistered],
+    ['proprietor', proprietor],
+    ['partnership', partnership],
+  ].find(([, selected]) => selected === true)?.[0];
+  if (selectedBusinessType) {
+    customer.gstRegistered = selectedBusinessType === 'gstRegistered';
+    customer.proprietor = selectedBusinessType === 'proprietor';
+    customer.partnership = selectedBusinessType === 'partnership';
+  } else {
+    if (typeof gstRegistered === 'boolean') customer.gstRegistered = gstRegistered;
+    if (typeof proprietor === 'boolean') customer.proprietor = proprietor;
+    if (typeof partnership === 'boolean') customer.partnership = partnership;
+
+    if (customer.gstRegistered) {
+      customer.proprietor = false;
+      customer.partnership = false;
+    } else if (customer.proprietor) {
+      customer.partnership = false;
+    }
+  }
 
   const adminUser = await User.findOne({ customer: customerId, role: ROLES.CUSTOMER_ADMIN });
   if (!adminUser && (adminUsername || adminPassword)) {

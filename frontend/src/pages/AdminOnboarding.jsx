@@ -18,6 +18,15 @@ export default function AdminOnboarding() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
+  function updateBusinessType(field, selected) {
+    setForm((current) => ({
+      ...current,
+      gstRegistered: field === 'gstRegistered' ? selected : selected ? false : current.gstRegistered,
+      proprietor: field === 'proprietor' ? selected : selected ? false : current.proprietor,
+      partnership: field === 'partnership' ? selected : selected ? false : current.partnership,
+    }));
+  }
+
   if (user?.role !== 'super_admin') {
     return <Layout><p>You do not have access to this page.</p></Layout>;
   }
@@ -69,7 +78,7 @@ export default function AdminOnboarding() {
               <input
                 type="checkbox"
                 checked={form.gstRegistered}
-                onChange={(e) => setForm((current) => ({ ...current, gstRegistered: e.target.checked }))}
+                onChange={(e) => updateBusinessType('gstRegistered', e.target.checked)}
                 aria-label="Company GST"
               />
               Company(GST)
@@ -78,11 +87,7 @@ export default function AdminOnboarding() {
               <input
                 type="checkbox"
                 checked={form.proprietor}
-                onChange={(e) => setForm((current) => ({
-                  ...current,
-                  proprietor: e.target.checked,
-                  partnership: e.target.checked ? false : current.partnership,
-                }))}
+                onChange={(e) => updateBusinessType('proprietor', e.target.checked)}
                 aria-label="Proprietor"
               />
               Proprietor
@@ -91,11 +96,7 @@ export default function AdminOnboarding() {
               <input
                 type="checkbox"
                 checked={form.partnership}
-                onChange={(e) => setForm((current) => ({
-                  ...current,
-                  partnership: e.target.checked,
-                  proprietor: e.target.checked ? false : current.proprietor,
-                }))}
+                onChange={(e) => updateBusinessType('partnership', e.target.checked)}
                 aria-label="Partnership"
               />
               Partnership

@@ -50,17 +50,22 @@ export default function CustomerList({ user, customers, setCustomers }) {
     setCustomerDrafts(Object.fromEntries(
       customers
         .filter((customer) => selectedCustomers.includes(customer._id))
-        .map((customer) => [customer._id, {
-          companyName: customer.companyName || '',
-          email: customer.email || '',
-          mobileNumber: customer.mobileNumber || '',
-          address: customer.address || '',
-          adminUsername: customer.adminUsername || '',
-          adminPassword: '',
-          gstRegistered: Boolean(customer.gstRegistered),
-          proprietor: Boolean(customer.proprietor),
-          partnership: Boolean(customer.partnership),
-        }])
+        .map((customer) => {
+          const gstRegistered = Boolean(customer.gstRegistered);
+          const proprietor = !gstRegistered && Boolean(customer.proprietor);
+          const partnership = !gstRegistered && !proprietor && Boolean(customer.partnership);
+          return [customer._id, {
+            companyName: customer.companyName || '',
+            email: customer.email || '',
+            mobileNumber: customer.mobileNumber || '',
+            address: customer.address || '',
+            adminUsername: customer.adminUsername || '',
+            adminPassword: '',
+            gstRegistered,
+            proprietor,
+            partnership,
+          }];
+        })
     ));
     setCustomerEditMode(true);
   }
@@ -70,6 +75,21 @@ export default function CustomerList({ user, customers, setCustomers }) {
       ...current,
       [customerId]: { ...current[customerId], [field]: value },
     }));
+  }
+
+  function updateCustomerBusinessType(customerId, field, selected) {
+    setCustomerDrafts((current) => {
+      const draft = current[customerId] || {};
+      return {
+        ...current,
+        [customerId]: {
+          ...draft,
+          gstRegistered: field === 'gstRegistered' ? selected : selected ? false : draft.gstRegistered,
+          proprietor: field === 'proprietor' ? selected : selected ? false : draft.proprietor,
+          partnership: field === 'partnership' ? selected : selected ? false : draft.partnership,
+        },
+      };
+    });
   }
 
   async function saveCustomerChanges() {
@@ -189,7 +209,7 @@ export default function CustomerList({ user, customers, setCustomers }) {
                   <input
                     type="checkbox"
                     checked={Boolean(customerDrafts[customer._id]?.gstRegistered)}
-                    onChange={(event) => updateCustomerDraft(customer._id, 'gstRegistered', event.target.checked)}
+                    onChange={(event) => updateCustomerBusinessType(customer._id, 'gstRegistered', event.target.checked)}
                     aria-label="Company GST"
                     style={{ width: 18, height: 18, margin: 0, padding: 0 }}
                   />
@@ -199,10 +219,7 @@ export default function CustomerList({ user, customers, setCustomers }) {
                   <input
                     type="checkbox"
                     checked={Boolean(customerDrafts[customer._id]?.proprietor)}
-                    onChange={(event) => {
-                      updateCustomerDraft(customer._id, 'proprietor', event.target.checked);
-                      if (event.target.checked) updateCustomerDraft(customer._id, 'partnership', false);
-                    }}
+                    onChange={(event) => updateCustomerBusinessType(customer._id, 'proprietor', event.target.checked)}
                     aria-label="Proprietor"
                     style={{ width: 18, height: 18, margin: 0, padding: 0 }}
                   />
@@ -212,10 +229,7 @@ export default function CustomerList({ user, customers, setCustomers }) {
                   <input
                     type="checkbox"
                     checked={Boolean(customerDrafts[customer._id]?.partnership)}
-                    onChange={(event) => {
-                      updateCustomerDraft(customer._id, 'partnership', event.target.checked);
-                      if (event.target.checked) updateCustomerDraft(customer._id, 'proprietor', false);
-                    }}
+                    onChange={(event) => updateCustomerBusinessType(customer._id, 'partnership', event.target.checked)}
                     aria-label="Partnership"
                     style={{ width: 18, height: 18, margin: 0, padding: 0 }}
                   />

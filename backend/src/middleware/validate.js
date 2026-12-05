@@ -36,6 +36,11 @@ const mobileNumber = (field, optional = false) => {
   const chain = optional ? body(field).optional({ values: 'falsy' }) : body(field);
   return chain.isString().trim().matches(/^\d{10}$/).withMessage(`${field} must contain exactly 10 digits`);
 };
+const oneCustomerBusinessType = body().custom((_, { req }) => (
+  ['gstRegistered', 'proprietor', 'partnership']
+    .filter((field) => req.body?.[field] === true)
+    .length <= 1
+)).withMessage('Only one of Company(GST), Proprietor, or Partnership can be selected');
 const companyName = (field = 'companyName', optional = false) => {
   const chain = optional ? body(field).optional({ values: 'falsy' }) : body(field);
   return chain.isString().trim().notEmpty().withMessage(`${field} is required`)
@@ -123,6 +128,7 @@ const rules = {
     body('gstRegistered').optional().isBoolean().withMessage('gstRegistered must be a boolean'),
     body('proprietor').optional().isBoolean().withMessage('proprietor must be a boolean'),
     body('partnership').optional().isBoolean().withMessage('partnership must be a boolean'),
+    oneCustomerBusinessType,
     username('adminUsername'),
     password('adminPassword'),
   ]),
@@ -135,6 +141,7 @@ const rules = {
     body('gstRegistered').optional().isBoolean().withMessage('gstRegistered must be a boolean'),
     body('proprietor').optional().isBoolean().withMessage('proprietor must be a boolean'),
     body('partnership').optional().isBoolean().withMessage('partnership must be a boolean'),
+    oneCustomerBusinessType,
     username('adminUsername', true),
     body('adminPassword').optional({ values: 'falsy' }).isString().isLength({ min: 6, max: 128 }).withMessage('adminPassword must be 6-128 characters'),
   ]),

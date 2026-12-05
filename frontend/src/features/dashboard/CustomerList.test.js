@@ -18,7 +18,9 @@ const customer = {
   mobileNumber: '9876543210',
   address: 'Old Address',
   adminUsername: 'alphaadmin',
-  gstRegistered: false,
+  gstRegistered: true,
+  proprietor: true,
+  partnership: false,
   isActive: true,
 };
 
@@ -57,13 +59,25 @@ test('super admins can edit customer address, admin login, and GST status', asyn
   expect(container.querySelector('[aria-label="Customer admin username"]').value).toBe('alphaadmin');
   expect(container.querySelector('[aria-label="Customer admin password"]').type).toBe('password');
   const gstCheckbox = container.querySelector('[aria-label="Company GST"]');
+  const proprietorCheckbox = container.querySelector('[aria-label="Proprietor"]');
+  const partnershipCheckbox = container.querySelector('[aria-label="Partnership"]');
+  expect(gstCheckbox.checked).toBe(true);
+  expect(proprietorCheckbox.checked).toBe(false);
+
+  await act(async () => proprietorCheckbox.click());
   expect(gstCheckbox.checked).toBe(false);
+  expect(proprietorCheckbox.checked).toBe(true);
+  await act(async () => partnershipCheckbox.click());
+  expect(proprietorCheckbox.checked).toBe(false);
+  expect(partnershipCheckbox.checked).toBe(true);
+  await act(async () => gstCheckbox.click());
+  expect(gstCheckbox.checked).toBe(true);
+  expect(partnershipCheckbox.checked).toBe(false);
 
   await act(async () => {
     setInputValue(container.querySelector('[aria-label="Customer address"]'), 'New Address');
     setInputValue(container.querySelector('[aria-label="Customer admin username"]'), 'newadmin');
     setInputValue(container.querySelector('[aria-label="Customer admin password"]'), 'newpass123');
-    gstCheckbox.click();
   });
   await act(async () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Save changes').click());
   await act(async () => {});

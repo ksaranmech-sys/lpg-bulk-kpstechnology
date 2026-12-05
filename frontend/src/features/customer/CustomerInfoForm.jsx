@@ -21,6 +21,8 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
   useEffect(() => {
     if (!data) return;
     const adminUser = data.users?.find((user) => user.role === 'customer_admin');
+    const gstRegistered = Boolean(data.customer?.gstRegistered);
+    const proprietor = !gstRegistered && Boolean(data.customer?.proprietor);
     setCustomerEditForm({
       companyName: data.customer?.companyName || '',
       email: data.customer?.email || '',
@@ -28,15 +30,25 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
       address: data.customer?.address || '',
       adminUsername: adminUser?.username || '',
       adminPassword: '',
-      gstRegistered: Boolean(data.customer?.gstRegistered),
-      proprietor: Boolean(data.customer?.proprietor),
-      partnership: Boolean(data.customer?.partnership),
+      gstRegistered,
+      proprietor,
+      partnership: !gstRegistered && !proprietor && Boolean(data.customer?.partnership),
     });
     setCustomerEditChanged(false);
   }, [data]);
 
   function updateCustomerEditField(field, value) {
     setCustomerEditForm((current) => ({ ...current, [field]: value }));
+    setCustomerEditChanged(true);
+  }
+
+  function updateCustomerBusinessType(field, selected) {
+    setCustomerEditForm((current) => ({
+      ...current,
+      gstRegistered: field === 'gstRegistered' ? selected : selected ? false : current.gstRegistered,
+      proprietor: field === 'proprietor' ? selected : selected ? false : current.proprietor,
+      partnership: field === 'partnership' ? selected : selected ? false : current.partnership,
+    }));
     setCustomerEditChanged(true);
   }
 
@@ -106,21 +118,15 @@ export default function CustomerInfoForm({ customerId, data, setData }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 16 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input type="checkbox" checked={customerEditForm.gstRegistered} onChange={(e) => updateCustomerEditField('gstRegistered', e.target.checked)} aria-label="Company GST" />
+            <input type="checkbox" checked={customerEditForm.gstRegistered} onChange={(e) => updateCustomerBusinessType('gstRegistered', e.target.checked)} aria-label="Company GST" />
             Company(GST)
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input type="checkbox" checked={customerEditForm.proprietor} onChange={(e) => {
-              updateCustomerEditField('proprietor', e.target.checked);
-              if (e.target.checked) updateCustomerEditField('partnership', false);
-            }} aria-label="Proprietor" />
+            <input type="checkbox" checked={customerEditForm.proprietor} onChange={(e) => updateCustomerBusinessType('proprietor', e.target.checked)} aria-label="Proprietor" />
             Proprietor
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input type="checkbox" checked={customerEditForm.partnership} onChange={(e) => {
-              updateCustomerEditField('partnership', e.target.checked);
-              if (e.target.checked) updateCustomerEditField('proprietor', false);
-            }} aria-label="Partnership" />
+            <input type="checkbox" checked={customerEditForm.partnership} onChange={(e) => updateCustomerBusinessType('partnership', e.target.checked)} aria-label="Partnership" />
             Partnership
           </label>
         </div>

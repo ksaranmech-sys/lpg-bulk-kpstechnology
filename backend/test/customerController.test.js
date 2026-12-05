@@ -81,6 +81,35 @@ test('updateCustomer saves the address, admin credentials, and GST status', asyn
   }
 });
 
+test('updateCustomer changes the selected customer business type and clears the others', async () => {
+  const originalFindById = Customer.findById;
+  const originalUserFindOne = User.findOne;
+  const customer = {
+    _id: 'customer-1',
+    gstRegistered: true,
+    proprietor: true,
+    partnership: false,
+    save: async () => {},
+  };
+  Customer.findById = async () => customer;
+  User.findOne = async () => null;
+  const response = { json: (payload) => { response.body = payload; } };
+
+  try {
+    await customerController.updateCustomer({
+      params: { customerId: 'customer-1' },
+      body: { proprietor: true },
+    }, response);
+  } finally {
+    Customer.findById = originalFindById;
+    User.findOne = originalUserFindOne;
+  }
+
+  assert.equal(response.body.customer.gstRegistered, false);
+  assert.equal(response.body.customer.proprietor, true);
+  assert.equal(response.body.customer.partnership, false);
+});
+
 test('updateCustomer reports a missing admin account when login fields are changed', async () => {
   const originalFindById = Customer.findById;
   const originalUserFindOne = User.findOne;

@@ -37,6 +37,11 @@ test('createCustomer accepts a company name of letters and spaces', async () => 
   assert.equal(await run(rules.createCustomer, { ...validCreate, gstRegistered: true }), null);
   assert.equal((await run(rules.createCustomer, { ...validCreate, gstRegistered: 'yes' }))?.field, 'gstRegistered');
   assert.equal(await run(rules.createCustomer, { ...validCreate, proprietor: true, partnership: false }), null);
+  assert.equal((await run(rules.createCustomer, {
+    ...validCreate,
+    gstRegistered: true,
+    proprietor: true,
+  }))?.error, 'Only one of Company(GST), Proprietor, or Partnership can be selected');
 });
 
 test('customer GST registration defaults to false and stores the selected value', () => {
@@ -314,6 +319,10 @@ test('updateCustomer applies the same company name and email rules when provided
   assert.equal(await run(rules.updateCustomer, { gstRegistered: true }, params), null);
   assert.equal(await run(rules.updateCustomer, { gstRegistered: false }, params), null);
   assert.equal((await run(rules.updateCustomer, { gstRegistered: 'yes' }, params))?.field, 'gstRegistered');
+  assert.equal((await run(rules.updateCustomer, {
+    gstRegistered: true,
+    partnership: true,
+  }, params))?.error, 'Only one of Company(GST), Proprietor, or Partnership can be selected');
 
   const badName = await run(rules.updateCustomer, { companyName: 'Gamma 9' }, params);
   assert.equal(badName?.field, 'companyName');

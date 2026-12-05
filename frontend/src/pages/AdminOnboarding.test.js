@@ -32,17 +32,21 @@ test('onboarding submits company GST and company type checkbox values', async ()
 
   await act(async () => checkbox.click());
   await act(async () => proprietorCheckbox.click());
-  expect(checkbox.checked).toBe(true);
+  expect(checkbox.checked).toBe(false);
   expect(proprietorCheckbox.checked).toBe(true);
   expect(partnershipCheckbox.checked).toBe(false);
+  await act(async () => partnershipCheckbox.click());
+  expect(checkbox.checked).toBe(false);
+  expect(proprietorCheckbox.checked).toBe(false);
+  expect(partnershipCheckbox.checked).toBe(true);
 
   await act(async () => container.querySelector('form').dispatchEvent(
     new Event('submit', { bubbles: true, cancelable: true }),
   ));
   expect(api.createCustomer).toHaveBeenCalledWith(expect.objectContaining({
-    gstRegistered: true,
-    proprietor: true,
-    partnership: false,
+    gstRegistered: false,
+    proprietor: false,
+    partnership: true,
   }));
 
   await act(async () => root.unmount());
