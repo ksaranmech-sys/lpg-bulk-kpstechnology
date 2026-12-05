@@ -77,13 +77,40 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(majority.rateTable?.id, 'tn-18mt');
   assert.equal(majority.totalIncome, Math.round(18 * expectedRate('tn-18mt', 'km-151-200', '2026-10') * 100) / 100);
   assert.ok(majority.errors.some((e) => /uses the IOC-TN rate/.test(e)));
-  // an even split cannot be guessed
+  // an even split cannot be guessed, so use the PY rate table as fallback
   const tied = [...twoCorps, { loadingLocation: 'IPPL, Chennai', corporation: 'IOC-KA', unloadingLocation: 'Hassan', km: 900 }];
   assert.deepEqual(tripIncome.resolveCorporation(tied, 'IPPL, Chennai', 'Nowhere'), { corporation: null, source: 'ambiguous', candidates: ['IOC-TN', 'IOC-KA'] });
   const ambiguous = tripIncome.computeTripIncome({ loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Nowhere', manualKm: 100, loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: '2026-10-02T03:00:00Z' }, tied, opts);
   assert.equal(ambiguous.totalKm, 200);
-  assert.equal(ambiguous.totalIncome, null);
+  assert.equal(ambiguous.rateTable.id, 'py-18mt');
+  assert.equal(ambiguous.totalIncome, Math.round(18 * expectedRate('py-18mt', 'km-151-200', '2026-10') * 100) / 100);
   assert.ok(ambiguous.errors.some((e) => /serves IOC-TN and IOC-KA equally/.test(e)));
+  assert.ok(ambiguous.errors.some((e) => /Using the PY 18MT rate table as fallback/.test(e)));
+});
+
+test('ambiguous Mangalore routes use the PY Mangalore base rate', () => {
+  const corporations = ['BPC-AP', 'BPC-KA', 'HPC-KA', 'HPC-KL', 'HPC-TN', 'IOC-KA', 'IOC-KL', 'IOC-TN'];
+  const mangaloreRoutes = corporations.map((corporation, index) => ({
+    loadingLocation: 'MRPL, Mangalore',
+    corporation,
+    unloadingLocation: `Other destination ${index}`,
+    km: 100,
+  }));
+  const result = tripIncome.computeTripIncome({
+    loadingLocation: 'MRPL, Mangalore',
+    unloadingLocation: 'Goa',
+    manualKm: 360,
+    loadingWeightTons: 17.85,
+    unloadingWeightTons: 17.85,
+    loadingDate: '2026-10-02T03:00:00Z',
+  }, mangaloreRoutes, opts);
+
+  assert.equal(result.corporation, null);
+  assert.equal(result.rateTable.id, 'py-18mt');
+  assert.equal(result.legs[0].km, 720);
+  assert.equal(result.legs[0].rateLabel, '451 Mangalore base');
+  assert.equal(result.legs[0].rate, expectedRate('py-18mt', 'mangalore-451', '2026-10'));
+  assert.equal(result.totalIncome, Math.round(17.85 * 720 * result.legs[0].rate * 100) / 100);
 });
 
 test('leg KM comes from the KM table, else manual one-way KM x 2', () => {
@@ -220,7 +247,7 @@ test('months before the rate table starts use Base values', () => {
   assert.equal(result.legs[0].income, 8908.58);
 });
 
-test('missing weight, missing manual KM and unknown states report what is needed instead of a value; weights above 18 t use the 21MT table', () => {
+test('missing weight and KM report what is needed, unknown states use PY fallback, and weights above 18 t use 21MT', () => {
   const noWeight = tripIncome.computeTripIncome({ loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Salem', loadingDate: '2026-10-02T03:00:00Z' }, routeKmTable, opts);
   assert.equal(noWeight.totalKm, 720);
   assert.equal(noWeight.totalIncome, null);
@@ -251,8 +278,9 @@ test('missing weight, missing manual KM and unknown states report what is needed
   const noState = tripIncome.computeTripIncome({ loadingLocation: 'Goa Plant', unloadingLocation: 'Margao', loadingWeightTons: 20, unloadingWeightTons: 20, loadingDate: '2026-10-02T03:00:00Z' }, [
     { loadingLocation: 'Goa Plant', corporation: 'IOC-GA', unloadingLocation: 'Margao', km: 60 },
   ], opts);
-  assert.equal(noState.rateTable, null);
-  assert.ok(noState.errors.some((e) => /No 21MT Rate\/KM\/Ton table is configured for IOC-GA/.test(e)));
+  assert.equal(noState.rateTable.id, 'py-21mt');
+  assert.equal(noState.totalIncome, Math.round(20 * expectedRate('py-21mt', 'km-51-100', '2026-10') * 100) / 100);
+  assert.ok(noState.errors.some((e) => /using the PY table as fallback/.test(e)));
 
   const empty = tripIncome.computeTripIncome({}, routeKmTable, opts);
   assert.deepEqual(empty.legs, []);

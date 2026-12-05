@@ -348,11 +348,12 @@ test('unloadings are split by vehicle corporation, then by route corporation, wi
   assert.equal(unknown.known, false);
   assert.deepEqual(unknown.rows.map((r) => r.tripId), ['e']);
   assert.equal(unknown.rows[0].incomeKm, 100);
-  assert.equal(unknown.rows[0].tripIncome, null);
+  const unknownIncome = Math.round(18 * rate('py-18mt', 'km-51-100') * 100) / 100;
+  assert.equal(unknown.rows[0].tripIncome, unknownIncome);
 
   assert.equal(result.totals.trips, 6); // f -> October (IST), g not unloaded, h's divert leg -> October
-  assert.equal(result.totals.pricedTrips, 4);
-  assert.equal(result.totals.tripIncome, Math.round((ka.totals.tripIncome + tn.totals.tripIncome) * 100) / 100);
+  assert.equal(result.totals.pricedTrips, 5);
+  assert.equal(result.totals.tripIncome, Math.round((ka.totals.tripIncome + tn.totals.tripIncome + unknownIncome) * 100) / 100);
   assert.deepEqual(result.groups[0].totals, result.totals);
 });
 

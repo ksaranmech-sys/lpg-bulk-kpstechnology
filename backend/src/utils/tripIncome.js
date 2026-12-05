@@ -189,22 +189,33 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = (id) => rateTabl
     ? resolvedCorporation.source
     : manualCorporation ? 'manual' : resolvedCorporation.source;
   const candidates = resolvedCorporation.candidates;
+  const configuredRateTable = tonnageClass == null ? null : selectRateTableConfig(corporation, tonnageClass);
+  const pyFallbackRateTable = !configuredRateTable && tonnageClass != null
+    ? selectRateTableConfig('PY', tonnageClass)
+    : null;
+  const config = configuredRateTable || pyFallbackRateTable;
+  const usingPyFallback = Boolean(pyFallbackRateTable);
+  const rateTable = config ? getRateTable(config.id, { now }) : null;
+  const month = tripMonth(trip || {});
+  const mangaloreBase = isMangaloreBaseLoading(loadingLocation);
+
   if (!corporation && loadingLocation && unloadingLocation) {
-    errors.push(corporationSource === 'ambiguous'
-      ? `${loadingLocation} \u2192 ${unloadingLocation} is not in the KM table and ${loadingLocation} serves ${candidates.join(' and ')} equally - add the route to the KM table to calculate Trip Income.`
-      : 'Corporation could not be determined from the KM table for this route.');
+    const message = corporationSource === 'ambiguous'
+      ? `${loadingLocation} \u2192 ${unloadingLocation} is not in the KM table and ${loadingLocation} serves ${candidates.join(' and ')} equally.`
+      : 'Corporation could not be determined from the KM table for this route.';
+    errors.push(usingPyFallback
+      ? `${message} Using the PY ${tonnageClass}MT rate table as fallback; add the route to the KM table to identify its corporation.`
+      : message);
   }
   if (corporation && corporationSource === 'loading-location-majority') {
     errors.push(`${loadingLocation} \u2192 ${unloadingLocation} is not in the KM table; Trip Income uses the ${corporation} rate (most routes from ${loadingLocation} are ${corporation}; also serves ${candidates.filter((c) => c !== corporation).join(', ')}).`);
   }
 
-  const config = tonnageClass == null ? null : selectRateTableConfig(corporation, tonnageClass);
-  if (corporation && tonnageClass != null && !config) {
-    errors.push(`No ${tonnageClass}MT Rate/KM/Ton table is configured for ${corporation} (state ${corporationStateCode(corporation) || 'unknown'}).`);
+  if (corporation && tonnageClass != null && !configuredRateTable) {
+    errors.push(usingPyFallback
+      ? `No ${tonnageClass}MT Rate/KM/Ton table is configured for ${corporation}; using the PY table as fallback.`
+      : `No ${tonnageClass}MT Rate/KM/Ton table is configured for ${corporation} (state ${corporationStateCode(corporation) || 'unknown'}).`);
   }
-  const rateTable = config ? getRateTable(config.id, { now }) : null;
-  const month = tripMonth(trip || {});
-  const mangaloreBase = isMangaloreBaseLoading(loadingLocation);
 
   const pricedLegs = adjustedLegs.map((leg) => {
     const computedLeg = computeLegIncome({
