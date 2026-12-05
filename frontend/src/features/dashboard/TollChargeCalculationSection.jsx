@@ -133,11 +133,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         trips,
         month,
         documentRecords,
-        selectedVehicle?.vehicleNumber,
-        selectedUpload?.defaultVehicleNumber
+        selectedVehicle?.vehicleNumber
       )
       : []
-  ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber, selectedUpload?.defaultVehicleNumber]);
+  ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber]);
 
   function clearFile() {
     setFile(null);
@@ -172,12 +171,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     }
   }
 
-  async function calculateSelectedUpload() {
-    if (!selectedUpload) return;
-    if (!Array.isArray(selectedUpload.tollRecords)) {
-      setCalculationError('The saved toll statement does not contain transaction records.');
-      return;
-    }
+  async function calculateAllUploads() {
+    if (!uploads.length) return;
     const requestId = ++tripsRequestIdRef.current;
     setError('');
     setCalculationError('');
@@ -198,12 +193,12 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         throw new Error('The previous month toll statements could not be loaded.');
       }
       setTrips(tripsResponse.data.trips || []);
-      setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, selectedUpload]));
+      setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, ...uploads]));
     } catch (requestError) {
       if (requestId === tripsRequestIdRef.current) {
         setCalculationError(errorMessage(
           requestError,
-          'Failed to load trips or previous-month toll statements.'
+          'Failed to load trips or toll statements.'
         ));
       }
     } finally {
@@ -244,9 +239,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       await api.deleteTollChargeUpload(upload._id);
       const remainingUploads = uploads.filter((entry) => entry._id !== upload._id);
       setUploads(remainingUploads);
+      setDocumentRecords(null);
       if (String(selectedUploadId) === String(upload._id)) {
         setSelectedUploadId(String(remainingUploads[0]?._id || ''));
-        setDocumentRecords(null);
       }
       setMessage('Toll statement deleted.');
     } catch (deleteError) {
@@ -260,7 +255,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} style={{ marginTop: 24 }}>
       <p>
         Upload a toll statement to share it across all vehicles for this customer in {month}.
-        Calculations also use saved toll statements from the previous month. Toll rows are matched by vehicle number;
+        Calculations include all saved statements for this month and the previous month. Toll rows are matched by vehicle number;
         rows without a vehicle number stay assigned to the vehicle selected at upload. No driver or trip records are changed.
       </p>
       <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
@@ -311,17 +306,13 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       ) : null}
       <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div className="field" style={{ minWidth: 260 }}>
-          <label htmlFor="saved-toll-statement">Select saved statement</label>
+          <label htmlFor="saved-toll-statement">Select statement to download or delete</label>
           <select
             id="saved-toll-statement"
             value={selectedUploadId}
             disabled={uploads.length === 0 || uploadsLoading}
             onChange={(event) => {
               setSelectedUploadId(event.target.value);
-              setDocumentRecords(null);
-              setCalculationError('');
-              setMessage('');
-              setError('');
             }}
           >
             <option value="">Select a saved statement</option>
@@ -351,8 +342,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         <button
           type="button"
           className="btn btn-primary"
-          onClick={calculateSelectedUpload}
-          disabled={!selectedUpload || uploadsLoading || tripsLoading || calculating}
+          onClick={calculateAllUploads}
+          disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
         >
           {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
         </button>

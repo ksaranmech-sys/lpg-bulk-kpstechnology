@@ -164,6 +164,71 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('calculates toll charges from every saved statement for the selected month', async () => {
+  process.env.TZ = 'Asia/Kolkata';
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const uploads = [
+    {
+      _id: 'statement-one',
+      originalName: 'hpcl-tolls.pdf',
+      defaultVehicleNumber: 'KA01AB1234',
+      tollRecords: [{ date: '2026-11-18T10:00:00.000Z', amount: 50 }],
+    },
+    {
+      _id: 'statement-two',
+      originalName: 'bpcl-tolls.xls',
+      defaultVehicleNumber: 'KA01AB1234',
+      tollRecords: [{ date: '2026-11-19T10:00:00.000Z', amount: 25 }],
+    },
+  ];
+  api.listTollChargeUploads.mockImplementation(({ month }) => Promise.resolve({
+    data: { uploads: month === '2026-11' ? uploads : [] },
+  }));
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'trip-1',
+        loadingDate: '2026-11-17T00:00:00.000Z',
+        turnDate: '2026-11-20T12:00:00.000Z',
+        loadingLocation: 'IPPL, Chennai',
+        unloadingLocation: 'Trichy',
+        status: 'closed',
+      }],
+    },
+  });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <TollChargeCalculationSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }]}
+        selectedVehicleId="vehicle-1"
+        month="2026-11"
+      />
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(container.querySelector('#saved-toll-statement').options).toHaveLength(3);
+  expect(container.textContent).toContain('Calculations include all saved statements');
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Calculate Toll Charges')
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(container.querySelector('.toll-calculation-table tbody tr').cells[5].textContent)
+    .toBe('₹75.00');
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
 test('includes every trip whose local Load Turn date is in the selected month', async () => {
   process.env.TZ = 'Asia/Kolkata';
   window.IS_REACT_ACT_ENVIRONMENT = true;
