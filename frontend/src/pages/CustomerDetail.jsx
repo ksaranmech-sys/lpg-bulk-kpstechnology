@@ -9,7 +9,7 @@ import CustomerTripHistory from '../features/customer/CustomerTripHistory';
 import DriversTable from '../features/customer/DriversTable';
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
 import VehicleMaintenanceSection from '../features/dashboard/VehicleMaintenanceSection';
-import MaintenanceReminderPopup from '../features/dashboard/MaintenanceReminderPopup';
+import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
 import DieselVerificationSection from '../features/dashboard/DieselVerificationSection';
 
 export default function CustomerDetail() {
@@ -42,9 +42,10 @@ export default function CustomerDetail() {
   }
 
   const customer = data?.customer;
+  const reminders = getVehicleReminderItems(data?.vehicles || [], { includeExpiryReminders: false });
 
   return (
-    <Layout>
+    <Layout reminders={reminders}>
       <Link to="/">&larr; Back to customers</Link>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
         <h2 className="section-title" style={{ margin: 0 }}>
@@ -62,8 +63,6 @@ export default function CustomerDetail() {
       )}
 
       <VehiclesTable customerId={customerId} data={data} setData={setData} user={user} managementEnabled={false} />
-
-      <MaintenanceReminderPopup vehicles={data?.vehicles || []} />
 
       <MonthlyIncomeSection customerId={customerId} />
 

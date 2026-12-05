@@ -2,7 +2,7 @@ import React from 'react';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useDashboardData } from '../features/dashboard/useDashboardData';
-import ReminderPopup from '../features/dashboard/ReminderPopup';
+import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
 import RouteKmTable from '../features/dashboard/RouteKmTable';
 import VehiclesTable from '../features/customer/VehiclesTable';
 import ShortageRateForm from '../features/dashboard/ShortageRateForm';
@@ -20,7 +20,6 @@ import VehicleDriverLeaveSection from '../features/dashboard/VehicleDriverLeaveS
 import MobileAppCard from '../features/dashboard/MobileAppCard';
 import VehicleExpensesCombinedSection from '../features/dashboard/VehicleExpensesCombinedSection';
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
-import MaintenanceReminderPopup from '../features/dashboard/MaintenanceReminderPopup';
 import VerificationCombinedSection from '../features/dashboard/VerificationCombinedSection';
 import DashboardDisclosure from '../features/dashboard/DashboardDisclosure';
 
@@ -44,6 +43,10 @@ export default function Dashboard() {
   const canManageDashboardVehicles = user?.role === 'customer_admin'
     || (user?.role === 'super_admin' && Boolean(vehicleManagementCustomerId));
   const dashboardVehicleData = { vehicles };
+  const reminders = getVehicleReminderItems(vehicles, {
+    includeExpiryReminders: ['vehicle_user', 'customer_admin'].includes(user?.role),
+    includeMaintenanceReminders: ['super_admin', 'customer_admin', 'vehicle_user'].includes(user?.role),
+  });
 
   function updateDashboardVehicleData(update) {
     const nextData = typeof update === 'function' ? update(dashboardVehicleData) : update;
@@ -51,11 +54,7 @@ export default function Dashboard() {
   }
 
   return (
-    <Layout>
-      <ReminderPopup user={user} vehicles={vehicles} />
-      {['super_admin', 'customer_admin', 'vehicle_user'].includes(user?.role) && (
-        <MaintenanceReminderPopup vehicles={vehicles} />
-      )}
+    <Layout reminders={reminders}>
       {user?.role === 'super_admin' && (
         <>
           <MobileAppCard />
