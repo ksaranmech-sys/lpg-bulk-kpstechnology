@@ -2,20 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 
 export default function ReminderCenter({ reminders = [] }) {
   const [isOpen, setIsOpen] = useState(false);
-  const hasAutoOpened = useRef(false);
+  const previousReminderKeys = useRef(new Set());
   const maintenanceReminders = reminders.filter((reminder) => reminder.type === 'maintenance');
   const documentReminders = reminders.filter((reminder) => reminder.type === 'document');
 
   useEffect(() => {
+    const currentKeys = new Set(reminders.map((reminder) => reminder.key));
+    const hasNewReminders = [...currentKeys].some((key) => !previousReminderKeys.current.has(key));
     if (!reminders.length) {
       setIsOpen(false);
-      return;
-    }
-    if (!hasAutoOpened.current) {
+    } else if (hasNewReminders) {
       setIsOpen(true);
-      hasAutoOpened.current = true;
     }
-  }, [reminders.length]);
+    previousReminderKeys.current = currentKeys;
+  }, [reminders]);
 
   useEffect(() => {
     if (!isOpen) return undefined;

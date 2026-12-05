@@ -40,7 +40,30 @@ test('automatically shows all reminders when loaded and again after a fresh moun
   await act(async () => container.querySelector('[role="dialog"] button').click());
   expect(container.querySelector('[role="dialog"]')).toBeNull();
 
+  await act(async () => button.click());
+  expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+
+  await act(async () => container.querySelector('[role="dialog"] button').click());
+  expect(container.querySelector('[role="dialog"]')).toBeNull();
+
   await act(async () => root.render(<ReminderCenter reminders={reminders} />));
+  expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+  const updatedReminders = [
+    ...reminders,
+    {
+      key: 'maintenance-2',
+      type: 'maintenance',
+      vehicleNumber: 'KA02CD5678',
+      itemName: 'Engine Oil',
+      statusText: 'Due in 50 km',
+    },
+  ];
+  await act(async () => root.render(<ReminderCenter reminders={updatedReminders} />));
+  expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(container.textContent).toContain('KA02CD5678 - Engine Oil - Due in 50 km');
+
+  await act(async () => container.querySelector('[role="dialog"] button').click());
   expect(container.querySelector('[role="dialog"]')).toBeNull();
 
   await act(async () => root.unmount());

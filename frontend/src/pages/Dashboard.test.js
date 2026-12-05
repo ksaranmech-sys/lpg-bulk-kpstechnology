@@ -25,7 +25,16 @@ jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockAuthenticatedDriver }),
 }));
 
-jest.mock('../components/Layout', () => ({ children }) => <>{children}</>);
+jest.mock('../components/Layout', () => {
+  const React = require('react');
+  const ReminderCenter = require('../components/ReminderCenter').default;
+  return ({ children, reminders }) => (
+    <>
+      <ReminderCenter reminders={reminders} />
+      {children}
+    </>
+  );
+});
 jest.mock('../features/dashboard/MonthlyIncomeSection', () => () => <div>Monthly income</div>);
 jest.mock('../features/dashboard/SalarySection', () => () => <div>Salary Details</div>);
 jest.mock('../features/dashboard/MobileAppCard', () => () => null);
@@ -192,6 +201,56 @@ test('shows vehicle management in the selected superadmin customer vehicle list'
   expect(management.textContent).toContain('Edit selected');
   expect(management.textContent).toContain('Delete selected');
   expect(container.querySelector('.superadmin-vehicle-list')).toBeNull();
+
+  await act(async () => root.unmount());
+  mockAuthenticatedDriver.role = 'vehicle_user';
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('opens the near-due maintenance reminder from dashboard data and the header button', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockAuthenticatedDriver.role = 'customer_admin';
+  mockAuthenticatedDriver.customer = 'customer-1';
+  api.listVehicles.mockResolvedValue({
+    data: {
+      vehicles: [{
+        _id: 'vehicle-1',
+        vehicleNumber: 'KA01AH6269',
+        lastKnownOdometer: 1800,
+        maintenanceComponents: [{
+          name: 'Engine Oil',
+          startingOdometerKm: 799,
+          expectedKm: 2000,
+          reminderKm: 1000,
+        }],
+      }],
+    },
+  });
+  api.getCustomer.mockResolvedValue({
+    data: { customer: { _id: 'customer-1' }, users: [], vehicles: [] },
+  });
+  api.listLeaves.mockResolvedValue({ data: { leaves: [] } });
+  api.listVehicleExpenses.mockResolvedValue({ data: { expenses: [] } });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    );
+  });
+  await act(async () => {});
+
+  expect(container.querySelector('[role="dialog"]').textContent).toContain(
+    'KA01AH6269 - Engine Oil - Due in 999 km'
+  );
+
+  await act(async () => container.querySelector('[role="dialog"] button').click());
+  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  await act(async () => container.querySelector('.reminder-button').click());
+  expect(container.querySelector('[role="dialog"]')).not.toBeNull();
 
   await act(async () => root.unmount());
   mockAuthenticatedDriver.role = 'vehicle_user';
