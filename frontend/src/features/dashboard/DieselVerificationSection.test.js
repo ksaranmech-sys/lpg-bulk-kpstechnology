@@ -68,7 +68,7 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(Array.from(container.querySelectorAll('h5')).map((heading) => heading.textContent.trim()))
     .toEqual([`Saved diesel statements — ${month}`, 'Trip comparison — KA01AB1234']);
   expect(container.textContent).toContain('Diesel Verification & DEF');
-  expect(container.querySelector('#diesel-verification-vehicle').value).toBe('vehicle-1');
+  expect(container.querySelector('#diesel-verification-vehicle').value).toBe('KA01AB1234');
   expect(container.querySelector('#diesel-verification-month').type).toBe('month');
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.pdf');
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.xls');

@@ -38,7 +38,7 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
     );
   });
 
-  expect(container.querySelectorAll('select')).toHaveLength(1);
+  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
   expect(container.textContent).toContain('Reminder for KA01AB1234');
   expect(container.textContent).toContain('Maintenance for KA01AB1234');
   expect(container.textContent).toContain('Warranty for KA01AB1234');
@@ -57,10 +57,17 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
     .filter((child) => child.tagName === 'DETAILS')
     .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px']);
 
+  const vehicleInput = container.querySelector('#reminder-maintenance-vehicle');
+  await act(async () => vehicleInput.focus());
   await act(async () => {
-    const select = container.querySelector('#reminder-maintenance-vehicle');
-    select.value = 'vehicle-2';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setValue.call(vehicleInput, 'KA02CD5678');
+    vehicleInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    Array.from(container.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent === 'KA02CD5678')
+      .click();
   });
 
   expect(container.textContent).toContain('Reminder for KA02CD5678');

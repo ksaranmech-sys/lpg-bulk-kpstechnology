@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
@@ -44,17 +45,15 @@ export default function VehicleReminderMaintenanceSection({
     >
       <div className="field" style={{ maxWidth: 420 }}>
         <label htmlFor="reminder-maintenance-vehicle">Select Vehicle</label>
-        <select
+        <SearchableVehicleSelect
           id="reminder-maintenance-vehicle"
+          vehicles={vehicles}
           value={selectedVehicleId}
-          onChange={(event) => setSelectedVehicleId(event.target.value)}
-        >
-          {vehicles.map((vehicle) => (
-            <option key={vehicle._id} value={vehicle._id}>
-              {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
-            </option>
-          ))}
-        </select>
+          onChange={setSelectedVehicleId}
+          getOptionLabel={(vehicle) => (
+            `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`
+          )}
+        />
       </div>
 
       <DashboardDisclosure

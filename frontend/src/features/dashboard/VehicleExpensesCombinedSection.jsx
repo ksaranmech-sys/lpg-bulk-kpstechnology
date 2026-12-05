@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import VehicleExpensesSection from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -57,17 +58,12 @@ export default function VehicleExpensesCombinedSection({
     >
       <div className="field" style={{ maxWidth: 420 }}>
         <label htmlFor="combined-expense-vehicle">Vehicle Number</label>
-        <select
+        <SearchableVehicleSelect
           id="combined-expense-vehicle"
+          vehicles={vehicles}
           value={selectedVehicleId}
-          onChange={(event) => setSelectedVehicleId(event.target.value)}
-        >
-          {vehicles.map((vehicle) => (
-            <option key={vehicle._id} value={String(vehicle._id)}>
-              {vehicle.vehicleNumber}
-            </option>
-          ))}
-        </select>
+          onChange={setSelectedVehicleId}
+        />
       </div>
 
       <VehicleExpensesSection

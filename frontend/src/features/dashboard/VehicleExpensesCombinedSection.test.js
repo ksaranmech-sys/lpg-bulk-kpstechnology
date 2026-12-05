@@ -44,14 +44,21 @@ test('uses one selector for the expense summary and expense manager', async () =
   });
   expect(expensesSection.open).toBe(true);
   expect(managementSection.open).toBe(true);
-  expect(container.querySelectorAll('select')).toHaveLength(1);
+  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
   expect(container.textContent).toContain('Expense summary for KA01AB1234');
   expect(container.textContent).toContain('Expense manager for KA01AB1234');
 
+  const vehicleInput = container.querySelector('#combined-expense-vehicle');
+  await act(async () => vehicleInput.focus());
   await act(async () => {
-    const select = container.querySelector('#combined-expense-vehicle');
-    select.value = 'vehicle-2';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setValue.call(vehicleInput, 'KA02CD5678');
+    vehicleInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    Array.from(container.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent === 'KA02CD5678')
+      .click();
   });
 
   expect(container.textContent).toContain('Expense summary for KA02CD5678');

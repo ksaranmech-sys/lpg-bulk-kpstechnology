@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatTripRoute, isArchivedTrip, isTripDeletableWithinDays } from '@kps/shared';
 import * as api from '../../api/api';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 
 export default function CustomerTripHistory({ vehicles }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
@@ -83,18 +84,14 @@ export default function CustomerTripHistory({ vehicles }) {
       <h3 className="section-title" style={{ marginTop: 0 }}>Trip History</h3>
       <div className="field">
         <label htmlFor="customer-closed-trip-vehicle">Select Vehicle</label>
-        <select
+        <SearchableVehicleSelect
           id="customer-closed-trip-vehicle"
+          vehicles={vehicles || []}
           value={selectedVehicleId}
-          onChange={(e) => setSelectedVehicleId(e.target.value)}
-        >
-          <option value="">select vehicle</option>
-          {vehicles?.map((vehicle) => (
-            <option key={vehicle._id} value={vehicle._id}>
-              {vehicle.vehicleNumber} | {vehicle.driverName || 'Not assigned'}
-            </option>
-          ))}
-        </select>
+          onChange={setSelectedVehicleId}
+          placeholder="Select vehicle"
+          getOptionLabel={(vehicle) => `${vehicle.vehicleNumber} | ${vehicle.driverName || 'Not assigned'}`}
+        />
       </div>
 
       {closedTripsLoading && <p>Loading closed trips...</p>}

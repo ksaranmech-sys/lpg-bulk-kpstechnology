@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import {
   buildDieselVerificationRows,
   formatVerificationAmount,
@@ -257,22 +258,20 @@ export default function DieselVerificationSection({
             <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
               <div className="field" style={{ minWidth: 220 }}>
                 <label htmlFor="diesel-verification-vehicle">Select Vehicle</label>
-                <select
+                <SearchableVehicleSelect
                   id="diesel-verification-vehicle"
+                  vehicles={vehicles}
                   value={vehicleId}
-                  onChange={(event) => {
-                    setVehicleId(event.target.value);
+                  onChange={(nextVehicleId) => {
+                    setVehicleId(nextVehicleId);
                     clearSelectedFile();
                     setMessage('');
                     setError('');
                   }}
-                >
-                  {vehicles.map((vehicle) => (
-                    <option key={vehicle._id} value={String(vehicle._id)}>
-                      {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  getOptionLabel={(vehicle) => (
+                    `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`
+                  )}
+                />
               </div>
               <div className="field">
                 <label htmlFor="diesel-verification-month">Report Month</label>
