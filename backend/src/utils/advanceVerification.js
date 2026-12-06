@@ -368,9 +368,27 @@ function parseTollReaderPdfRecords(lines) {
       if (!tollReaderDate) {
         throw new Error(`Toll Reader PDF row ${index + 1} needs a Toll Reader Time.`);
       }
-      pendingDebit = { date: tollReaderDate, text: line, lineNumber: index + 1 };
+      pendingDebit = {
+        date: tollReaderDate,
+        dateText: tollReaderDateText,
+        hasReaderTime: /\d{1,2}:\d{2}/.test(tollReaderDateText),
+        text: line,
+        lineNumber: index + 1,
+      };
       tollReaderDate = null;
       tollReaderDateText = '';
+      return;
+    }
+    const times = [...line.matchAll(timePattern)];
+    if (pendingDebit && times.length && !line.replace(timePattern, '').trim()) {
+      if (!pendingDebit.hasReaderTime) {
+        const date = parseTollDate(`${pendingDebit.dateText} ${times[0][0]}`);
+        if (!date) {
+          throw new Error(`Toll Reader PDF row ${pendingDebit.lineNumber} needs a valid Toll Reader Time.`);
+        }
+        pendingDebit.date = date;
+        pendingDebit.hasReaderTime = true;
+      }
       return;
     }
     if (

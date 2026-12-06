@@ -96,7 +96,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 5);
+  assert.equal(savedUpload.tollRecordsParserVersion, 6);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -273,18 +273,18 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   const fileData = await pdfBuffer([
     'Wallet Account Statement',
     'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
-    '27-11-2026 27-11-2026',
-    '01:58:26 03:24:55',
-    'TN28BL6304 DEBIT VANAGARAM TOLL PLAZA 360034 B06 295 4697 4402',
+    '13-11-2026 13-11-2026',
+    'TN88L9439 DEBIT NATHAKKARAI PLAZA 058002 Lane5 179453162216648 375 6783 6408',
+    '01:00:07 01:10:09',
   ]);
   const legacyUpload = {
     _id: 'legacy-upload',
     customer: customerId,
-    vehicle: { vehicleNumber: 'TN28BL6304' },
+    vehicle: { vehicleNumber: 'TN88L9439' },
     month: '2026-11',
     originalName: 'legacy-tolls.pdf',
     fileData,
-    tollRecords: [{ date: new Date('2026-11-26T21:24:55.000Z'), amount: 295 }],
+    tollRecords: [{ date: new Date('2026-11-13T00:00:00.000Z'), amount: 375 }],
     tollRecordsParserVersion: 3,
     async save() {},
     toObject() {
@@ -308,7 +308,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
     };
   };
   Vehicle.findById = () => ({
-    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'TN28BL6304' }),
+    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'TN88L9439' }),
   });
   t.after(() => {
     TollChargeCalculation.find = originals.find;
@@ -322,10 +322,10 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 5);
-  assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-26T20:28:26.000Z');
-  assert.equal(legacyUpload.tollRecords[0].amount, 295);
-  assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-26T20:28:26.000Z');
+  assert.equal(legacyUpload.tollRecordsParserVersion, 6);
+  assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
+  assert.equal(legacyUpload.tollRecords[0].amount, 375);
+  assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
 });
 
 test('downloads a saved toll statement with safe attachment headers', async (t) => {
