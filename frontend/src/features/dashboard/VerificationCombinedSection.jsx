@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
+import { previousMonth } from '@kps/shared';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getDashboardSelectionStorageKey } from './verificationStorage';
-
-function currentMonth() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
 
 function getCustomerId(vehicle) {
   const customer = vehicle?.customer;
@@ -43,7 +39,7 @@ function monthLabel(month) {
 
 export default function VerificationCombinedSection({ vehicles, loading }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const [month, setMonth] = useState(currentMonth);
+  const month = previousMonth(new Date());
   const [archives, setArchives] = useState([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   const [savingArchive, setSavingArchive] = useState(false);
@@ -63,16 +59,13 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
     const nextVehicleId = vehicles.some((vehicle) => String(vehicle._id) === storedVehicleId)
       ? storedVehicleId
       : String(vehicles[0]?._id || '');
-    const storedMonth = localStorage.getItem(`${selectionStorageKey}:month`);
     setSelectedVehicleId(nextVehicleId);
-    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(storedMonth || '')) setMonth(storedMonth);
   }, [vehicles, loading, selectionStorageKey]);
 
   useEffect(() => {
     if (loading || !vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))) return;
     localStorage.setItem(`${selectionStorageKey}:vehicle`, String(selectedVehicleId));
-    localStorage.setItem(`${selectionStorageKey}:month`, month);
-  }, [loading, vehicles, selectedVehicleId, month, selectionStorageKey]);
+  }, [loading, vehicles, selectedVehicleId, selectionStorageKey]);
 
   useEffect(() => {
     if (!customerId) {
@@ -186,16 +179,9 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
             )}
           />
         </div>
-        <div className="field">
-          <label htmlFor="verification-month">Report Month</label>
-          <input
-            id="verification-month"
-            type="month"
-            required
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-          />
-        </div>
+        <p style={{ margin: 0 }}>
+          Live report month: <strong>{monthLabel(month)}</strong>. Previous months are kept in the archive.
+        </p>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
@@ -208,7 +194,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
           {savingArchive ? 'Generating PDF...' : 'Print / Save PDF'}
         </button>
         <small>
-          Saves a monthly PDF for all vehicles in {selectedVehicle?.customer?.companyName || 'this customer'}, including Diesel/DEF, Advance, and Toll verification.
+          Saves a monthly PDF for all vehicles in {selectedVehicle?.customer?.companyName || 'this customer'}, including Diesel/DEF, Advance, and Toll verification. The previous month is archived automatically on the 10th.
         </small>
       </div>
       {archiveError && <p className="error-text" role="alert">{archiveError}</p>}
@@ -227,7 +213,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
               >
                 <span>
                   {monthLabel(archive.month)} · {archive.vehicleCount} vehicle{archive.vehicleCount === 1 ? '' : 's'}
-                  {archive.generatedAt ? ` · Saved ${new Date(archive.generatedAt).toLocaleDateString('en-IN')}` : ''}
+                  {archive.generatedAt ? ` · Saved ${new Date(archive.generatedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}
                 </span>
                 <button
                   type="button"
@@ -254,7 +240,6 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
           selectedVehicleId={selectedVehicleId}
           month={month}
           onSelectedVehicleId={setSelectedVehicleId}
-          onMonth={setMonth}
           hideVehicleSelector
           hideMonthSelector
           hideHeading
@@ -272,7 +257,6 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
           selectedVehicleId={selectedVehicleId}
           month={month}
           onSelectedVehicleId={setSelectedVehicleId}
-          onMonth={setMonth}
           hideVehicleSelector
           hideMonthSelector
           hideHeading

@@ -14,6 +14,7 @@ const { loadTollChargeUploadsForCustomerMonths } = require('../controllers/tollC
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MONTHLY_TOLL_OFFSET = 5.5 * 60 * 60 * 1000;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DEFAULT_PAGE_MARGIN = 28;
 
 let rowBuildersPromise;
@@ -46,6 +47,11 @@ function previousMonth(month) {
   const [year, monthNumber] = month.split('-').map(Number);
   const date = new Date(Date.UTC(year, monthNumber - 2, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function getScheduledArchiveAt(month) {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, monthNumber, 10) - IST_OFFSET_MS);
 }
 
 function formatNumber(value) {
@@ -151,7 +157,7 @@ function addReportHeader(doc, report, vehicle, repeated = false) {
       align: 'center',
     });
   doc.font('Helvetica').fillColor('#333').fontSize(repeated ? 7 : 9)
-    .text(`Customer: ${report.customerName}   |   Month: ${monthLabel(report.month)}${repeated ? '' : `   |   Generated: ${report.generatedAt.toLocaleString('en-IN')}`}`, {
+    .text(`Customer: ${report.customerName}   |   Month: ${monthLabel(report.month)}${repeated ? '' : `   |   Generated: ${report.generatedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`}`, {
       width,
       align: 'center',
     });
@@ -399,7 +405,8 @@ async function storeMonthlyVerificationArchive(customerId, month, report, genera
 }
 
 async function archiveCompletedVerificationMonths(now = new Date()) {
-  const currentMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const istNow = new Date(now.getTime() + IST_OFFSET_MS);
+  const currentMonth = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}`;
   const [dieselMonths, advanceMonths, tollMonths] = await Promise.all([
     DieselVerification.aggregate([
       { $match: { month: { $lt: currentMonth } } },
@@ -425,12 +432,21 @@ async function archiveCompletedVerificationMonths(now = new Date()) {
 
   let archivedCount = 0;
   for (const candidate of candidates.values()) {
-    if (await MonthlyVerificationArchive.exists(candidate)) continue;
+    const generatedAt = getScheduledArchiveAt(candidate.month);
+    if (generatedAt > now) continue;
+
+    const existingArchive = await MonthlyVerificationArchive.findOne(candidate)
+      .select('generatedAt')
+      .lean();
+    if (existingArchive && new Date(existingArchive.generatedAt).getTime() === generatedAt.getTime()) {
+      continue;
+    }
+
     const result = await saveMonthlyVerificationArchive(
       candidate.customer,
       candidate.month,
       null,
-      now
+      generatedAt
     );
     if (result.archive) archivedCount += 1;
   }
@@ -441,6 +457,7 @@ module.exports = {
   archiveCompletedVerificationMonths,
   buildMonthlyVerificationArchiveReport,
   createVerificationArchivePdf,
+  getScheduledArchiveAt,
   saveMonthlyVerificationArchive,
   storeMonthlyVerificationArchive,
 };

@@ -53,7 +53,7 @@ The backend must go live **first**: the website and the mobile app both talk to 
 1. [ ] Vercel redeploys `main` automatically after the merge. If you pointed Render at the branch instead, do the same in Vercel → Settings → Git → Production Branch.
 2. [ ] **Check:** open the website, log in as `kpsadmin`. You will need to log in once more than usual (old sessions are invalid after the secret change — expected).
 
-Monthly verification PDFs are stored in MongoDB as customer-scoped archives and retained indefinitely. Completed months with saved verification statements are archived automatically before the existing 12-month source-record cleanup; deleting a customer also deletes that customer's PDF archives.
+Live verification panels show only the previous calendar month. Monthly verification PDFs are stored in MongoDB as customer-scoped archives and retained indefinitely; each month is automatically archived on the 10th of the following month (IST), before the existing 12-month source-record cleanup. Older PDFs remain available in the archive list. Deleting a customer also deletes that customer's PDF archives.
 
 3. [ ] Top bar → **Change Password** → set the strong admin password.
 4. [ ] On the same page, **Password Recovery Contacts** → enter the owner's email and mobile number, confirm with the password, save. This is what the **Forgot password?** link on the login page uses: it emails a 6-digit code to that address and asks for that mobile number. Do this for each customer admin too (they can do it themselves after logging in).

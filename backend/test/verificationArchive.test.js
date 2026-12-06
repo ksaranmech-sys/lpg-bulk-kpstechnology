@@ -2,8 +2,72 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PDFParse } = require('pdf-parse');
 const { ROLES } = require('../src/config/constants');
+const DieselVerification = require('../src/models/DieselVerification');
+const AdvanceVerification = require('../src/models/AdvanceVerification');
+const TollChargeCalculation = require('../src/models/TollChargeCalculation');
+const MonthlyVerificationArchive = require('../src/models/MonthlyVerificationArchive');
 const { resolveCustomerId } = require('../src/controllers/verificationArchiveController');
-const { createVerificationArchivePdf } = require('../src/utils/verificationArchive');
+const {
+  createVerificationArchivePdf,
+  getScheduledArchiveAt,
+} = require('../src/utils/verificationArchive');
+
+test('schedules a month archive for midnight IST on the 10th of the following month', () => {
+  assert.equal(
+    getScheduledArchiveAt('2026-11').toISOString(),
+    '2026-12-09T18:30:00.000Z'
+  );
+  assert.equal(
+    getScheduledArchiveAt('2026-12').toISOString(),
+    '2027-01-09T18:30:00.000Z'
+  );
+});
+
+test('does not archive the previous month before its 10th, then recognizes that schedule as due', async () => {
+  const models = [
+    DieselVerification,
+    AdvanceVerification,
+    TollChargeCalculation,
+    MonthlyVerificationArchive,
+  ];
+  const originals = models.map((model) => ({
+    aggregate: model.aggregate,
+    findOne: model.findOne,
+  }));
+  const candidate = { customer: 'customer-1', month: '2026-11' };
+  let archiveLookups = 0;
+  DieselVerification.aggregate = async () => [{ _id: candidate }];
+  AdvanceVerification.aggregate = async () => [];
+  TollChargeCalculation.aggregate = async () => [];
+  MonthlyVerificationArchive.findOne = () => {
+    archiveLookups += 1;
+    return {
+      select: () => ({
+        lean: async () => ({ generatedAt: getScheduledArchiveAt(candidate.month) }),
+      }),
+    };
+  };
+
+  try {
+    const { archiveCompletedVerificationMonths } = require('../src/utils/verificationArchive');
+    assert.equal(
+      await archiveCompletedVerificationMonths(new Date('2026-12-09T18:29:59.999Z')),
+      0
+    );
+    assert.equal(archiveLookups, 0);
+
+    assert.equal(
+      await archiveCompletedVerificationMonths(new Date('2026-12-09T18:30:00.000Z')),
+      0
+    );
+    assert.equal(archiveLookups, 1);
+  } finally {
+    models.forEach((model, index) => {
+      model.aggregate = originals[index].aggregate;
+      model.findOne = originals[index].findOne;
+    });
+  }
+});
 
 test('monthly verification PDF includes all vehicles and each verification calculation', async () => {
   const buffer = await createVerificationArchivePdf({
