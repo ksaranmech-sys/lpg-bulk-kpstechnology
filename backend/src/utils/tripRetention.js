@@ -6,6 +6,7 @@ const DieselVerification = require('../models/DieselVerification');
 const AdvanceVerification = require('../models/AdvanceVerification');
 const TollChargeCalculation = require('../models/TollChargeCalculation');
 const { TRIP_STATUS } = require('../config/constants');
+const verificationArchive = require('./verificationArchive');
 
 function getYearsAgo(now, years) {
   const cutoff = new Date(now);
@@ -37,6 +38,17 @@ async function removeExpiredFleetData(now = new Date()) {
   const oneYearCutoff = getTripRetentionCutoff(now);
   const twentyYearCutoff = getYearsAgo(now, 20);
   const oldStatementMonth = getMonthCutoff(oneYearCutoff);
+  let canRemoveVerificationSources = true;
+
+  try {
+    await verificationArchive.archiveCompletedVerificationMonths(now);
+  } catch (error) {
+    canRemoveVerificationSources = false;
+    console.error(
+      '[retention] Verification archives could not be saved; preserving trip and statement records for retry.',
+      error
+    );
+  }
 
   const [
     trips,
@@ -47,10 +59,16 @@ async function removeExpiredFleetData(now = new Date()) {
     vehicleExpenses,
     vehicleHistory,
   ] = await Promise.all([
-    removeExpiredClosedTrips(now),
-    DieselVerification.deleteMany({ month: { $lt: oldStatementMonth } }),
-    AdvanceVerification.deleteMany({ month: { $lt: oldStatementMonth } }),
-    TollChargeCalculation.deleteMany({ month: { $lt: oldStatementMonth } }),
+    canRemoveVerificationSources ? removeExpiredClosedTrips(now) : Promise.resolve(0),
+    canRemoveVerificationSources
+      ? DieselVerification.deleteMany({ month: { $lt: oldStatementMonth } })
+      : Promise.resolve({ deletedCount: 0 }),
+    canRemoveVerificationSources
+      ? AdvanceVerification.deleteMany({ month: { $lt: oldStatementMonth } })
+      : Promise.resolve({ deletedCount: 0 }),
+    canRemoveVerificationSources
+      ? TollChargeCalculation.deleteMany({ month: { $lt: oldStatementMonth } })
+      : Promise.resolve({ deletedCount: 0 }),
     Leave.deleteMany({ endDate: { $lt: twentyYearCutoff } }),
     VehicleExpense.deleteMany({ date: { $lt: twentyYearCutoff } }),
     VehicleHistory.deleteMany({ eventDate: { $lt: twentyYearCutoff } }),

@@ -8,6 +8,7 @@ const Leave = require('../models/Leave');
 const DieselVerification = require('../models/DieselVerification');
 const AdvanceVerification = require('../models/AdvanceVerification');
 const TollChargeCalculation = require('../models/TollChargeCalculation');
+const MonthlyVerificationArchive = require('../models/MonthlyVerificationArchive');
 const VehicleHistory = require('../models/VehicleHistory');
 const { ROLES, VEHICLE_CORPORATIONS } = require('../config/constants');
 const { pickCurrentDriver } = require('../utils/driverAssignment');
@@ -204,6 +205,7 @@ async function deleteCustomer(req, res) {
     DieselVerification.deleteMany(customerOrVehicle()),
     AdvanceVerification.deleteMany(customerOrVehicle()),
     TollChargeCalculation.deleteMany(customerOrVehicle()),
+    MonthlyVerificationArchive.deleteMany({ customer: customerId }),
     VehicleHistory.deleteMany({
       $or: [{ customer: customerId }, { vehicles: { $in: vehicleIds } }],
     }),

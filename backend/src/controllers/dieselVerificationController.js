@@ -267,4 +267,5 @@ module.exports = {
   createDieselVerification,
   downloadDieselVerification,
   deleteDieselVerification,
+  reprocessLegacyUploads,
 };

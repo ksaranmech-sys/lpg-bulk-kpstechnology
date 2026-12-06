@@ -238,5 +238,12 @@ export function createEndpoints(api) {
     downloadTollChargeUploadFile: (verificationId) =>
       api.get(`/toll-charge-calculations/${verificationId}/file`, { responseType: 'blob' }),
     deleteTollChargeUpload: (verificationId) => api.delete(`/toll-charge-calculations/${verificationId}`),
+
+    // Monthly PDFs are stored as private, customer-scoped verification archives.
+    listVerificationArchives: (params) => api.get('/verification-archives', { params }),
+    generateVerificationArchive: (data) =>
+      api.post('/verification-archives', data, { responseType: 'blob' }),
+    downloadVerificationArchiveFile: (archiveId) =>
+      api.get(`/verification-archives/${archiveId}/file`, { responseType: 'blob' }),
   };
 }

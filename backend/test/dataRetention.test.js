@@ -8,15 +8,19 @@ const VehicleHistory = require('../src/models/VehicleHistory');
 const DieselVerification = require('../src/models/DieselVerification');
 const AdvanceVerification = require('../src/models/AdvanceVerification');
 const TollChargeCalculation = require('../src/models/TollChargeCalculation');
+const MonthlyVerificationArchive = require('../src/models/MonthlyVerificationArchive');
 const User = require('../src/models/User');
 const Vehicle = require('../src/models/Vehicle');
 const Customer = require('../src/models/Customer');
 const customerController = require('../src/controllers/customerController');
 const vehicleController = require('../src/controllers/vehicleController');
 const { removeExpiredFleetData } = require('../src/utils/tripRetention');
+const verificationArchive = require('../src/utils/verificationArchive');
 const { captureVehicleSnapshot, saveVehicleWithHistory } = require('../src/utils/vehicleHistory');
 
 test('retention cleanup uses trip and leave event dates and retains the current statement month', async () => {
+  const originalArchiveCompletedMonths = verificationArchive.archiveCompletedVerificationMonths;
+  verificationArchive.archiveCompletedVerificationMonths = async () => 0;
   const models = [
     [Trip, 2],
     [DieselVerification, 3],
@@ -64,6 +68,45 @@ test('retention cleanup uses trip and leave event dates and retains the current 
     models.forEach(([model], index) => {
       model.deleteMany = originals[index];
     });
+    verificationArchive.archiveCompletedVerificationMonths = originalArchiveCompletedMonths;
+  }
+});
+
+test('retention preserves trips and statements when completed-month archiving fails', async () => {
+  const originalArchiveCompletedMonths = verificationArchive.archiveCompletedVerificationMonths;
+  const models = [Trip, DieselVerification, AdvanceVerification, TollChargeCalculation, Leave, VehicleExpense, VehicleHistory];
+  const originals = models.map((model) => model.deleteMany);
+  const originalConsoleError = console.error;
+  const deletedModels = [];
+  verificationArchive.archiveCompletedVerificationMonths = async () => {
+    throw new Error('Archive storage unavailable');
+  };
+  console.error = () => {};
+  models.forEach((model) => {
+    model.deleteMany = async () => {
+      deletedModels.push(model);
+      return { deletedCount: 1 };
+    };
+  });
+
+  try {
+    const removed = await removeExpiredFleetData(new Date('2026-03-15T12:00:00.000Z'));
+
+    assert.equal(removed.trips, 0);
+    assert.equal(removed.dieselVerifications, 0);
+    assert.equal(removed.advanceVerifications, 0);
+    assert.equal(removed.tollVerifications, 0);
+    assert.equal(deletedModels.includes(Trip), false);
+    assert.equal(deletedModels.includes(DieselVerification), false);
+    assert.equal(deletedModels.includes(AdvanceVerification), false);
+    assert.equal(deletedModels.includes(TollChargeCalculation), false);
+    assert.ok(deletedModels.includes(Leave));
+  } finally {
+    models.forEach((model, index) => {
+      model.deleteMany = originals[index];
+    });
+    verificationArchive.archiveCompletedVerificationMonths = originalArchiveCompletedMonths;
+    console.error = originalConsoleError;
   }
 });
 
@@ -164,6 +207,7 @@ test('customer deletion removes all records attached to its vehicles', async () 
     DieselVerification,
     AdvanceVerification,
     TollChargeCalculation,
+    MonthlyVerificationArchive,
     VehicleHistory,
   ];
   const originalDeleteMethods = models.map((model) => model.deleteMany);
@@ -218,4 +262,5 @@ test('customer deletion removes all records attached to its vehicles', async () 
       { vehicles: { $in: ['vehicle-1'] } },
     ],
   });
+  assert.deepEqual(queries.get(MonthlyVerificationArchive), { customer: 'customer-1' });
 });

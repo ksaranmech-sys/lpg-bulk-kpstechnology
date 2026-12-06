@@ -2,6 +2,7 @@
   "name": "@kps/shared",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Framework-agnostic code shared by the KPS Fleet web app and mobile app (plain JS, no JSX).",
   "main": "index.js",
   "sideEffects": false,

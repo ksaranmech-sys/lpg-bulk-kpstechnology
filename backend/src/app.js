@@ -18,6 +18,7 @@ const vehicleExpenseRoutes = require('./routes/vehicleExpenseRoutes');
 const dieselVerificationRoutes = require('./routes/dieselVerificationRoutes');
 const advanceVerificationRoutes = require('./routes/advanceVerificationRoutes');
 const tollChargeCalculationRoutes = require('./routes/tollChargeCalculationRoutes');
+const verificationArchiveRoutes = require('./routes/verificationArchiveRoutes');
 const dieselPriceRoutes = require('./routes/dieselPriceRoutes');
 const rateTableRoutes = require('./routes/rateTableRoutes');
 
@@ -62,6 +63,7 @@ app.use('/api/v1/vehicle-expenses', vehicleExpenseRoutes);
 app.use('/api/v1/diesel-verifications', dieselVerificationRoutes);
 app.use('/api/v1/advance-verifications', advanceVerificationRoutes);
 app.use('/api/v1/toll-charge-calculations', tollChargeCalculationRoutes);
+app.use('/api/v1/verification-archives', verificationArchiveRoutes);
 app.use('/api/v1/diesel-prices', dieselPriceRoutes);
 app.use('/api/v1/rate-tables', rateTableRoutes);
 
