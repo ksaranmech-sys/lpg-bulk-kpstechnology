@@ -166,8 +166,8 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       dashboardSection="verification"
       style={{ order: 9999 }}
     >
-      <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
-        <div className="field" style={{ minWidth: 220 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+        <div className="field" data-testid="verification-vehicle-field" style={{ minWidth: 220, marginBottom: 0 }}>
           <label htmlFor="verification-vehicle">Select Vehicle</label>
           <SearchableVehicleSelect
             id="verification-vehicle"
@@ -179,9 +179,16 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
             )}
           />
         </div>
-        <p style={{ margin: 0 }}>
-          Live report month: <strong>{monthLabel(month)}</strong>. Previous months are kept in the archive.
-        </p>
+        <div className="field" data-testid="verification-month-field" style={{ minWidth: 220, marginBottom: 0 }}>
+          <label htmlFor="verification-month">Live report month</label>
+          <input
+            id="verification-month"
+            type="text"
+            value={monthLabel(month)}
+            readOnly
+          />
+          <small>Previous months are kept in the archive.</small>
+        </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>

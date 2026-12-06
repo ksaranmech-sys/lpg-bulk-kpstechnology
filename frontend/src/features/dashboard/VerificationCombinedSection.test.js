@@ -89,11 +89,15 @@ test('restores the selected vehicle but always shows the previous month', async 
   await act(async () => root.render(<VerificationCombinedSection vehicles={vehicles} loading={false} />));
 
   expect(container.querySelector('#verification-vehicle').value).toBe('vehicle-2');
-  expect(container.querySelector('#verification-month')).toBeNull();
+  const monthInput = container.querySelector('#verification-month');
+  expect(monthInput.value).toBe(monthLabelForTest(month));
+  expect(monthInput.readOnly).toBe(true);
+  expect(container.querySelector('[data-testid="verification-vehicle-field"]').nextElementSibling)
+    .toBe(container.querySelector('[data-testid="verification-month-field"]'));
   expect(container.querySelector('[data-testid="diesel"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="advance"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="toll"]').textContent).toBe(`vehicle-2|${month}`);
-  expect(container.textContent).toContain(`Live report month: ${monthLabelForTest(month)}`);
+  expect(container.textContent).toContain('Previous months are kept in the archive.');
   expect(container.textContent).toContain('Saved 10/12/2026');
 
   await act(async () => root.unmount());
