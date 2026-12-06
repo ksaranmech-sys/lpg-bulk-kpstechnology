@@ -153,7 +153,7 @@ test('refreshes an older PDF layout on download and preserves its archive timest
     vehicleCount: 1,
     generatedBy: 'user-1',
     generatedAt,
-    pdfLayoutVersion: 1,
+    pdfLayoutVersion: 2,
   };
   let buildArguments;
   let storeArguments;
@@ -166,7 +166,7 @@ test('refreshes an older PDF layout on download and preserves its archive timest
   };
   verificationArchive.storeMonthlyVerificationArchive = async (...args) => {
     storeArguments = args;
-    return { archive: { ...oldArchive, fileData: refreshedFile, pdfLayoutVersion: 2 } };
+    return { archive: { ...oldArchive, fileData: refreshedFile, pdfLayoutVersion: 3 } };
   };
   const response = {
     headers: {},
