@@ -124,7 +124,7 @@ test('monthly verification PDF includes all vehicles and each verification calcu
   } finally {
     await parser.destroy();
   }
-  assert.match(text, /Monthly Diesel, DEF, Advance & Toll Verification/);
+  assert.match(text, /Monthly Verification Report/);
   assert.match(text, /Fleet One/);
   assert.match(text, /KA01AB1234/);
   assert.match(text, /KA02CD5678/);
@@ -132,6 +132,8 @@ test('monthly verification PDF includes all vehicles and each verification calcu
   assert.match(text, /Advance Verification/);
   assert.match(text, /Toll Charge Calculation/);
   assert.match(text, /1,250/);
+  assert.match(text, /Advance \(Trip\): Rs 5,000\.00 \| Document: Rs 4,800\.00/);
+  assert.match(text, /Toll total: Rs 1,250\.00/);
 });
 
 test('customer administrators cannot select another customer for their monthly archive', () => {

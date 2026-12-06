@@ -15,7 +15,18 @@ const { loadTollChargeUploadsForCustomerMonths } = require('../controllers/tollC
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MONTHLY_TOLL_OFFSET = 5.5 * 60 * 60 * 1000;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-const DEFAULT_PAGE_MARGIN = 28;
+const DEFAULT_PAGE_MARGIN = { top: 32, bottom: 42, left: 36, right: 36 };
+const COLORS = {
+  navy: '#17365D',
+  teal: '#168A8A',
+  paleBlue: '#EAF2F7',
+  lightBlue: '#F5F9FC',
+  border: '#C7D4DE',
+  text: '#23384D',
+  muted: '#5D6D7E',
+  white: '#FFFFFF',
+};
+const TABLE_FONT_SIZE = 7.5;
 
 let rowBuildersPromise;
 
@@ -151,93 +162,143 @@ function addReportHeader(doc, report, vehicle, repeated = false) {
   const left = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   doc.x = left;
-  doc.font('Helvetica-Bold').fillColor('#102f52').fontSize(repeated ? 8 : 16)
-    .text(repeated ? 'Monthly Verification Report' : 'Monthly Diesel, DEF, Advance & Toll Verification', {
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 10 : 16)
+    .text('Monthly Verification Report', {
       width,
       align: 'center',
     });
-  doc.font('Helvetica').fillColor('#333').fontSize(repeated ? 7 : 9)
-    .text(`Customer: ${report.customerName}   |   Month: ${monthLabel(report.month)}${repeated ? '' : `   |   Generated: ${report.generatedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`}`, {
+  doc.font('Helvetica').fillColor(COLORS.muted).fontSize(repeated ? 7 : 8.5)
+    .text(`Customer: ${report.customerName}  |  Month: ${monthLabel(report.month)}${repeated ? '' : `  |  Generated: ${report.generatedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`}`, {
       width,
       align: 'center',
     });
-  doc.moveDown(repeated ? 0.25 : 0.6);
-  doc.font('Helvetica-Bold').fillColor('#102f52').fontSize(repeated ? 8 : 12)
-    .text(`Vehicle: ${vehicle.vehicleNumber}${vehicle.driverName ? `   |   Driver: ${vehicle.driverName}` : ''}`, { width });
-  doc.moveDown(0.35);
+  doc.moveDown(repeated ? 0.45 : 0.8);
+
+  const y = doc.y;
+  doc.roundedRect(left, y, width, 27, 4).fill(COLORS.paleBlue);
+  doc.rect(left, y, 4, 27).fill(COLORS.teal);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 8.5 : 10)
+    .text(`Vehicle: ${vehicle.vehicleNumber}`, left + 12, y + 8, {
+      width: width * 0.48,
+      lineBreak: false,
+    });
+  if (vehicle.driverName) {
+    doc.font('Helvetica').fillColor(COLORS.text).fontSize(repeated ? 8 : 9)
+      .text(`Driver: ${vehicle.driverName}`, left + width * 0.5, y + 8, {
+        width: width * 0.48 - 12,
+        align: 'right',
+        lineBreak: false,
+      });
+  }
+  doc.y = y + 35;
 }
 
 function addSectionTitle(doc, title, report, vehicle) {
   const bottom = doc.page.height - doc.page.margins.bottom;
-  if (doc.y + 35 > bottom) {
+  if (doc.y + 62 > bottom) {
     doc.addPage();
     addReportHeader(doc, report, vehicle, true);
   }
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const y = doc.y;
-  doc.roundedRect(x, y, width, 18, 3).fillAndStroke('#eaf2f5', '#1f4d2b');
-  doc.font('Helvetica-Bold').fillColor('#102f52').fontSize(9)
-    .text(title, x + 7, y + 4, { width: width - 14, lineBreak: false });
-  doc.y = y + 23;
+  doc.roundedRect(x, y, width, 22, 4).fillAndStroke(COLORS.paleBlue, COLORS.border);
+  doc.roundedRect(x, y, 4, 22, 2).fill(COLORS.teal);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(9.5)
+    .text(title, x + 11, y + 6, { width: width - 20, lineBreak: false });
+  doc.y = y + 28;
 }
 
 function addTableHeader(doc, headers, widths, x, y, tableWidth) {
-  const headerHeight = 24;
-  doc.rect(x, y, tableWidth, headerHeight).fillAndStroke('#eaf2f5', '#9eb3bd');
+  const headerHeight = 25;
+  doc.rect(x, y, tableWidth, headerHeight).fillAndStroke(COLORS.navy, COLORS.navy);
   let cellX = x;
   headers.forEach((header, index) => {
     const columnWidth = tableWidth * widths[index];
-    doc.font('Helvetica-Bold').fillColor('#102f52').fontSize(6.5)
-      .text(header, cellX + 3, y + 7, {
-        width: columnWidth - 6,
-        lineBreak: false,
-        ellipsis: true,
-      });
+    doc.font('Helvetica-Bold').fillColor(COLORS.white).fontSize(7)
+      .text(header, cellX + 4, y + 8, { width: columnWidth - 8, lineBreak: false, ellipsis: true });
     cellX += columnWidth;
   });
   return headerHeight;
 }
 
+function addTableContinuation(doc, report, vehicle, section, x, width) {
+  doc.addPage();
+  addReportHeader(doc, report, vehicle, true);
+  addSectionTitle(doc, section.title, report, vehicle);
+  const headerHeight = addTableHeader(doc, section.headers, section.widths, x, doc.y, width);
+  doc.y += headerHeight;
+}
+
 function drawReportTable(doc, report, vehicle, section) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const rowHeight = 19;
   addSectionTitle(doc, section.title, report, vehicle);
 
   if (!section.rows.length) {
-    doc.font('Helvetica').fillColor('#555').fontSize(8).text(section.emptyText);
-    doc.moveDown(0.3);
+    doc.font('Helvetica').fillColor(COLORS.muted).fontSize(8.5)
+      .text(section.emptyText, x + 2, doc.y + 3, { width: width - 4 });
+    doc.y += 22;
     return;
   }
 
-  let headerHeight = addTableHeader(doc, section.headers, section.widths, x, doc.y, width);
+  const headerHeight = addTableHeader(doc, section.headers, section.widths, x, doc.y, width);
+  doc.y += headerHeight;
   section.rows.forEach((row, rowIndex) => {
     const bottom = doc.page.height - doc.page.margins.bottom;
+    doc.font('Helvetica').fontSize(TABLE_FONT_SIZE);
+    const cellHeights = row.map((value, index) => doc.heightOfString(String(value), {
+      width: width * section.widths[index] - 10,
+      lineGap: 1,
+    }));
+    const rowHeight = Math.max(25, Math.max(...cellHeights) + 10);
     if (doc.y + rowHeight > bottom) {
-      doc.addPage();
-      addReportHeader(doc, report, vehicle, true);
-      headerHeight = addTableHeader(doc, section.headers, section.widths, x, doc.y, width);
+      addTableContinuation(doc, report, vehicle, section, x, width);
     }
 
-    const y = doc.y + headerHeight;
-    if (rowIndex % 2 === 1) doc.rect(x, y, width, rowHeight).fill('#f8fbfc');
-    doc.rect(x, y, width, rowHeight).lineWidth(0.4).strokeColor('#c7d2d8').stroke();
+    const y = doc.y;
+    doc.rect(x, y, width, rowHeight).fill(rowIndex % 2 === 0 ? COLORS.white : COLORS.lightBlue);
+    doc.rect(x, y, width, rowHeight).lineWidth(0.5).strokeColor(COLORS.border).stroke();
     let cellX = x;
     row.forEach((value, index) => {
       const columnWidth = width * section.widths[index];
+      const textHeight = cellHeights[index];
       doc.save();
       doc.rect(cellX + 2, y + 1, columnWidth - 4, rowHeight - 2).clip();
-      doc.font('Helvetica').fillColor('#102f52').fontSize(6.5)
-        .text(String(value), cellX + 4, y + 6, { width: columnWidth - 8, lineBreak: false });
+      doc.font('Helvetica').fillColor(COLORS.text).fontSize(TABLE_FONT_SIZE)
+        .text(String(value), cellX + 5, y + Math.max(5, (rowHeight - textHeight) / 2), {
+          width: columnWidth - 10,
+          lineGap: 1,
+        });
       doc.restore();
       cellX += columnWidth;
     });
+    doc.save();
+    doc.strokeColor(COLORS.border).lineWidth(0.35);
+    let dividerX = x;
+    section.widths.slice(0, -1).forEach((columnRatio) => {
+      dividerX += width * columnRatio;
+      doc.moveTo(dividerX, y).lineTo(dividerX, y + rowHeight).stroke();
+    });
+    doc.restore();
     doc.y = y + rowHeight;
   });
-  doc.y += 3;
-  doc.font('Helvetica-Bold').fillColor('#333').fontSize(7).text(section.totalText, { width });
-  doc.moveDown(0.45);
+
+  doc.y += 5;
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(8);
+  const totalHeight = Math.max(30, doc.heightOfString(section.totalText, {
+    width: width - 20,
+    lineGap: 2,
+  }) + 14);
+  const bottom = doc.page.height - doc.page.margins.bottom;
+  if (doc.y + totalHeight > bottom) {
+    addTableContinuation(doc, report, vehicle, section, x, width);
+  }
+  const totalY = doc.y;
+  doc.roundedRect(x, totalY, width, totalHeight, 4).fill(COLORS.lightBlue);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(8)
+    .text(section.totalText, x + 10, totalY + 7, { width: width - 20, lineGap: 2 });
+  doc.y = totalY + totalHeight + 9;
 }
 
 function createVerificationArchivePdf(report) {
