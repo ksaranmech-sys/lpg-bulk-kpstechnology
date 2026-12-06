@@ -15,7 +15,13 @@ const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <main className="container" role="status" aria-live="polite">
+        <p>Checking your session...</p>
+      </main>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   return <Suspense fallback={<div className="container"><p>Loading...</p></div>}>{children}</Suspense>;
 }
