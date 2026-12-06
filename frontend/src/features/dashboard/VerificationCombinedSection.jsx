@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api/api';
-import { previousMonth } from '@kps/shared';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
@@ -37,9 +36,17 @@ function monthLabel(month) {
   });
 }
 
+function getRecentCompletedMonths(now = new Date()) {
+  return Array.from({ length: 3 }, (_, offset) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset - 1, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
 export default function VerificationCombinedSection({ vehicles, loading }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const month = previousMonth(new Date());
+  const selectableMonths = useMemo(() => getRecentCompletedMonths(new Date()), []);
+  const [month, setMonth] = useState(selectableMonths[0]);
   const [archives, setArchives] = useState([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   const [savingArchive, setSavingArchive] = useState(false);
@@ -180,14 +187,19 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
           />
         </div>
         <div className="field" data-testid="verification-month-field" style={{ minWidth: 220, marginBottom: 0 }}>
-          <label htmlFor="verification-month">Live report month</label>
-          <input
+          <label htmlFor="verification-month">Report Month</label>
+          <select
             id="verification-month"
-            type="text"
-            value={monthLabel(month)}
-            readOnly
-          />
-          <small>Previous months are kept in the archive.</small>
+            value={month}
+            onChange={(event) => setMonth(event.target.value)}
+          >
+            {selectableMonths.map((selectableMonth) => (
+              <option key={selectableMonth} value={selectableMonth}>
+                {monthLabel(selectableMonth)}
+              </option>
+            ))}
+          </select>
+          <small>Only the last three completed months are selectable; older months are archived.</small>
         </div>
       </div>
 

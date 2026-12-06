@@ -61,7 +61,7 @@ beforeEach(() => {
   api.listVerificationArchives.mockResolvedValue({ data: { archives: [] } });
 });
 
-test('restores the selected vehicle but always shows the previous month', async () => {
+test('restores the selected vehicle and offers only the three latest completed months', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   const vehicles = [
@@ -89,15 +89,18 @@ test('restores the selected vehicle but always shows the previous month', async 
   await act(async () => root.render(<VerificationCombinedSection vehicles={vehicles} loading={false} />));
 
   expect(container.querySelector('#verification-vehicle').value).toBe('vehicle-2');
-  const monthInput = container.querySelector('#verification-month');
-  expect(monthInput.value).toBe(monthLabelForTest(month));
-  expect(monthInput.readOnly).toBe(true);
+  const monthSelect = container.querySelector('#verification-month');
+  const availableMonths = Array.from(monthSelect.options).map((option) => option.value);
+  expect(availableMonths).toHaveLength(3);
+  expect(availableMonths[0]).toBe(month);
+  expect(availableMonths).not.toContain('2026-03');
+  expect(monthSelect.value).toBe(month);
   expect(container.querySelector('[data-testid="verification-vehicle-field"]').nextElementSibling)
     .toBe(container.querySelector('[data-testid="verification-month-field"]'));
   expect(container.querySelector('[data-testid="diesel"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="advance"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="toll"]').textContent).toBe(`vehicle-2|${month}`);
-  expect(container.textContent).toContain('Previous months are kept in the archive.');
+  expect(container.textContent).toContain('Only the last three completed months are selectable; older months are archived.');
   expect(container.textContent).toContain('Saved 10/12/2026');
 
   await act(async () => root.unmount());
@@ -111,7 +114,6 @@ test('saves a selected month PDF for the customer and downloads the archived fil
     { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1', companyName: 'Fleet One' } },
     { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678', customer: { _id: 'customer-1', companyName: 'Fleet One' } },
   ];
-  const month = previousMonth(new Date());
   api.generateVerificationArchive.mockResolvedValue({
     data: new Blob(['%PDF'], { type: 'application/pdf' }),
   });
@@ -126,15 +128,17 @@ test('saves a selected month PDF for the customer and downloads the archived fil
 
   try {
     await act(async () => root.render(<VerificationCombinedSection vehicles={vehicles} loading={false} />));
+    const selectedMonth = container.querySelector('#verification-month').options[1].value;
+    await act(async () => changeSelectValue(container.querySelector('#verification-month'), selectedMonth));
     await act(async () => container.querySelector('button').click());
 
     expect(api.generateVerificationArchive).toHaveBeenCalledWith({
       customerId: 'customer-1',
-      month,
+      month: selectedMonth,
     });
     expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
-    expect(container.textContent).toContain(`The ${monthLabelForTest(month)} PDF is saved in the archive and downloaded.`);
+    expect(container.textContent).toContain(`The ${monthLabelForTest(selectedMonth)} PDF is saved in the archive and downloaded.`);
   } finally {
     await act(async () => root.unmount());
     URL.createObjectURL = createObjectURL;
@@ -151,4 +155,10 @@ function monthLabelForTest(month) {
     year: 'numeric',
     timeZone: 'UTC',
   });
+}
+
+function changeSelectValue(element, value) {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+  setValue.call(element, value);
+  element.dispatchEvent(new Event('change', { bubbles: true }));
 }
