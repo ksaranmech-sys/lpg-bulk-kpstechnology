@@ -46,6 +46,71 @@ function usedKm(component, currentOdometer) {
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
+const HISTORY_LABELS = {
+  profile: 'Vehicle profile',
+  document_reminders: 'Reminder / expiry dates',
+  maintenance: 'Vehicle maintenance',
+  warranty: 'Warranty details / major work',
+  tyres: 'Tyre details',
+};
+
+function VehicleHistoryPanel({ vehicle }) {
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    api.listVehicleHistory(vehicle._id)
+      .then((response) => {
+        if (active) setHistory(response.data.history || []);
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.error || 'Failed to load vehicle history.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [vehicle._id, vehicle.updatedAt]);
+
+  return (
+    <section aria-labelledby={`vehicle-history-title-${vehicle._id}`} style={{ marginTop: 24 }}>
+      <h4 id={`vehicle-history-title-${vehicle._id}`} style={{ color: 'var(--green-900)' }}>
+        Vehicle Change History
+      </h4>
+      <p style={{ color: '#666' }}>Changes are retained for up to 20 years or until this vehicle is deleted.</p>
+      {loading && <p>Loading vehicle history...</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {!loading && !error && history.length === 0 && <p>No changes recorded yet.</p>}
+      {!loading && !error && history.map((entry) => (
+        <details key={entry._id} style={{ marginBottom: 8 }}>
+          <summary>
+            {new Date(entry.eventDate).toLocaleString()} - {HISTORY_LABELS[entry.category] || entry.category}
+            {entry.changedBy?.name ? ` - ${entry.changedBy.name}` : ''}
+          </summary>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <div>
+              <h5>Before</h5>
+              <pre style={{ overflowX: 'auto', whiteSpace: 'pre-wrap' }}>
+                {JSON.stringify(entry.before, null, 2)}
+              </pre>
+            </div>
+            <div>
+              <h5>After</h5>
+              <pre style={{ overflowX: 'auto', whiteSpace: 'pre-wrap' }}>
+                {JSON.stringify(entry.after, null, 2)}
+              </pre>
+            </div>
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
 export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarrantyAndTyres = false }) {
   const [components, setComponents] = useState(() => maintenanceRows(vehicle?.maintenanceComponents));
   const [newComponentName, setNewComponentName] = useState('');
@@ -254,10 +319,11 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
           <VehicleWarrantyDetails vehicle={vehicle} onVehicleUpdated={onVehicleUpdated} />
           <h4 style={{ margin: '20px 0 8px', color: 'var(--green-900)' }}>Tyre Details</h4>
           <div>
-            <VehicleTyreDetails vehicle={vehicle} />
+            <VehicleTyreDetails vehicle={vehicle} onVehicleUpdated={onVehicleUpdated} />
           </div>
         </>
       )}
+      <VehicleHistoryPanel vehicle={vehicle} />
     </section>
   );
 }

@@ -130,6 +130,7 @@ export function createEndpoints(api) {
       api.patch(`/vehicles/${vehicleId}/warranties`, { warrantyDetails }),
     deleteVehicle: (vehicleId) => api.delete(`/vehicles/${vehicleId}`),
     updateVehicleReminderDates: (vehicleId, data) => api.patch(`/vehicles/${vehicleId}/document-reminders`, data),
+    listVehicleHistory: (vehicleId) => api.get(`/vehicles/${vehicleId}/history`),
     sendVehicleReminder: (vehicleId, type) => api.post(`/vehicles/${vehicleId}/reminders/send`, { type }),
 
     // ---- Trips ----

@@ -22,6 +22,10 @@ afterEach(() => {
   }
 });
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 test('saves toll statements, calculates from saved files, and allows deletion', async () => {
   process.env.TZ = 'Asia/Kolkata';
   window.IS_REACT_ACT_ENVIRONMENT = true;
@@ -504,4 +508,68 @@ test('shares a statement across vehicles without reusing unnumbered rows', () =>
     'KA01AB1234'
   );
   expect(unassignedRows[0].tollFromDocument).toBeNull();
+});
+
+test('restores a completed toll calculation after remounting', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const uploads = [{
+    _id: 'toll-persisted-upload',
+    originalName: 'tolls.csv',
+    defaultVehicleNumber: 'KA01AB1234',
+    tollRecords: [{ date: '2026-11-19T10:00:00.000Z', amount: 25 }],
+  }];
+  api.listTollChargeUploads.mockImplementation(({ month }) => Promise.resolve({
+    data: { uploads: month === '2026-11' ? uploads : [] },
+  }));
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'toll-persisted-trip',
+        loadingDate: '2026-11-17T00:00:00.000Z',
+        turnDate: '2026-11-20T12:00:00.000Z',
+        loadingLocation: 'IPPL, Chennai',
+        unloadingLocation: 'Trichy',
+        status: 'closed',
+      }],
+    },
+  });
+  const props = {
+    vehicles: [{ _id: 'vehicle-persisted', vehicleNumber: 'KA01AB1234' }],
+    selectedVehicleId: 'vehicle-persisted',
+    month: '2026-11',
+  };
+  const container = document.createElement('div');
+  const firstRoot = createRoot(container);
+
+  await act(async () => {
+    firstRoot.render(<TollChargeCalculationSection {...props} />);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Calculate Toll Charges')
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(container.textContent).toContain('₹25.00');
+  await act(async () => firstRoot.unmount());
+
+  const refreshedRoot = createRoot(container);
+  await act(async () => {
+    refreshedRoot.render(<TollChargeCalculationSection {...props} />);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(container.textContent).toContain('₹25.00');
+
+  await act(async () => refreshedRoot.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
 });

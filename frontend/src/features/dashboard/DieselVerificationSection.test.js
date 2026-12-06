@@ -12,6 +12,7 @@ jest.mock('../../api/api', () => ({
 }));
 
 test('offers vehicle and monthly file selection for diesel verification', async () => {
+  localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const date = new Date();
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -179,6 +180,7 @@ test('offers vehicle and monthly file selection for diesel verification', async 
 });
 
 test('refreshes trip diesel automatically and when the page regains focus', async () => {
+  localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   const date = new Date();
@@ -234,4 +236,59 @@ test('refreshes trip diesel automatically and when the page regains focus', asyn
     jest.useRealTimers();
     delete window.IS_REACT_ACT_ENVIRONMENT;
   }
+});
+
+test('restores a completed diesel calculation after remounting', async () => {
+  localStorage.clear();
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const date = new Date();
+  const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  api.listDieselVerifications.mockResolvedValue({
+    data: {
+      uploads: [{
+        _id: 'diesel-persisted-upload',
+        originalName: 'fuel.csv',
+        dieselRecords: [{ date: `${month}-02T00:00:00.000Z`, litres: 12 }],
+        defRecords: [],
+        defAmountRecords: [],
+      }],
+    },
+  });
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'diesel-persisted-trip',
+        loadingDate: `${month}-01T00:00:00.000Z`,
+        unloadingDate: `${month}-03T00:00:00.000Z`,
+        turnDate: `${month}-03T00:00:00.000Z`,
+        dieselEntries: [{ volumeLitres: 10 }],
+      }],
+    },
+  });
+  const props = {
+    vehicles: [{ _id: 'vehicle-persisted', vehicleNumber: 'KA01AB1234' }],
+    loading: false,
+    selectedVehicleId: 'vehicle-persisted',
+    month,
+  };
+  const container = document.createElement('div');
+  const firstRoot = createRoot(container);
+
+  await act(async () => firstRoot.render(<DieselVerificationSection {...props} />));
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Calculate Diesel Verification')
+      .click();
+  });
+  expect(container.textContent).toContain('10 L');
+  await act(async () => firstRoot.unmount());
+
+  const refreshedRoot = createRoot(container);
+  await act(async () => refreshedRoot.render(<DieselVerificationSection {...props} />));
+
+  expect(container.querySelector('#saved-diesel-statement').value).toBe('diesel-persisted-upload');
+  expect(container.textContent).toContain('10 L');
+
+  await act(async () => refreshedRoot.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
 });

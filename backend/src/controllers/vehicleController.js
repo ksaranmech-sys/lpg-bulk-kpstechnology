@@ -3,10 +3,16 @@ const User = require('../models/User');
 const Customer = require('../models/Customer');
 const Trip = require('../models/Trip');
 const VehicleExpense = require('../models/VehicleExpense');
+const Leave = require('../models/Leave');
+const DieselVerification = require('../models/DieselVerification');
+const AdvanceVerification = require('../models/AdvanceVerification');
+const TollChargeCalculation = require('../models/TollChargeCalculation');
+const VehicleHistory = require('../models/VehicleHistory');
 const { ROLES, VEHICLE_CORPORATIONS } = require('../config/constants');
 const { sendVehicleReminderEmail } = require('../utils/mailer');
 const { pickCurrentDriver } = require('../utils/driverAssignment');
 const { withTyreExpenseNumbers } = require('../utils/vehicleTyres');
+const { captureVehicleSnapshot, saveVehicleWithHistory } = require('../utils/vehicleHistory');
 
 const REMINDER_DEFINITIONS = {
   qTax: { label: 'QTax', reminderDays: 0 },
@@ -125,6 +131,7 @@ async function updateVehicle(req, res) {
 
   const vehicle = await Vehicle.findById(vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
+  const before = captureVehicleSnapshot(vehicle, ['vehicleNumber', 'corporation', 'isActive', 'customer']);
 
   if (corporation !== undefined) {
     if (!VEHICLE_CORPORATIONS.includes(corporation)) {
@@ -156,7 +163,7 @@ async function updateVehicle(req, res) {
     vehicle.customer = customerId;
   }
 
-  await vehicle.save();
+  await saveVehicleWithHistory(vehicle, before, req.user?.id, 'profile');
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
 }
 
@@ -164,6 +171,7 @@ async function updateVehicleTyres(req, res) {
   const vehicle = await Vehicle.findById(req.params.vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
 
+  const before = captureVehicleSnapshot(vehicle, ['tyres']);
   vehicle.tyres = req.body.tyres
     .map((tyre) => ({
       position: Number(tyre.position),
@@ -180,7 +188,7 @@ async function updateVehicleTyres(req, res) {
         : Number(tyre.expectedMileageKm),
     }))
     .sort((a, b) => a.position - b.position);
-  await vehicle.save();
+  await saveVehicleWithHistory(vehicle, before, req.user?.id, 'tyres');
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
 }
 
@@ -188,6 +196,7 @@ async function updateVehicleMaintenance(req, res) {
   const vehicle = await Vehicle.findById(req.params.vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
 
+  const before = captureVehicleSnapshot(vehicle, ['maintenanceComponents']);
   vehicle.maintenanceComponents = req.body.maintenanceComponents.map((component) => ({
     name: component.name.trim(),
     startingOdometerKm: component.startingOdometerKm == null || component.startingOdometerKm === ''
@@ -200,7 +209,7 @@ async function updateVehicleMaintenance(req, res) {
       ? null
       : Number(component.reminderKm),
   }));
-  await vehicle.save();
+  await saveVehicleWithHistory(vehicle, before, req.user?.id, 'maintenance');
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
 }
 
@@ -208,6 +217,7 @@ async function updateVehicleWarranties(req, res) {
   const vehicle = await Vehicle.findById(req.params.vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
 
+  const before = captureVehicleSnapshot(vehicle, ['warrantyDetails']);
   vehicle.warrantyDetails = req.body.warrantyDetails.map((detail) => ({
     name: detail.name.trim(),
     installationDate: detail.installationDate ? new Date(detail.installationDate) : null,
@@ -216,7 +226,7 @@ async function updateVehicleWarranties(req, res) {
       ? null
       : Number(detail.odometerReading),
   }));
-  await vehicle.save();
+  await saveVehicleWithHistory(vehicle, before, req.user?.id, 'warranty');
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
 }
 
@@ -225,12 +235,19 @@ async function deleteVehicle(req, res) {
   const vehicle = await Vehicle.findById(vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
 
+  const drivers = await User.find({ vehicle: vehicleId, role: ROLES.VEHICLE_USER }).select('_id').lean();
+  const driverIds = drivers.map((driver) => driver._id);
   await Promise.all([
-    User.deleteMany({ vehicle: vehicleId }),
+    User.deleteMany({ _id: { $in: driverIds } }),
+    Leave.deleteMany({ $or: [{ vehicle: vehicleId }, { driver: { $in: driverIds } }] }),
     Trip.deleteMany({ vehicle: vehicleId }),
     VehicleExpense.deleteMany({ vehicle: vehicleId }),
-    vehicle.deleteOne(),
+    DieselVerification.deleteMany({ vehicle: vehicleId }),
+    AdvanceVerification.deleteMany({ vehicle: vehicleId }),
+    TollChargeCalculation.deleteMany({ vehicle: vehicleId }),
+    VehicleHistory.deleteMany({ vehicles: vehicleId }),
   ]);
+  await vehicle.deleteOne();
 
   res.json({ message: 'Vehicle deleted successfully', vehicleId });
 }
@@ -239,6 +256,7 @@ async function updateVehicleReminderDates(req, res) {
   const vehicle = await Vehicle.findById(req.params.vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
 
+  const before = captureVehicleSnapshot(vehicle, ['documentReminders']);
   const updates = req.body?.documentReminders || {};
   const nextDocumentReminders = { ...vehicle.documentReminders?.toObject ? vehicle.documentReminders.toObject() : (vehicle.documentReminders || {}) };
 
@@ -251,9 +269,17 @@ async function updateVehicleReminderDates(req, res) {
   });
 
   vehicle.documentReminders = nextDocumentReminders;
-  await vehicle.save();
+  await saveVehicleWithHistory(vehicle, before, req.user?.id, 'document_reminders');
 
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
+}
+
+async function listVehicleHistory(req, res) {
+  const history = await VehicleHistory.find({ vehicles: req.params.vehicleId })
+    .populate('changedBy', 'name username')
+    .sort({ eventDate: -1, _id: -1 })
+    .lean();
+  res.json({ history });
 }
 
 async function sendVehicleReminder(req, res) {
@@ -296,5 +322,6 @@ module.exports = {
   deleteVehicle,
   updateVehicleReminderDates,
   sendVehicleReminder,
+  listVehicleHistory,
   withTyreMileage,
 };

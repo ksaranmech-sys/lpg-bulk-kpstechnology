@@ -9,6 +9,7 @@ import {
   formatVerificationLitres,
   formatVerificationMileage,
 } from './dieselVerificationData';
+import { readCalculationState, saveUploadCalculationState } from './verificationStorage';
 
 const cellStyle = { padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const REFRESH_INTERVAL_MS = 30_000;
@@ -110,11 +111,32 @@ export default function DieselVerificationSection({
         const monthUploads = uploadResponse.data.uploads || [];
         if (active) {
           setUploads(monthUploads);
-          setSelectedUploadId((current) => (
-            monthUploads.some((upload) => String(upload._id) === String(current))
-              ? current
-              : String(monthUploads[0]?._id || '')
-          ));
+          if (initialLoad) {
+            const savedState = readCalculationState('diesel', vehicleId, month);
+            const savedUploadExists = monthUploads.some(
+              (upload) => String(upload._id) === savedState.selectedUploadId
+            );
+            const nextUploadId = savedUploadExists
+              ? savedState.selectedUploadId
+              : String(monthUploads[0]?._id || '');
+            setSelectedUploadId(nextUploadId);
+            setCalculatedUploadId(
+              savedState.calculatedUploadId === nextUploadId ? nextUploadId : ''
+            );
+            saveUploadCalculationState(
+              'diesel',
+              vehicleId,
+              month,
+              nextUploadId,
+              savedState.calculatedUploadId === nextUploadId ? nextUploadId : ''
+            );
+          } else {
+            setSelectedUploadId((current) => (
+              monthUploads.some((upload) => String(upload._id) === String(current))
+                ? current
+                : String(monthUploads[0]?._id || '')
+            ));
+          }
           setTrips(tripResponse.data.trips || []);
           setError('');
         }
@@ -168,6 +190,7 @@ export default function DieselVerificationSection({
           ...current.filter((upload) => String(upload._id) !== String(createdUpload._id)),
         ]);
         setSelectedUploadId(String(createdUpload._id));
+        saveUploadCalculationState('diesel', vehicleId, month, String(createdUpload._id));
       }
       setCalculatedUploadId('');
       setMessage('Monthly fuel statement uploaded.');
@@ -199,6 +222,13 @@ export default function DieselVerificationSection({
     setError('');
     setMessage('');
     setCalculatedUploadId(String(selectedUpload._id));
+    saveUploadCalculationState(
+      'diesel',
+      vehicleId,
+      month,
+      String(selectedUpload._id),
+      String(selectedUpload._id)
+    );
   }
 
   async function downloadUpload(upload) {
@@ -231,10 +261,12 @@ export default function DieselVerificationSection({
       await api.deleteDieselVerification(upload._id);
       const remainingUploads = uploads.filter((entry) => String(entry._id) !== String(upload._id));
       setUploads(remainingUploads);
-      setSelectedUploadId((current) => (
-        String(current) === String(upload._id) ? String(remainingUploads[0]?._id || '') : current
-      ));
+      const nextUploadId = String(selectedUploadId) === String(upload._id)
+        ? String(remainingUploads[0]?._id || '')
+        : String(selectedUploadId);
+      setSelectedUploadId(nextUploadId);
       setCalculatedUploadId('');
+      saveUploadCalculationState('diesel', vehicleId, month, nextUploadId);
       setMessage('Diesel statement deleted.');
     } catch (deleteError) {
       setError(errorMessage(deleteError, 'Failed to delete diesel statement'));
@@ -341,6 +373,7 @@ export default function DieselVerificationSection({
                   onChange={(event) => {
                     setSelectedUploadId(event.target.value);
                     setCalculatedUploadId('');
+                    saveUploadCalculationState('diesel', vehicleId, month, event.target.value);
                     setMessage('');
                     setError('');
                   }}

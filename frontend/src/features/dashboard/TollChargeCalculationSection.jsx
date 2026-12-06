@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import { buildTollVerificationRows, formatDateTime, previousMonth } from '@kps/shared';
 import { formatVerificationDate } from './dieselVerificationData';
 import DashboardDisclosure from './DashboardDisclosure';
+import { getCalculationStorageKey } from './verificationStorage';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -48,6 +49,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [message, setMessage] = useState('');
   const fileInputRef = useRef(null);
   const tripsRequestIdRef = useRef(0);
+  const restoredCalculationInputRef = useRef('');
 
   const vehicleId = selectedVehicleId
     && vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
@@ -55,6 +57,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(vehicleId));
   const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
+  const calculationStorageKey = getCalculationStorageKey('toll', vehicleId, month);
+  const calculationInputSignature = `${vehicleId}:${month}:${uploads.map((upload) => String(upload._id)).join(',')}`;
 
   useEffect(() => {
     let active = true;
@@ -171,7 +175,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     }
   }
 
-  async function calculateAllUploads() {
+  const calculateAllUploads = useCallback(async () => {
     if (!uploads.length) return;
     const requestId = ++tripsRequestIdRef.current;
     setError('');
@@ -207,7 +211,31 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         setCalculating(false);
       }
     }
-  }
+  }, [month, uploads, vehicleId]);
+
+  const calculateAndRemember = useCallback(() => {
+    localStorage.setItem(`${calculationStorageKey}:calculated`, 'true');
+    restoredCalculationInputRef.current = calculationInputSignature;
+    return calculateAllUploads();
+  }, [calculationInputSignature, calculationStorageKey, calculateAllUploads]);
+
+  useEffect(() => {
+    if (!vehicleId || !month || uploadsLoading || uploads.length === 0) return;
+    if (localStorage.getItem(`${calculationStorageKey}:calculated`) !== 'true') return;
+
+    if (restoredCalculationInputRef.current === calculationInputSignature) return;
+
+    restoredCalculationInputRef.current = calculationInputSignature;
+    calculateAllUploads();
+  }, [
+    calculationInputSignature,
+    calculationStorageKey,
+    calculateAllUploads,
+    month,
+    uploads.length,
+    uploadsLoading,
+    vehicleId,
+  ]);
 
   async function downloadUpload(upload) {
     setDownloadingId(upload._id);
@@ -240,6 +268,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       const remainingUploads = uploads.filter((entry) => entry._id !== upload._id);
       setUploads(remainingUploads);
       setDocumentRecords(null);
+      if (remainingUploads.length === 0) {
+        localStorage.removeItem(`${calculationStorageKey}:calculated`);
+        restoredCalculationInputRef.current = '';
+      }
       if (String(selectedUploadId) === String(upload._id)) {
         setSelectedUploadId(String(remainingUploads[0]?._id || ''));
       }
@@ -342,7 +374,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         <button
           type="button"
           className="btn btn-primary"
-          onClick={calculateAllUploads}
+          onClick={calculateAndRemember}
           disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
         >
           {calculating ? 'Calculating...' : 'Calculate Toll Charges'}

@@ -63,6 +63,7 @@ async function createLeave(req, res) {
   const leave = await Leave.create({
     customer: driver.customer,
     driver: driver._id,
+    vehicle: driver.vehicle || null,
     startDate: start,
     endDate: end,
     reason: reason ? String(reason).trim() : undefined,

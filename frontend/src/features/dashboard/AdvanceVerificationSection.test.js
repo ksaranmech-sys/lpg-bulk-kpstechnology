@@ -12,6 +12,7 @@ jest.mock('../../api/api', () => ({
 }));
 
 test('offers vehicle/month statement upload and compares advances with the statement', async () => {
+  localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const date = new Date();
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -116,5 +117,58 @@ test('offers vehicle/month statement upload and compares advances with the state
   expect(container.textContent).not.toContain('₹1,250');
 
   await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test('restores a completed advance calculation after remounting', async () => {
+  localStorage.clear();
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const date = new Date();
+  const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  api.listAdvanceVerifications.mockResolvedValue({
+    data: {
+      uploads: [{
+        _id: 'advance-persisted-upload',
+        originalName: 'advance.csv',
+        advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, amount: 875 }],
+      }],
+    },
+  });
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'advance-persisted-trip',
+        loadingDate: `${month}-01T00:00:00.000Z`,
+        unloadingDate: `${month}-03T00:00:00.000Z`,
+        turnDate: `${month}-03T00:00:00.000Z`,
+        driverAdvances: [{ amount: 1500 }],
+      }],
+    },
+  });
+  const props = {
+    vehicles: [{ _id: 'vehicle-persisted', vehicleNumber: 'KA01AB1234' }],
+    loading: false,
+    selectedVehicleId: 'vehicle-persisted',
+    month,
+  };
+  const container = document.createElement('div');
+  const firstRoot = createRoot(container);
+
+  await act(async () => firstRoot.render(<AdvanceVerificationSection {...props} />));
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Calculate Advance Verification')
+      .click();
+  });
+  expect(container.textContent).toContain('₹875');
+  await act(async () => firstRoot.unmount());
+
+  const refreshedRoot = createRoot(container);
+  await act(async () => refreshedRoot.render(<AdvanceVerificationSection {...props} />));
+
+  expect(container.querySelector('#saved-advance-statement').value).toBe('advance-persisted-upload');
+  expect(container.textContent).toContain('₹875');
+
+  await act(async () => refreshedRoot.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });

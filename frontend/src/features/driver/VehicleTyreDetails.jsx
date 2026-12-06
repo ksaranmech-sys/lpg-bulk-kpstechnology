@@ -32,7 +32,7 @@ function mileageInputValue(value) {
   return value.replace(/\D/g, '').slice(0, MAX_MILEAGE_DIGITS);
 }
 
-export default function VehicleTyreDetails({ vehicle }) {
+export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
   const [tyres, setTyres] = useState(() => tyreRows(vehicle?.tyres));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -54,12 +54,13 @@ export default function VehicleTyreDetails({ vehicle }) {
     setError('');
     setMessage('');
     try {
-      await api.updateVehicleTyres(vehicle._id, tyres.map((tyre) => ({
+      const response = await api.updateVehicleTyres(vehicle._id, tyres.map((tyre) => ({
         ...tyre,
         installedOdometerKm: tyre.installedOdometerKm === '' ? null : Number(tyre.installedOdometerKm),
         manualMileageKm: tyre.manualMileageKm === '' ? null : Number(tyre.manualMileageKm),
         expectedMileageKm: tyre.expectedMileageKm === '' ? null : Number(tyre.expectedMileageKm),
       })));
+      onVehicleUpdated?.(response.data.vehicle);
       setMessage('Tyre details saved.');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save tyre details');

@@ -101,7 +101,7 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <VehicleTyreDetails vehicle={selectedVehicle} />
+        <VehicleTyreDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
       </DashboardDisclosure>
     </DashboardDisclosure>
   );

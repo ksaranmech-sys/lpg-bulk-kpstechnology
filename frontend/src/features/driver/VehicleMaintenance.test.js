@@ -4,6 +4,7 @@ import * as api from '../../api/api';
 import VehicleMaintenance from './VehicleMaintenance';
 
 jest.mock('../../api/api', () => ({
+  listVehicleHistory: jest.fn().mockResolvedValue({ data: { history: [] } }),
   updateVehicleMaintenance: jest.fn(),
 }));
 jest.mock('./VehicleTyreDetails', () => () => null);
@@ -31,8 +32,13 @@ function changeInputValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function mockEmptyHistory() {
+  api.listVehicleHistory.mockResolvedValue({ data: { history: [] } });
+}
+
 test('maintenance fields are read-only until edit and save returns to read-only mode', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockEmptyHistory();
   const updatedVehicle = {
     ...vehicle,
     maintenanceComponents: [{ ...vehicle.maintenanceComponents[0], expectedKm: 2500 }],
@@ -85,6 +91,7 @@ test('maintenance fields are read-only until edit and save returns to read-only 
 
 test('Battery cannot be added as a custom maintenance component', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockEmptyHistory();
   const container = document.createElement('div');
   const root = createRoot(container);
 
@@ -108,6 +115,7 @@ test('Battery cannot be added as a custom maintenance component', async () => {
 
 test('cancel discards unsaved maintenance edits', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockEmptyHistory();
   const container = document.createElement('div');
   const root = createRoot(container);
 
@@ -127,6 +135,34 @@ test('cancel discards unsaved maintenance edits', async () => {
   expect(container.querySelector('[aria-label="Engine Oil expected KM"]').value).toBe('2000');
   expect(container.querySelector('[aria-label="Engine Oil expected KM"]').readOnly).toBe(true);
   expect(api.updateVehicleMaintenance).not.toHaveBeenCalled();
+
+  await act(async () => root.unmount());
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('vehicle change history displays recorded maintenance changes', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  api.listVehicleHistory.mockResolvedValue({
+    data: {
+      history: [{
+        _id: 'history-1',
+        eventDate: '2026-09-10T12:00:00.000Z',
+        category: 'maintenance',
+        changedBy: { name: 'Fleet Admin' },
+        before: { maintenanceComponents: [{ name: 'Engine Oil', expectedKm: 2000 }] },
+        after: { maintenanceComponents: [{ name: 'Engine Oil', expectedKm: 2500 }] },
+      }],
+    },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => root.render(<VehicleMaintenance vehicle={vehicle} />));
+
+  expect(container.textContent).toContain('Vehicle Change History');
+  expect(container.textContent).toContain('Vehicle maintenance');
+  expect(container.textContent).toContain('Fleet Admin');
+  expect(container.textContent).toContain('"expectedKm": 2500');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

@@ -23,6 +23,7 @@ router.patch('/:vehicleId/maintenance', vehicleScope, rules.updateVehicleMainten
 router.patch('/:vehicleId/warranties', vehicleScope, rules.updateVehicleWarranties, ctrl.updateVehicleWarranties);
 router.delete('/:vehicleId', vehicleScope, ctrl.deleteVehicle);
 router.patch('/:vehicleId/document-reminders', vehicleScope, ctrl.updateVehicleReminderDates);
+router.get('/:vehicleId/history', vehicleScope, ctrl.listVehicleHistory);
 router.post('/:vehicleId/reminders/send', vehicleScope, ctrl.sendVehicleReminder);
 
 // Trips nested under vehicle

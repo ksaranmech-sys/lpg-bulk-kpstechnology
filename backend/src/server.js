@@ -1,7 +1,7 @@
 const config = require('./config/env');
 const app = require('./app');
 const connectDB = require('./config/db');
-const { removeExpiredClosedTrips } = require('./utils/tripRetention');
+const { removeExpiredFleetData, startRetentionScheduler } = require('./utils/tripRetention');
 const { ensureSeed } = require('./utils/seed');
 const { initSettings } = require('./utils/settings');
 const { startDieselPriceScheduler } = require('./utils/dieselPrices');
@@ -10,10 +10,11 @@ const { startDieselPriceScheduler } = require('./utils/dieselPrices');
 async function onConnected() {
   await initSettings();
   if (config.autoSeed) await ensureSeed();
-  const removedTrips = await removeExpiredClosedTrips();
-  if (removedTrips > 0) {
-    console.log(`[retention] Removed ${removedTrips} closed trip(s) older than one year`);
+  const removed = await removeExpiredFleetData();
+  if (Object.values(removed).some((count) => count > 0)) {
+    console.log('[retention] Startup cleanup removed records:', removed);
   }
+  startRetentionScheduler();
   // Fire-and-forget: records today's city diesel prices and recalculates monthly averages if
   // stale, then daily.
   startDieselPriceScheduler();

@@ -4,6 +4,11 @@ const User = require('../models/User');
 const Vehicle = require('../models/Vehicle');
 const Trip = require('../models/Trip');
 const VehicleExpense = require('../models/VehicleExpense');
+const Leave = require('../models/Leave');
+const DieselVerification = require('../models/DieselVerification');
+const AdvanceVerification = require('../models/AdvanceVerification');
+const TollChargeCalculation = require('../models/TollChargeCalculation');
+const VehicleHistory = require('../models/VehicleHistory');
 const { ROLES, VEHICLE_CORPORATIONS } = require('../config/constants');
 const { pickCurrentDriver } = require('../utils/driverAssignment');
 const { withTyreExpenseNumbers } = require('../utils/vehicleTyres');
@@ -185,11 +190,23 @@ async function deleteCustomer(req, res) {
   const customer = await Customer.findById(customerId);
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
 
+  const vehicles = await Vehicle.find({ customer: customerId }).select('_id').lean();
+  const vehicleIds = vehicles.map((vehicle) => vehicle._id);
+  const customerOrVehicle = () => ({
+    $or: [{ customer: customerId }, { vehicle: { $in: vehicleIds } }],
+  });
   await Promise.all([
-    User.deleteMany({ customer: customerId }),
+    User.deleteMany(customerOrVehicle()),
     Vehicle.deleteMany({ customer: customerId }),
-    Trip.deleteMany({ customer: customerId }),
-    VehicleExpense.deleteMany({ customer: customerId }),
+    Trip.deleteMany(customerOrVehicle()),
+    VehicleExpense.deleteMany(customerOrVehicle()),
+    Leave.deleteMany(customerOrVehicle()),
+    DieselVerification.deleteMany(customerOrVehicle()),
+    AdvanceVerification.deleteMany(customerOrVehicle()),
+    TollChargeCalculation.deleteMany(customerOrVehicle()),
+    VehicleHistory.deleteMany({
+      $or: [{ customer: customerId }, { vehicles: { $in: vehicleIds } }],
+    }),
   ]);
   await customer.deleteOne();
 
