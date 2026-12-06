@@ -229,7 +229,7 @@ test('calculates toll charges from every saved statement for the selected month'
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test('includes every trip whose local Load Turn date is in the selected month', async () => {
+test('includes every trip whose IST Load Turn date is in the selected month', async () => {
   process.env.TZ = 'Asia/Kolkata';
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const loadTurnDate = '2026-11-30T22:00:00.000Z';
@@ -385,6 +385,23 @@ test('uses the earliest vehicle-specific toll timestamp for its first trip', () 
 
   expect(rows).toHaveLength(1);
   expect(rows[0].tollFromDocument).toBe(65);
+});
+
+test('uses IST month boundaries when selecting trips and keeps the Load Turn cutoff exclusive', () => {
+  const rows = buildTollVerificationRows([
+    {
+      _id: 'december-trip',
+      loadingDate: '2026-11-30T12:00:00.000Z',
+      turnDate: '2026-12-01T00:00:00+05:30',
+      status: 'closed',
+    },
+  ], '2026-12', [
+    { date: '2026-11-30T18:20:00.000Z', amount: 25, vehicleNumber: 'KA01AB1234' },
+    { date: '2026-11-30T18:30:00.000Z', amount: 80, vehicleNumber: 'KA01AB1234' },
+  ], 'KA01AB1234');
+
+  expect(rows).toHaveLength(1);
+  expect(rows[0].tollFromDocument).toBe(25);
 });
 
 test('refreshes trip Load Turn timestamps before calculating saved tolls', async () => {

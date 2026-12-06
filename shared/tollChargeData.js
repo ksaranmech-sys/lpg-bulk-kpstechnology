@@ -1,3 +1,5 @@
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
 function timestampValue(value) {
   if (value == null || value === '') return null;
   const timestamp = new Date(value).getTime();
@@ -19,9 +21,10 @@ function normalizeVehicleNumber(value) {
 }
 
 function monthKey(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const timestamp = timestampValue(value);
+  if (timestamp == null) return '';
+  const date = new Date(timestamp + IST_OFFSET_MS);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function hasLoadTurnInMonth(trip, month, getMonthKey) {
