@@ -6,7 +6,6 @@ import ComboBoxInput from '../ComboBoxInput';
 export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   const [loadingLocation, setLocation] = useState(trip.loadingLocation || '');
   const [loadingDate, setDate] = useState(toDateInputValue(trip.loadingDate) || '');
-  const [loadingTime, setTime] = useState(toDateTimeLocalInputValue(trip.loadingDate).slice(11, 16));
   const [loadingWeightTons, setLoadingWeightTons] = useState(trip.loadingWeightTons != null ? String(trip.loadingWeightTons) : '');
   const [cleanerExpense, setCleanerExpense] = useState(trip.loadingExpense || '');
   const [turn, setTurn] = useState(trip.turnExpense || '');
@@ -28,9 +27,9 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
       setError('Loading date is required.');
       return;
     }
-    const effectiveLoadingTime = loadingTime || (
-      loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : '00:00'
-    );
+    const effectiveLoadingTime = loadingDate === entryMinDate
+      ? entryMinDateTime.slice(11, 16)
+      : '00:00';
     try {
       await api.setLoadingDetailsWithPhoto(
         tripId,
@@ -54,7 +53,7 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
   return (
     <form onSubmit={submit}>
       {error && <div className="error-text">{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 14, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}>
           <label>Loading Location</label>
           <ComboBoxInput
@@ -72,16 +71,6 @@ export default function LoadingDetailsForm({ tripId, trip, meta, onSaved }) {
             onChange={(e) => setDate(e.target.value)}
             min={toDateInputValue(trip.entryMinDate)}
             required
-          />
-        </div>
-        <div className="field" style={{ margin: 0 }}>
-          <label>Time of Loading (Optional)</label>
-          <input
-            type="time"
-            step="900"
-            value={loadingTime}
-            onChange={(e) => setTime(e.target.value)}
-            min={loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : undefined}
           />
         </div>
         <div className="field" style={{ margin: 0 }}>
