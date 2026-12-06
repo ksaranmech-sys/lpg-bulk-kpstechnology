@@ -9,6 +9,7 @@ const monthlyVerificationArchiveSchema = new mongoose.Schema(
     vehicleCount: { type: Number, required: true, min: 0 },
     generatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     generatedAt: { type: Date, required: true, default: Date.now },
+    pdfLayoutVersion: { type: Number, min: 1, default: 1 },
   },
   { timestamps: true }
 );

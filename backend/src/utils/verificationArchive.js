@@ -26,7 +26,8 @@ const COLORS = {
   muted: '#5D6D7E',
   white: '#FFFFFF',
 };
-const TABLE_FONT_SIZE = 7.5;
+const TABLE_FONT_SIZE = 9;
+const PDF_LAYOUT_VERSION = 2;
 
 let rowBuildersPromise;
 
@@ -162,12 +163,12 @@ function addReportHeader(doc, report, vehicle, repeated = false) {
   const left = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   doc.x = left;
-  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 10 : 16)
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 11 : 18)
     .text('Monthly Verification Report', {
       width,
       align: 'center',
     });
-  doc.font('Helvetica').fillColor(COLORS.muted).fontSize(repeated ? 7 : 8.5)
+  doc.font('Helvetica').fillColor(COLORS.muted).fontSize(repeated ? 8 : 9.5)
     .text(`Customer: ${report.customerName}  |  Month: ${monthLabel(report.month)}${repeated ? '' : `  |  Generated: ${report.generatedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`}`, {
       width,
       align: 'center',
@@ -175,22 +176,22 @@ function addReportHeader(doc, report, vehicle, repeated = false) {
   doc.moveDown(repeated ? 0.45 : 0.8);
 
   const y = doc.y;
-  doc.roundedRect(left, y, width, 27, 4).fill(COLORS.paleBlue);
-  doc.rect(left, y, 4, 27).fill(COLORS.teal);
-  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 8.5 : 10)
-    .text(`Vehicle: ${vehicle.vehicleNumber}`, left + 12, y + 8, {
+  doc.roundedRect(left, y, width, 30, 4).fill(COLORS.paleBlue);
+  doc.rect(left, y, 4, 30).fill(COLORS.teal);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(repeated ? 9.5 : 11.5)
+    .text(`Vehicle: ${vehicle.vehicleNumber}`, left + 12, y + 9, {
       width: width * 0.48,
       lineBreak: false,
     });
   if (vehicle.driverName) {
-    doc.font('Helvetica').fillColor(COLORS.text).fontSize(repeated ? 8 : 9)
-      .text(`Driver: ${vehicle.driverName}`, left + width * 0.5, y + 8, {
+    doc.font('Helvetica').fillColor(COLORS.text).fontSize(repeated ? 9 : 10)
+      .text(`Driver: ${vehicle.driverName}`, left + width * 0.5, y + 9, {
         width: width * 0.48 - 12,
         align: 'right',
         lineBreak: false,
       });
   }
-  doc.y = y + 35;
+  doc.y = y + 38;
 }
 
 function addSectionTitle(doc, title, report, vehicle) {
@@ -202,21 +203,21 @@ function addSectionTitle(doc, title, report, vehicle) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const y = doc.y;
-  doc.roundedRect(x, y, width, 22, 4).fillAndStroke(COLORS.paleBlue, COLORS.border);
-  doc.roundedRect(x, y, 4, 22, 2).fill(COLORS.teal);
-  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(9.5)
-    .text(title, x + 11, y + 6, { width: width - 20, lineBreak: false });
-  doc.y = y + 28;
+  doc.roundedRect(x, y, width, 25, 4).fillAndStroke(COLORS.paleBlue, COLORS.border);
+  doc.roundedRect(x, y, 4, 25, 2).fill(COLORS.teal);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(11)
+    .text(title, x + 11, y + 7, { width: width - 20, lineBreak: false });
+  doc.y = y + 31;
 }
 
 function addTableHeader(doc, headers, widths, x, y, tableWidth) {
-  const headerHeight = 25;
+  const headerHeight = 29;
   doc.rect(x, y, tableWidth, headerHeight).fillAndStroke(COLORS.navy, COLORS.navy);
   let cellX = x;
   headers.forEach((header, index) => {
     const columnWidth = tableWidth * widths[index];
-    doc.font('Helvetica-Bold').fillColor(COLORS.white).fontSize(7)
-      .text(header, cellX + 4, y + 8, { width: columnWidth - 8, lineBreak: false, ellipsis: true });
+    doc.font('Helvetica-Bold').fillColor(COLORS.white).fontSize(8)
+      .text(header, cellX + 4, y + 9, { width: columnWidth - 8, lineBreak: false, ellipsis: true });
     cellX += columnWidth;
   });
   return headerHeight;
@@ -236,7 +237,7 @@ function drawReportTable(doc, report, vehicle, section) {
   addSectionTitle(doc, section.title, report, vehicle);
 
   if (!section.rows.length) {
-    doc.font('Helvetica').fillColor(COLORS.muted).fontSize(8.5)
+    doc.font('Helvetica').fillColor(COLORS.muted).fontSize(9.5)
       .text(section.emptyText, x + 2, doc.y + 3, { width: width - 4 });
     doc.y += 22;
     return;
@@ -251,7 +252,7 @@ function drawReportTable(doc, report, vehicle, section) {
       width: width * section.widths[index] - 10,
       lineGap: 1,
     }));
-    const rowHeight = Math.max(25, Math.max(...cellHeights) + 10);
+    const rowHeight = Math.max(30, Math.max(...cellHeights) + 12);
     if (doc.y + rowHeight > bottom) {
       addTableContinuation(doc, report, vehicle, section, x, width);
     }
@@ -266,7 +267,7 @@ function drawReportTable(doc, report, vehicle, section) {
       doc.save();
       doc.rect(cellX + 2, y + 1, columnWidth - 4, rowHeight - 2).clip();
       doc.font('Helvetica').fillColor(COLORS.text).fontSize(TABLE_FONT_SIZE)
-        .text(String(value), cellX + 5, y + Math.max(5, (rowHeight - textHeight) / 2), {
+        .text(String(value), cellX + 5, y + Math.max(6, (rowHeight - textHeight) / 2), {
           width: columnWidth - 10,
           lineGap: 1,
         });
@@ -285,7 +286,7 @@ function drawReportTable(doc, report, vehicle, section) {
   });
 
   doc.y += 5;
-  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(8);
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(9.5);
   const totalHeight = Math.max(30, doc.heightOfString(section.totalText, {
     width: width - 20,
     lineGap: 2,
@@ -296,8 +297,8 @@ function drawReportTable(doc, report, vehicle, section) {
   }
   const totalY = doc.y;
   doc.roundedRect(x, totalY, width, totalHeight, 4).fill(COLORS.lightBlue);
-  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(8)
-    .text(section.totalText, x + 10, totalY + 7, { width: width - 20, lineGap: 2 });
+  doc.font('Helvetica-Bold').fillColor(COLORS.navy).fontSize(9.5)
+    .text(section.totalText, x + 10, totalY + 8, { width: width - 20, lineGap: 2 });
   doc.y = totalY + totalHeight + 9;
 }
 
@@ -458,6 +459,7 @@ async function storeMonthlyVerificationArchive(customerId, month, report, genera
         vehicleCount: report.vehicleCount,
         generatedBy,
         generatedAt,
+        pdfLayoutVersion: PDF_LAYOUT_VERSION,
       },
     },
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
@@ -515,6 +517,7 @@ async function archiveCompletedVerificationMonths(now = new Date()) {
 }
 
 module.exports = {
+  PDF_LAYOUT_VERSION,
   archiveCompletedVerificationMonths,
   buildMonthlyVerificationArchiveReport,
   createVerificationArchivePdf,

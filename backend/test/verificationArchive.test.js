@@ -6,11 +6,12 @@ const DieselVerification = require('../src/models/DieselVerification');
 const AdvanceVerification = require('../src/models/AdvanceVerification');
 const TollChargeCalculation = require('../src/models/TollChargeCalculation');
 const MonthlyVerificationArchive = require('../src/models/MonthlyVerificationArchive');
-const { resolveCustomerId } = require('../src/controllers/verificationArchiveController');
+const verificationArchiveController = require('../src/controllers/verificationArchiveController');
+const verificationArchive = require('../src/utils/verificationArchive');
 const {
   createVerificationArchivePdf,
   getScheduledArchiveAt,
-} = require('../src/utils/verificationArchive');
+} = verificationArchive;
 
 test('schedules a month archive for midnight IST on the 10th of the following month', () => {
   assert.equal(
@@ -136,9 +137,68 @@ test('monthly verification PDF includes all vehicles and each verification calcu
   assert.match(text, /Toll total: Rs 1,250\.00/);
 });
 
+test('refreshes an older PDF layout on download and preserves its archive timestamp', async () => {
+  const originalFindById = MonthlyVerificationArchive.findById;
+  const originalBuildReport = verificationArchive.buildMonthlyVerificationArchiveReport;
+  const originalStoreArchive = verificationArchive.storeMonthlyVerificationArchive;
+  const generatedAt = new Date('2026-11-10T18:30:00.000Z');
+  const previousFile = Buffer.from('old-pdf');
+  const refreshedFile = Buffer.from('styled-pdf');
+  const oldArchive = {
+    _id: 'archive-1',
+    customer: 'customer-1',
+    month: '2026-10',
+    fileName: 'verification-2026-10.pdf',
+    fileData: previousFile,
+    vehicleCount: 1,
+    generatedBy: 'user-1',
+    generatedAt,
+    pdfLayoutVersion: 1,
+  };
+  let buildArguments;
+  let storeArguments;
+  MonthlyVerificationArchive.findById = () => ({
+    select: async () => oldArchive,
+  });
+  verificationArchive.buildMonthlyVerificationArchiveReport = async (...args) => {
+    buildArguments = args;
+    return { hasData: true, fileData: refreshedFile };
+  };
+  verificationArchive.storeMonthlyVerificationArchive = async (...args) => {
+    storeArguments = args;
+    return { archive: { ...oldArchive, fileData: refreshedFile, pdfLayoutVersion: 2 } };
+  };
+  const response = {
+    headers: {},
+    setHeader(name, value) {
+      this.headers[name] = value;
+    },
+    send(buffer) {
+      this.body = buffer;
+    },
+  };
+
+  try {
+    await verificationArchiveController.downloadVerificationArchive({
+      params: { archiveId: '507f1f77bcf86cd799439011' },
+      user: { role: 'admin' },
+    }, response);
+
+    assert.deepEqual(buildArguments, ['customer-1', '2026-10', generatedAt]);
+    assert.equal(storeArguments[3], 'user-1');
+    assert.equal(storeArguments[4], generatedAt);
+    assert.equal(response.body, refreshedFile);
+    assert.equal(response.headers['Content-Disposition'], 'attachment; filename="verification-2026-10.pdf"');
+  } finally {
+    MonthlyVerificationArchive.findById = originalFindById;
+    verificationArchive.buildMonthlyVerificationArchiveReport = originalBuildReport;
+    verificationArchive.storeMonthlyVerificationArchive = originalStoreArchive;
+  }
+});
+
 test('customer administrators cannot select another customer for their monthly archive', () => {
   assert.deepEqual(
-    resolveCustomerId(
+    verificationArchiveController.resolveCustomerId(
       { role: ROLES.CUSTOMER_ADMIN, customer: '507f1f77bcf86cd799439011' },
       '507f1f77bcf86cd799439012'
     ),

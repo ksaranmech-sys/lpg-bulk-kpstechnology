@@ -2,10 +2,7 @@ const mongoose = require('mongoose');
 const MonthlyVerificationArchive = require('../models/MonthlyVerificationArchive');
 const Customer = require('../models/Customer');
 const { ROLES } = require('../config/constants');
-const {
-  buildMonthlyVerificationArchiveReport,
-  storeMonthlyVerificationArchive,
-} = require('../utils/verificationArchive');
+const verificationArchive = require('../utils/verificationArchive');
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -57,14 +54,14 @@ async function createVerificationArchive(req, res) {
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
 
   const generatedAt = new Date();
-  const report = await buildMonthlyVerificationArchiveReport(customerId, month, generatedAt);
+  const report = await verificationArchive.buildMonthlyVerificationArchiveReport(customerId, month, generatedAt);
   let archive;
   if (!report.hasData) {
     archive = await MonthlyVerificationArchive.findOne({ customer: customerId, month })
       .select('+fileData');
     if (!archive) return res.status(404).json({ error: 'No verification data or saved archive exists for this month' });
   } else {
-    const saved = await storeMonthlyVerificationArchive(
+    const saved = await verificationArchive.storeMonthlyVerificationArchive(
       customerId,
       month,
       report,
@@ -81,13 +78,31 @@ async function downloadVerificationArchive(req, res) {
   if (!mongoose.Types.ObjectId.isValid(req.params.archiveId)) {
     return res.status(400).json({ error: 'Invalid verification archive ID' });
   }
-  const archive = await MonthlyVerificationArchive.findById(req.params.archiveId).select('+fileData');
+  let archive = await MonthlyVerificationArchive.findById(req.params.archiveId).select('+fileData');
   if (!archive) return res.status(404).json({ error: 'Verification archive not found' });
   if (
     req.user.role === ROLES.CUSTOMER_ADMIN
     && String(archive.customer) !== String(req.user.customer)
   ) {
     return res.status(403).json({ error: 'You do not have permission to access this archive' });
+  }
+  if ((archive.pdfLayoutVersion || 1) < verificationArchive.PDF_LAYOUT_VERSION) {
+    const generatedAt = archive.generatedAt || new Date();
+    const report = await verificationArchive.buildMonthlyVerificationArchiveReport(
+      archive.customer,
+      archive.month,
+      generatedAt
+    );
+    if (report.hasData) {
+      const refreshed = await verificationArchive.storeMonthlyVerificationArchive(
+        archive.customer,
+        archive.month,
+        report,
+        archive.generatedBy,
+        generatedAt
+      );
+      archive = refreshed.archive;
+    }
   }
   setPdfHeaders(res, archive);
   return res.send(archive.fileData);
