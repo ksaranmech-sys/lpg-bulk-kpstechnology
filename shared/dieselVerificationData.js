@@ -40,62 +40,78 @@ export function getDieselVerificationDateRange(trips, month, uploads = [], vehic
   };
 }
 
-export function buildDieselVerificationRows(trips, month, uploads, vehicleNumber = '') {
-  const dieselRecords = recordsForVehicle(uploads, vehicleNumber);
-  const defAmountRecords = recordsForVehicle(uploads, vehicleNumber, 'defAmountRecords');
-  const intervalsByTrip = new Map(
-    buildTripVerificationIntervals(trips, month, dieselRecords).map((interval) => [interval.trip._id, interval])
-  );
-  const defAmountIntervalsByTrip = new Map(
-    buildTripVerificationIntervals(trips, month, defAmountRecords)
-      .map((interval) => [interval.trip._id, interval])
-  );
-  const ordered = orderedTrips(trips);
-  const previousTurnDatesByTrip = previousLoadTurnDates(trips);
-  const countedStatementDates = new Set();
-  const countedDefAmountStatementDates = new Set();
+// A statement row matches a trip fill when the vehicle, calendar day and litres (to 2 decimals) are the same.
+function fillKey(date, litres) {
+  const day = dateKey(date);
+  const centilitres = Math.round(Number(litres) * 100);
+  return day == null || !Number.isFinite(centilitres) ? null : `${day}|${centilitres}`;
+}
 
-  return ordered
+function recordPool(records, keyOf) {
+  const pool = new Map();
+  records.forEach((record) => {
+    const key = keyOf(record);
+    if (key == null) return;
+    pool.set(key, [...(pool.get(key) || []), record]);
+  });
+  return pool;
+}
+
+function takeRecord(pool, key) {
+  const list = key == null ? null : pool.get(key);
+  return list?.length ? list.shift() : null;
+}
+
+function matchTripFills(trips, uploads, vehicleNumber) {
+  const dieselPool = recordPool(
+    recordsForVehicle(uploads, vehicleNumber),
+    (record) => fillKey(record.date, record.litres)
+  );
+  const defPool = recordPool(
+    recordsForVehicle(uploads, vehicleNumber, 'defRecords'),
+    (record) => fillKey(record.date, record.litres)
+  );
+  const defAmountPool = recordPool(
+    recordsForVehicle(uploads, vehicleNumber, 'defAmountRecords'),
+    (record) => dateKey(record.date)
+  );
+  const matchesByTrip = new Map();
+  orderedTrips(trips).forEach((trip) => {
+    const dieselMatches = (Array.isArray(trip.dieselEntries) ? trip.dieselEntries : [])
+      .map((entry) => takeRecord(dieselPool, fillKey(entry.filledAt, entry.volumeLitres)))
+      .filter(Boolean);
+    const defMatches = (Array.isArray(trip.defEntries) ? trip.defEntries : [])
+      .map((entry) => takeRecord(defPool, fillKey(entry.filledAt, entry.volumeLitres)))
+      .filter(Boolean);
+    const defAmounts = defMatches
+      .map((record) => takeRecord(defAmountPool, dateKey(record.date)))
+      .filter(Boolean);
+    matchesByTrip.set(trip._id, { dieselMatches, defAmounts });
+  });
+  return {
+    matchesByTrip,
+    unmatchedDieselRecords: [...dieselPool.values()].flat(),
+  };
+}
+
+export function buildUnmatchedDieselRecords(trips, uploads, vehicleNumber = '') {
+  return matchTripFills(trips, uploads, vehicleNumber).unmatchedDieselRecords
+    .sort((a, b) => dateKey(a.date) - dateKey(b.date));
+}
+
+export function buildDieselVerificationRows(trips, month, uploads, vehicleNumber = '') {
+  const { matchesByTrip } = matchTripFills(trips, uploads, vehicleNumber);
+  const previousTurnDatesByTrip = previousLoadTurnDates(trips);
+
+  return orderedTrips(trips)
     .filter((trip) => salaryMonthOfTrip(trip) === month)
     .map((trip) => {
-      const interval = intervalsByTrip.get(trip._id);
-      const matchingRecords = interval
-        ? dieselRecords.filter((record) => {
-          const recordDate = dateKey(record.date);
-          if (
-            recordDate == null
-            || recordDate < interval.previousTurnDate
-            || recordDate > interval.lastIncludedDate
-            || countedStatementDates.has(recordDate)
-          ) return false;
-          return true;
-        })
-        : [];
-      matchingRecords.forEach((record) => {
-        const recordDate = dateKey(record.date);
-        countedStatementDates.add(recordDate);
-      });
-      const dieselFromDocument = matchingRecords.length
-        ? matchingRecords.reduce((sum, record) => sum + (Number(record.litres) || 0), 0)
+      const { dieselMatches, defAmounts } = matchesByTrip.get(trip._id);
+      const dieselFromDocument = dieselMatches.length
+        ? dieselMatches.reduce((sum, record) => sum + (Number(record.litres) || 0), 0)
         : null;
-      const defAmountInterval = defAmountIntervalsByTrip.get(trip._id);
-      const matchingDefAmountRecords = defAmountInterval
-        ? defAmountRecords.filter((record) => {
-          const recordDate = dateKey(record.date);
-          if (
-            recordDate == null
-            || recordDate < defAmountInterval.previousTurnDate
-            || recordDate > defAmountInterval.lastIncludedDate
-            || countedDefAmountStatementDates.has(recordDate)
-          ) return false;
-          return true;
-        })
-        : [];
-      matchingDefAmountRecords.forEach((record) => (
-        countedDefAmountStatementDates.add(dateKey(record.date))
-      ));
-      const defAmountFromDocument = matchingDefAmountRecords.length
-        ? matchingDefAmountRecords.reduce((sum, record) => sum + (Number(record.amount) || 0), 0)
+      const defAmountFromDocument = defAmounts.length
+        ? defAmounts.reduce((sum, record) => sum + (Number(record.amount) || 0), 0)
         : null;
       const dieselEntries = Array.isArray(trip.dieselEntries) ? trip.dieselEntries : [];
       const dieselAdded = dieselEntries.length

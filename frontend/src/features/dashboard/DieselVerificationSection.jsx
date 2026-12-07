@@ -3,6 +3,7 @@ import * as api from '../../api/api';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import {
   buildDieselVerificationRows,
+  buildUnmatchedDieselRecords,
   formatVerificationAmount,
   formatVerificationDate,
   formatVerificationKilometres,
@@ -171,6 +172,12 @@ export default function DieselVerificationSection({
       ? buildDieselVerificationRows(trips, month, [selectedUpload], selectedVehicle?.vehicleNumber)
       : [],
     [trips, month, calculationReady, selectedUpload, selectedVehicle?.vehicleNumber]
+  );
+  const unmatchedRecords = useMemo(
+    () => calculationReady
+      ? buildUnmatchedDieselRecords(trips, [selectedUpload], selectedVehicle?.vehicleNumber)
+      : [],
+    [trips, calculationReady, selectedUpload, selectedVehicle?.vehicleNumber]
   );
 
   async function handleUpload(event) {
@@ -462,6 +469,31 @@ export default function DieselVerificationSection({
                 </tbody>
                 </table>
               </div>
+            )}
+            {calculationReady && unmatchedRecords.length > 0 && (
+              <>
+                <h6 style={{ margin: '16px 0 6px' }}>Unmatched statement rows (not counted)</h6>
+                <div className="verification-comparison-scroll">
+                  <table className="verification-comparison-table">
+                    <thead>
+                      <tr>
+                        <th style={cellStyle}>Date</th>
+                        <th style={cellStyle}>Vehicle No.</th>
+                        <th style={cellStyle}>Litres</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {unmatchedRecords.map((record, index) => (
+                        <tr key={`${record.date}-${record.litres}-${index}`}>
+                          <td data-label="Date" style={cellStyle}>{formatVerificationDate(record.date)}</td>
+                          <td data-label="Vehicle No." style={cellStyle}>{record.vehicleNumber || selectedUpload?.defaultVehicleNumber || '—'}</td>
+                          <td data-label="Litres" style={cellStyle}>{formatVerificationLitres(record.litres)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
         </>
       )}
