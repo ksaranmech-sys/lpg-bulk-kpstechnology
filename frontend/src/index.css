@@ -1325,6 +1325,10 @@ tbody tr:hover { background: #f7fbfa; }
   display: none;
 }
 
+.dashboard-disclosure.no-disclosure-arrow > summary::after {
+  display: none;
+}
+
 .dashboard-disclosure[open] > summary::after {
   transform: rotate(180deg);
 }

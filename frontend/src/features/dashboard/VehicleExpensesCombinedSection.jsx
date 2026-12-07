@@ -82,6 +82,7 @@ export default function VehicleExpensesCombinedSection({
         <DashboardDisclosure
           title="Manage Vehicle Expenses"
           headingLevel={4}
+          className="no-disclosure-arrow"
           style={{ marginTop: 24 }}
         >
           <VehicleExpenseManagementSection
