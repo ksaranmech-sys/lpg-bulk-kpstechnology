@@ -30,15 +30,17 @@ export default function VehicleDriverLeaveSection({
         embedded
         activeMonth={activeMonth}
         setActiveMonth={setActiveMonth}
-      />
-      <AdminLeaveSection
-        leaves={leaves}
-        setLeaves={setLeaves}
-        leavesLoading={leavesLoading}
-        leaveError={leaveError}
-        setLeaveError={setLeaveError}
-        driverUsers={driverUsers}
-        activeMonth={activeMonth}
+        footer={(
+          <AdminLeaveSection
+            leaves={leaves}
+            setLeaves={setLeaves}
+            leavesLoading={leavesLoading}
+            leaveError={leaveError}
+            setLeaveError={setLeaveError}
+            driverUsers={driverUsers}
+            activeMonth={activeMonth}
+          />
+        )}
       />
     </section>
   );

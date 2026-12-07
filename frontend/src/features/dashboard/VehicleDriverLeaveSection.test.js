@@ -2,8 +2,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import VehicleDriverLeaveSection from './VehicleDriverLeaveSection';
 
-jest.mock('./DriverList', () => ({ embedded }) => (
-  <div className={embedded ? '' : 'card'}>Vehicle &amp; Driver List</div>
+jest.mock('./DriverList', () => ({ footer }) => (
+  <div>Vehicle &amp; Driver List{footer}</div>
 ));
 
 jest.mock('./AdminLeaveSection', () => () => <div>Leave Entries</div>);

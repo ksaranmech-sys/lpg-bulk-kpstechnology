@@ -7,7 +7,7 @@ import AddDriverForm from './AddDriverForm';
 import DriverEditForm from './DriverEditForm';
 import DashboardDisclosure from './DashboardDisclosure';
 
-export default function DriverList({ user, vehicles, setVehicles, customerData, setCustomerData, driverUsers, embedded = false, activeMonth: activeMonthProp, setActiveMonth: setActiveMonthProp }) {
+export default function DriverList({ user, vehicles, setVehicles, customerData, setCustomerData, driverUsers, embedded = false, activeMonth: activeMonthProp, setActiveMonth: setActiveMonthProp, footer = null }) {
   const [driverForm, setDriverForm] = useState(EMPTY_DRIVER_FORM);
   const [driverError, setDriverError] = useState('');
   const [driverSaving, setDriverSaving] = useState(false);
@@ -405,6 +405,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
           onSubmit={addDriver}
         />
       )}
+      {footer}
     </DashboardDisclosure>
   );
 }
