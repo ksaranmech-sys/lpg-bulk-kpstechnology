@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { currentMonth } from '@kps/shared';
 import DriverList from './DriverList';
 import AdminLeaveSection from './AdminLeaveSection';
 
@@ -15,17 +16,23 @@ export default function VehicleDriverLeaveSection({
   leaveError,
   setLeaveError,
 }) {
+  const [activeMonth, setActiveMonth] = useState(currentMonth);
+
   return (
-    <section className="card" data-dashboard-section="vehicle-driver-leave">
-      <DriverList
-        user={user}
-        vehicles={vehicles}
-        setVehicles={setVehicles}
-        customerData={customerData}
-        setCustomerData={setCustomerData}
-        driverUsers={driverUsers}
-        embedded
-      />
+    <>
+      <section className="card" data-dashboard-section="vehicle-driver-leave">
+        <DriverList
+          user={user}
+          vehicles={vehicles}
+          setVehicles={setVehicles}
+          customerData={customerData}
+          setCustomerData={setCustomerData}
+          driverUsers={driverUsers}
+          embedded
+          activeMonth={activeMonth}
+          setActiveMonth={setActiveMonth}
+        />
+      </section>
       <AdminLeaveSection
         leaves={leaves}
         setLeaves={setLeaves}
@@ -33,8 +40,8 @@ export default function VehicleDriverLeaveSection({
         leaveError={leaveError}
         setLeaveError={setLeaveError}
         driverUsers={driverUsers}
-        embedded
+        activeMonth={activeMonth}
       />
-    </section>
+    </>
   );
 }

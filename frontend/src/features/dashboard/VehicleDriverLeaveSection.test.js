@@ -6,11 +6,9 @@ jest.mock('./DriverList', () => ({ embedded }) => (
   <div className={embedded ? '' : 'card'}>Vehicle &amp; Driver List</div>
 ));
 
-jest.mock('./AdminLeaveSection', () => ({ embedded }) => (
-  <div className={embedded ? '' : 'card'}>Leave Entries</div>
-));
+jest.mock('./AdminLeaveSection', () => () => <div>Leave Entries</div>);
 
-test('renders driver and leave sections inside one card', () => {
+test('renders the driver list in one card and leave entries as a separate section', () => {
   const markup = renderToStaticMarkup(
     <VehicleDriverLeaveSection
       vehicles={[]}
@@ -24,4 +22,5 @@ test('renders driver and leave sections inside one card', () => {
   expect(container.querySelectorAll('.card')).toHaveLength(1);
   expect(container.textContent).toContain('Vehicle & Driver List');
   expect(container.textContent).toContain('Leave Entries');
+  expect(container.querySelector('[data-dashboard-section="vehicle-driver-leave"]').textContent).not.toContain('Leave Entries');
 });

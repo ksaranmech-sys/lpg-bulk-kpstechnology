@@ -7,7 +7,15 @@ function isLeaveInCurrentOrPreviousMonth(leave) {
   return Boolean(key) && isCurrentOrPreviousMonth(key);
 }
 
-export function useLeaveEntries({ leaves, setLeaves, setLeaveError }) {
+function isLeaveInMonth(leave, month) {
+  const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+  const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+  const leaveStart = new Date(leave.startDate);
+  const leaveEnd = leave.endDate ? new Date(leave.endDate) : leaveStart;
+  return leaveStart <= monthEnd && leaveEnd >= monthStart;
+}
+
+export function useLeaveEntries({ leaves, setLeaves, setLeaveError, selectedMonth }) {
   const [leaveForm, setLeaveForm] = useState({ driverId: '', startDate: '', endDate: '', reason: '' });
   const [leaveSaving, setLeaveSaving] = useState(false);
   const [leaveEditId, setLeaveEditId] = useState('');
@@ -88,7 +96,9 @@ export function useLeaveEntries({ leaves, setLeaves, setLeaveError }) {
   }
 
   const archivedLeaves = leaves.filter((leave) => !isLeaveInCurrentOrPreviousMonth(leave));
-  const visibleLeaves = showArchivedLeaves ? leaves : leaves.filter(isLeaveInCurrentOrPreviousMonth);
+  const visibleLeaves = selectedMonth
+    ? leaves.filter((leave) => isLeaveInMonth(leave, selectedMonth))
+    : (showArchivedLeaves ? leaves : leaves.filter(isLeaveInCurrentOrPreviousMonth));
 
   return {
     leaveForm,

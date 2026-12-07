@@ -2,21 +2,19 @@ import React from 'react';
 import { useLeaveEntries } from './useLeaveEntries';
 import DashboardDisclosure from './DashboardDisclosure';
 
-export default function AdminLeaveSection({ leaves, setLeaves, leavesLoading, leaveError, setLeaveError, driverUsers, embedded = false }) {
+export default function AdminLeaveSection({ leaves, setLeaves, leavesLoading, leaveError, setLeaveError, driverUsers, activeMonth }) {
   const {
     leaveForm, setLeaveForm, leaveSaving, leaveEditId, leaveEditForm, setLeaveEditForm, leaveEditSaving,
-    showArchivedLeaves, setShowArchivedLeaves, selectedLeaves, setSelectedLeaves, showAddLeaveForm, setShowAddLeaveForm,
-    addLeave, cancelEditLeave, saveLeaveEdit, editSelectedLeave, deleteSelectedLeave, archivedLeaves, visibleLeaves,
-  } = useLeaveEntries({ leaves, setLeaves, setLeaveError });
+    selectedLeaves, setSelectedLeaves, showAddLeaveForm, setShowAddLeaveForm,
+    addLeave, cancelEditLeave, saveLeaveEdit, editSelectedLeave, deleteSelectedLeave, visibleLeaves,
+  } = useLeaveEntries({ leaves, setLeaves, setLeaveError, selectedMonth: activeMonth });
 
   return (
     <DashboardDisclosure
       title="Leave Entries"
-      className={embedded ? 'no-disclosure-arrow' : 'card customer-admin-leave-section no-disclosure-arrow'}
+      className="card customer-admin-leave-section no-disclosure-arrow"
       defaultOpen
-      style={embedded
-        ? { marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--border)' }
-        : { marginTop: 24 }}
+      style={{ marginTop: 24 }}
     >
       {leaveError && <p className="error-text">{leaveError}</p>}
       {leavesLoading ? <p>Loading leave entries...</p> : visibleLeaves.length === 0 ? (
@@ -85,16 +83,6 @@ export default function AdminLeaveSection({ leaves, setLeaves, leavesLoading, le
             </tbody>
           </table>
         </div>
-      )}
-      {archivedLeaves.length > 0 && (
-        <button
-          type="button"
-          className="btn secondary"
-          style={{ marginTop: 12 }}
-          onClick={() => setShowArchivedLeaves((current) => !current)}
-        >
-          {showArchivedLeaves ? 'Hide archived leaves' : `View archived leaves (${archivedLeaves.length})`}
-        </button>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
         <button type="button" className="btn" onClick={() => setShowAddLeaveForm((current) => !current)}>

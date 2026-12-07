@@ -7,7 +7,7 @@ import AddDriverForm from './AddDriverForm';
 import DriverEditForm from './DriverEditForm';
 import DashboardDisclosure from './DashboardDisclosure';
 
-export default function DriverList({ user, vehicles, setVehicles, customerData, setCustomerData, driverUsers, embedded = false }) {
+export default function DriverList({ user, vehicles, setVehicles, customerData, setCustomerData, driverUsers, embedded = false, activeMonth: activeMonthProp, setActiveMonth: setActiveMonthProp }) {
   const [driverForm, setDriverForm] = useState(EMPTY_DRIVER_FORM);
   const [driverError, setDriverError] = useState('');
   const [driverSaving, setDriverSaving] = useState(false);
@@ -18,7 +18,9 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   const [selectedDrivers, setSelectedDrivers] = useState([]);
   const [showAddDriverForm, setShowAddDriverForm] = useState(false);
   const [reactivatingId, setReactivatingId] = useState('');
-  const [activeMonth, setActiveMonth] = useState(currentMonth);
+  const [localActiveMonth, setLocalActiveMonth] = useState(currentMonth);
+  const activeMonth = activeMonthProp ?? localActiveMonth;
+  const setActiveMonth = setActiveMonthProp ?? setLocalActiveMonth;
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
 
   async function addDriver(e) {
