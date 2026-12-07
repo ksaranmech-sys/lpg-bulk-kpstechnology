@@ -210,6 +210,18 @@ test('parses DEF transaction amounts from CSV and Excel statement rows without r
   assert.deepEqual((await parseFuelRecords(legacyWorkbook, 'xls')).defAmountRecords, expected);
 });
 
+test('uses the litres column rather than a later Rate (Rs. / Litre) column in workbooks', async () => {
+  const buffer = await workbookBuffer([
+    ['Transaction Date', 'Vehicle Number', 'Product Name', 'Product Volume /  Quantity (Litres)', 'Rate (Rs. / Litre)', 'Fuel Amount(Rs.)'],
+    ['10-Nov-2026', 'KA01AH6269', 'Diesel', 250, 98.7, 24675],
+  ]);
+
+  const { dieselRecords } = await parseFuelRecords(buffer, 'xlsx');
+  assert.deepEqual(dieselRecords, [
+    { date: new Date('2026-11-10T00:00:00.000Z'), litres: 250, vehicleNumber: 'KA01AH6269' },
+  ]);
+});
+
 test('parses DEF quantities from selectable-text PDF transactions', async () => {
   const buffer = await pdfBuffer([
     'Transaction Date Product Quantity (L)',

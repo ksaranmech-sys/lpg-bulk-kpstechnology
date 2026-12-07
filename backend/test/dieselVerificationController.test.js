@@ -123,7 +123,7 @@ test('filters uploaded statements by their diesel record dates and selected vehi
     litres: 20,
     vehicleNumber: 'KA01AH6269',
   }]);
-  assert.equal(legacyUpload.recordsParserVersion, 9);
+  assert.equal(legacyUpload.recordsParserVersion, 10);
   assert.deepEqual(legacyUpload.defRecords, []);
   assert.deepEqual(legacyUpload.defAmountRecords, []);
   assert.equal(response.body.uploads[0]._id, 'upload-1');

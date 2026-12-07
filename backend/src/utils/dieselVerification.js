@@ -112,7 +112,8 @@ function findFuelHeader(worksheet) {
       if ((amountHeaders.has(value) || value.startsWith('amount')) && !header.amountColumn) {
         header.amountColumn = columnNumber;
       }
-      if (quantityHeaders.has(value) || /(quantity|qty|volume|litres?|liters?)(ltrs?|l)?$/.test(value)) {
+      if (!header.quantityColumn && !/(rate|price)/.test(value)
+        && (quantityHeaders.has(value) || /(quantity|qty|volume|litres?|liters?)(ltrs?|l)?$/.test(value))) {
         header.quantityColumn = columnNumber;
       }
       if (value.startsWith('diesel') && /(litres?|liters?|ltr|qty|quantity|volume|l)$/.test(value)) {
