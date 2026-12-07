@@ -52,6 +52,17 @@ test('parses selectable-text PDF diesel statements', async () => {
   ]);
 });
 
+test('reads the litres column rather than the Amount column in PDF diesel statements', async () => {
+  const buffer = await pdfTableBuffer([
+    ['Date', 'Vehicle No', 'Product', 'Product Volume / Quantity (Litres)', 'Amount'],
+    ['08/11/2026', 'KA01AB1234', 'Diesel', '120.00', '10000.00'],
+    ['09/11/2026', 'KA01AB1234', 'Diesel', '95.50', '8200.00'],
+  ]);
+
+  const records = await parseDieselRecords(buffer, 'pdf');
+  assert.deepEqual(records.map((record) => record.litres), [120, 95.5]);
+});
+
 test('parses ISO year-first dates in selectable-text PDF diesel statements', async () => {
   const buffer = await pdfBuffer([
     'Transaction Date        Diesel Quantity (L)',

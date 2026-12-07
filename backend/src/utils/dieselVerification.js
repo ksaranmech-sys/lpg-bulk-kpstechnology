@@ -164,38 +164,45 @@ async function getPdfTextLines(parser, pages) {
   }));
 }
 
-function getPdfAmountColumn(lines) {
+function getPdfColumn(lines, headerPattern) {
   const headerLine = lines.slice(0, 40).find((line) => (
-    line.items.some((item) => /(?:^|(?:def|adblue|urea))amount/.test(normalizeHeader(item.text)))
+    line.items.some((item) => headerPattern.test(normalizeHeader(item.text)))
   ));
   if (!headerLine) return null;
   const headers = headerLine.items.filter((item) => item.text.trim());
-  const amountIndex = headers.findIndex((item) => /(?:^|(?:def|adblue|urea))amount/.test(normalizeHeader(item.text)));
-  if (amountIndex < 0) return null;
-  const amountHeader = headers[amountIndex];
-  const amountCenter = amountHeader.x + amountHeader.width / 2;
-  const previousHeader = headers[amountIndex - 1];
-  const nextHeader = headers[amountIndex + 1];
+  const startIndex = headers.findIndex((item) => headerPattern.test(normalizeHeader(item.text)));
+  if (startIndex < 0) return null;
+  // A label such as "Product Volume / Quantity (Litres)" is split into several text items.
+  let endIndex = startIndex;
+  while (headers[endIndex + 1] && /^(|quantity|qty|volume|litres?|liters?)$/.test(normalizeHeader(headers[endIndex + 1].text))) {
+    endIndex += 1;
+  }
+  const first = headers[startIndex];
+  const last = headers[endIndex];
+  const labelLeft = first.x;
+  const previousHeader = headers[startIndex - 1];
+  const nextHeader = headers[endIndex + 1];
   return {
     min: previousHeader
-      ? (previousHeader.x + previousHeader.width / 2 + amountCenter) / 2
+      ? (previousHeader.x + previousHeader.width / 2 + labelLeft) / 2
       : Number.NEGATIVE_INFINITY,
     max: nextHeader
-      ? (amountCenter + nextHeader.x + nextHeader.width / 2) / 2
+      ? (nextHeader.x + nextHeader.width / 2 + labelLeft) / 2
       : Number.POSITIVE_INFINITY,
   };
 }
 
-function pdfDefAmountText(transactionLines, amountColumn) {
-  if (!amountColumn) return null;
+function pdfColumnNumber(transactionLines, column) {
+  if (!column) return null;
+  const standaloneNumber = /^(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:ltrs?|l|rs\.?|dr|cr)?$/i;
   for (const line of transactionLines) {
     const amountItem = line.items.find((item) => {
       const center = item.x + item.width / 2;
-      return center >= amountColumn.min && center < amountColumn.max
-        && /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/.test(item.text);
+      return center >= column.min && center < column.max
+        && standaloneNumber.test(item.text.trim());
     });
     if (amountItem) {
-      return amountItem.text.match(/-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/)?.[0] || null;
+      return amountItem.text.trim().match(standaloneNumber)[1];
     }
   }
   return null;
@@ -337,7 +344,8 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
   const hasDefHeader = /(def|adblue|urea)(litres?|liters?|quantity|qty|volume)/.test(normalizedHeaders);
   const hasDefAmountHeader = /(def|adblue|urea)amount/.test(normalizedHeaders);
   const hasAmountHeader = normalizedHeaders.includes('amount');
-  const amountColumn = getPdfAmountColumn(lines);
+  const amountColumn = getPdfColumn(lines, /(?:^|(?:def|adblue|urea))amount/);
+  const quantityColumn = getPdfColumn(lines, /(quantity|qty|volume|litres?|liters?)/);
   const hasProductHeader = /(product|productname|fuel|fueltype|description)/.test(normalizedHeaders);
   const hasQuantityHeader = /(quantity|qty|volume|litres?|liters?)/.test(normalizedHeaders);
   if (!text || !hasDateHeader || (
@@ -378,7 +386,7 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
     let targetRecords;
     let label;
     if ((isDef || (hasDefAmountHeader && !hasProductHeader)) && (hasAmountHeader || hasDefAmountHeader)) {
-      const amountText = pdfDefAmountText(transactionLines, amountColumn);
+      const amountText = pdfColumnNumber(transactionLines, amountColumn);
       if (amountText != null) {
         const amountRecord = fuelAmountRecord(date, amountText, vehicleNumber, index + 1);
         if (amountRecord) defAmountRecords.push(amountRecord);
@@ -392,6 +400,7 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
       }
     } else if (isDiesel || (hasDieselHeader && !hasDefHeader)) {
       litresText = transactionText.match(dieselPattern)?.[1];
+      if (litresText == null && quantityColumn) litresText = pdfColumnNumber(transactionLines, quantityColumn);
       if (litresText == null) {
         const values = [...line.text.slice(dateMatch.index + dateMatch[0].length).matchAll(numberPattern)];
         litresText = values.at(-1)?.[0];
