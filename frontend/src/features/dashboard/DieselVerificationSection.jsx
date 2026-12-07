@@ -182,6 +182,18 @@ export default function DieselVerificationSection({
       : [],
     [trips, month, calculationReady, calculationUploads, selectedVehicle?.vehicleNumber]
   );
+  const totals = useMemo(() => {
+    const sumOf = (key) => {
+      const values = rows.map((row) => row[key]).filter((value) => value != null);
+      return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+    };
+    return {
+      dieselForTrip: sumOf('dieselForTrip'),
+      tripDiesel: sumOf('tripDiesel'),
+      dieselFromDocument: sumOf('dieselFromDocument'),
+      defAmountFromDocument: sumOf('defAmountFromDocument'),
+    };
+  }, [rows]);
 
   async function handleUpload(event) {
     event.preventDefault();
@@ -464,6 +476,15 @@ export default function DieselVerificationSection({
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr style={{ fontWeight: 700 }}>
+                    <td colSpan={7} style={cellStyle}>Total</td>
+                    <td data-label="Diesel(Trip)" style={cellStyle}>{formatVerificationLitres(totals.dieselForTrip)}</td>
+                    <td data-label="Diesel(Filled)" style={cellStyle}>{formatVerificationLitres(totals.tripDiesel)}</td>
+                    <td data-label="Diesel(Document)" style={cellStyle}>{formatVerificationLitres(totals.dieselFromDocument)}</td>
+                    <td data-label="DEF(Document)" style={cellStyle}>{formatVerificationAmount(totals.defAmountFromDocument)}</td>
+                  </tr>
+                </tfoot>
                 </table>
               </div>
             )}

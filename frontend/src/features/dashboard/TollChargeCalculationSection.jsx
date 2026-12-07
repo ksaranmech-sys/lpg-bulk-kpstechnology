@@ -142,6 +142,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       : []
   ), [trips, month, documentRecords, selectedVehicle?.vehicleNumber]);
 
+  const tollTotal = useMemo(() => {
+    const values = rows.map((row) => row.tollFromDocument).filter((value) => value != null);
+    return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+  }, [rows]);
+
   function clearFile() {
     setFile(null);
     setDocumentRecords(null);
@@ -424,6 +429,14 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr style={{ fontWeight: 700 }}>
+                    <td colSpan={5}>Total</td>
+                    <td data-label="Toll Calculation (Document)">
+                      {tollTotal == null ? '—' : tollAmountFormatter.format(tollTotal)}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}

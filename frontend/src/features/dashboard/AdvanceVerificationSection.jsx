@@ -184,6 +184,16 @@ export default function AdvanceVerificationSection({
       : [],
     [trips, month, calculationReady, calculationUploads, selectedVehicle?.vehicleNumber, selectedVehicle?.driverMobile]
   );
+  const totals = useMemo(() => {
+    const sumOf = (key) => {
+      const values = rows.map((row) => row[key]).filter((value) => value != null);
+      return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+    };
+    return {
+      advancesAdded: sumOf('advancesAdded'),
+      advanceFromDocument: sumOf('advanceFromDocument'),
+    };
+  }, [rows]);
 
   async function handleUpload(event) {
     event.preventDefault();
@@ -456,6 +466,13 @@ export default function AdvanceVerificationSection({
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr style={{ fontWeight: 700 }}>
+                    <td colSpan={5} style={cellStyle}>Total</td>
+                    <td data-label="Advance (Driver)" style={cellStyle}>{formatVerificationAmount(totals.advancesAdded)}</td>
+                    <td data-label="Advance (Bank)" style={cellStyle}>{formatVerificationAmount(totals.advanceFromDocument)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}
