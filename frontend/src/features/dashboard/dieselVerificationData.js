@@ -1,6 +1,5 @@
 export {
   buildDieselVerificationRows,
-  buildUnmatchedDieselRecords,
   formatVerificationAmount,
   formatVerificationDate,
   formatVerificationKilometres,

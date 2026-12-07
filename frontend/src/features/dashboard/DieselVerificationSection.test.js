@@ -50,7 +50,7 @@ test('offers vehicle and monthly file selection for diesel verification', async 
         loadingLocation: 'Loading depot',
         loadingWeightTons: 17.5,
         unloadingLocation: 'Customer site',
-        dieselEntries: [{ volumeLitres: 31, filledAt: `${month}-02T00:00:00.000Z` }],
+        dieselEntries: [{ volumeLitres: 999 }],
         settlement: { totalDieselLitres: 20, totalKm: 850, mileageKmPerLitre: 2.45 },
       }],
     },
@@ -135,6 +135,7 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.textContent).toContain('850 km');
   expect(container.textContent).toContain('2.45 km/L');
   expect(container.textContent).toContain('20 L');
+  expect(container.textContent).toContain('999 L');
   expect(container.textContent).toContain('31 L');
   expect(container.textContent).not.toContain('18 L');
   expect(container.textContent).not.toContain('DEF for Trip');

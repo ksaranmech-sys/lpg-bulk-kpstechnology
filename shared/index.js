@@ -4,7 +4,6 @@ export * from './trips.js';
 export * from './api.js';
 export {
   buildDieselVerificationRows,
-  buildUnmatchedDieselRecords,
   formatVerificationAmount,
   formatVerificationDate,
   formatVerificationKilometres,
