@@ -292,23 +292,19 @@ test('renders IOC-KA and IOC-KL as separate route-corporation components', async
   await unmount();
 });
 
-test('the three most recent completed months are one click away; older months are archived behind a month picker', async () => {
+test('the current month and two most recent completed months are one click away; older months are archived behind a month picker', async () => {
   api.getCustomerMonthlyIncome.mockImplementation((_, month) => Promise.resolve(response(month, [])));
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
   await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
   expect(container.textContent).toContain('No unloadings in September 2026');
   expect(container.querySelector('#income-month')).toBeNull();
+  expect(buttonByText(container, 'October 2026')).not.toBeNull();
 
   await click(buttonByText(container, 'August 2026'));
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-08');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (August 2026)');
   expect(container.textContent).toContain('No unloadings in August 2026');
-
-  await click(buttonByText(container, 'July 2026'));
-  expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-07');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (July 2026)');
-  expect(container.textContent).toContain('No unloadings in July 2026');
 
   await click(buttonByText(container, 'View archived income'));
   const picker = container.querySelector('#income-month');
@@ -409,16 +405,17 @@ test('one monthly edit/save control applies edits across all report rows', async
   await unmount();
 });
 
-test('labels the current month as live once it becomes available on the 11th', async () => {
-  jest.setSystemTime(new Date('2026-10-11T10:00:00'));
+test('labels the current month as live and offers it before the 11th', async () => {
+  jest.setSystemTime(new Date('2026-10-04T10:00:00'));
   api.getCustomerMonthlyIncome.mockImplementation((_, month) => Promise.resolve(response(month, [])));
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
+  await click(buttonByText(container, 'October 2026'));
 
-  expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-10');
+  expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-10');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
-  expect(container.textContent).toContain('live through today; available from the 11th');
-  expect(buttonByText(container, 'October 2026')).not.toBeNull();
+  expect(container.textContent).toContain('live through today');
   expect(container.querySelector('h3').textContent).not.toContain('Archived');
   await unmount();
 });

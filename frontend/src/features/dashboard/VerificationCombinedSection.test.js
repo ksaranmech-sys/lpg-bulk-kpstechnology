@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as api from '../../api/api';
-import { previousMonth } from '@kps/shared';
+import { currentMonth, previousMonth } from '@kps/shared';
 import VerificationCombinedSection from './VerificationCombinedSection';
 import { getDashboardSelectionStorageKey } from './verificationStorage';
 
@@ -61,7 +61,7 @@ beforeEach(() => {
   api.listVerificationArchives.mockResolvedValue({ data: { archives: [] } });
 });
 
-test('restores the selected vehicle and offers only the three latest completed months', async () => {
+test('restores the selected vehicle and offers the current month and the three latest completed months', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   const vehicles = [
@@ -70,6 +70,7 @@ test('restores the selected vehicle and offers only the three latest completed m
   ];
   const selectionStorageKey = getDashboardSelectionStorageKey(vehicles);
   const month = previousMonth(new Date());
+  const currentMonthKey = currentMonth(new Date());
   api.listVerificationArchives.mockResolvedValue({
     data: {
       archives: [{
@@ -91,8 +92,9 @@ test('restores the selected vehicle and offers only the three latest completed m
   expect(container.querySelector('#verification-vehicle').value).toBe('vehicle-2');
   const monthSelect = container.querySelector('#verification-month');
   const availableMonths = Array.from(monthSelect.options).map((option) => option.value);
-  expect(availableMonths).toHaveLength(3);
-  expect(availableMonths[0]).toBe(month);
+  expect(availableMonths).toHaveLength(4);
+  expect(availableMonths[0]).toBe(currentMonthKey);
+  expect(availableMonths[1]).toBe(month);
   expect(availableMonths).not.toContain('2026-03');
   expect(monthSelect.value).toBe(month);
   expect(container.querySelector('[data-testid="verification-vehicle-field"]').nextElementSibling)
@@ -100,7 +102,7 @@ test('restores the selected vehicle and offers only the three latest completed m
   expect(container.querySelector('[data-testid="diesel"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="advance"]').textContent).toBe(`vehicle-2|${month}`);
   expect(container.querySelector('[data-testid="toll"]').textContent).toBe(`vehicle-2|${month}`);
-  expect(container.textContent).toContain('Only the last three completed months are selectable; older months are archived.');
+  expect(container.textContent).toContain('The current month and the last three completed months are selectable; older months are archived.');
   expect(container.textContent).toContain('Saved 10/12/2026');
 
   await act(async () => root.unmount());

@@ -36,17 +36,18 @@ function monthLabel(month) {
   });
 }
 
-function getRecentCompletedMonths(now = new Date()) {
-  return Array.from({ length: 3 }, (_, offset) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - offset - 1, 1);
+// Current month first, then the three latest completed months.
+function getSelectableMonths(now = new Date()) {
+  return Array.from({ length: 4 }, (_, offset) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   });
 }
 
 export default function VerificationCombinedSection({ vehicles, loading }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const selectableMonths = useMemo(() => getRecentCompletedMonths(new Date()), []);
-  const [month, setMonth] = useState(selectableMonths[0]);
+  const selectableMonths = useMemo(() => getSelectableMonths(new Date()), []);
+  const [month, setMonth] = useState(selectableMonths[1]);
   const [archives, setArchives] = useState([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   const [savingArchive, setSavingArchive] = useState(false);
@@ -199,7 +200,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
               </option>
             ))}
           </select>
-          <small>Only the last three completed months are selectable; older months are archived.</small>
+          <small>The current month and the last three completed months are selectable; older months are archived.</small>
         </div>
       </div>
 
