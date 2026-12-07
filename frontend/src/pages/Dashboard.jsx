@@ -78,7 +78,7 @@ export default function Dashboard() {
         </>
       )}
       {user?.role === 'customer_admin' && (
-        <div style={{ order: 2 }}>
+        <div className="customer-admin-section" style={{ order: 2 }}>
           <div data-dashboard-section="trip-history">
             <OpenTripsCard
               loading={loading}
@@ -120,14 +120,14 @@ export default function Dashboard() {
         <ClosedTripHistory selectedVehicleId={selectedVehicleId} />
       )}
       {user?.role === 'customer_admin' && (
-        <div className="monthly-income-print-wrapper" style={{ order: 0 }}>
+        <div className="monthly-income-print-wrapper customer-admin-section" style={{ order: 0 }}>
           <div data-dashboard-section="monthly-income">
             <MonthlyIncomeSection customerId={user.customer} className="customer-admin-income-section" />
           </div>
         </div>
       )}
       {user?.role === 'customer_admin' && (
-        <div style={{ order: 1 }}>
+        <div className="customer-admin-section" style={{ order: 1 }}>
           <div data-dashboard-section="salary-details">
             <SalarySection
               user={user}
@@ -140,7 +140,7 @@ export default function Dashboard() {
         </div>
       )}
       {user?.role === 'customer_admin' && (
-        <div style={{ order: 3 }}>
+        <div className="customer-admin-section" style={{ order: 3 }}>
           <VehicleDriverLeaveSection
             user={user}
             vehicles={vehicles}
@@ -157,7 +157,7 @@ export default function Dashboard() {
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div style={{ order: user?.role === 'customer_admin' ? 5 : 0 }}>
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 5 : 0 }}>
           <VehicleExpensesCombinedSection
             vehicles={vehicles}
             driverUsers={driverUsers}
@@ -170,7 +170,7 @@ export default function Dashboard() {
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div style={{ order: user?.role === 'customer_admin' ? 7 : 9999 }}>
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 7 : 9999 }}>
           <VehicleReminderMaintenanceSection
             vehicles={vehicles}
             loading={loading}
@@ -182,7 +182,7 @@ export default function Dashboard() {
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div style={{ order: user?.role === 'customer_admin' ? 8 : 9998 }}>
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 9998 }}>
           <VerificationCombinedSection vehicles={vehicles} loading={loading} />
         </div>
       )}
