@@ -292,6 +292,19 @@ test('parses vendor dates with two-digit years and ignores 12-hour timestamps', 
   ]);
 });
 
+test('reads Volume(Ltr.) and Vehicle No./Card Identifier headers from fuel statements', async () => {
+  const buffer = await workbookBuffer([
+    ['Vehicle No./Card Identifier', 'Txn Date and Time', 'Txn Date', 'Product', 'Volume(Ltr.)'],
+    ['KA01AH6269', '10-11-2026 07:13:11', '10-11-2026', 'DIESEL', 150],
+    ['KL09AY9412', '11-11-2026 08:00:00', '11-11-2026', 'DIESEL', 20],
+  ]);
+
+  assert.deepEqual(await parseDieselRecords(buffer, 'xlsx', 'KA01AH6269'), [
+    { date: new Date('2026-11-10T00:00:00.000Z'), litres: 150, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-11-11T00:00:00.000Z'), litres: 20, vehicleNumber: 'KL09AY9412' },
+  ]);
+});
+
 test('accepts Settlement Date and Quantity columns in Excel workbooks', async () => {
   const buffer = await workbookBuffer([
     ['Settlement Date', 'Quantity'],

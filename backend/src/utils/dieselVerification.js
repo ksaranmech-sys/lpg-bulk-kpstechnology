@@ -85,7 +85,8 @@ function findFuelHeader(worksheet) {
   ]);
   const vehicleHeaders = new Set([
     'vehicle', 'vehicleno', 'vehiclenumber', 'vehicleregistration', 'registrationno',
-    'registrationnumber', 'regno', 'truckno', 'trucknumber', 'vehiclenocard', 'vehiclenouserentry',
+    'registrationnumber', 'regno', 'truckno', 'trucknumber', 'vehiclenocard', 'vehiclenocardidentifier',
+    'vehiclenouserentry',
   ]);
   const quantityHeaders = new Set(['quantity', 'qty', 'volume', 'litres', 'litre', 'liters', 'liter']);
   const amountHeaders = new Set(['amount', 'transactionamount', 'saleamount', 'value']);
@@ -111,7 +112,7 @@ function findFuelHeader(worksheet) {
       if ((amountHeaders.has(value) || value.startsWith('amount')) && !header.amountColumn) {
         header.amountColumn = columnNumber;
       }
-      if (quantityHeaders.has(value) || /(quantity|qty|volume|litres?|liters?)$/.test(value)) {
+      if (quantityHeaders.has(value) || /(quantity|qty|volume|litres?|liters?)(ltrs?|l)?$/.test(value)) {
         header.quantityColumn = columnNumber;
       }
       if (value.startsWith('diesel') && /(litres?|liters?|ltr|qty|quantity|volume|l)$/.test(value)) {
