@@ -22,5 +22,4 @@ test('renders the driver list in one card and leave entries as a separate sectio
   expect(container.querySelectorAll('.card')).toHaveLength(1);
   expect(container.textContent).toContain('Vehicle & Driver List');
   expect(container.textContent).toContain('Leave Entries');
-  expect(container.querySelector('[data-dashboard-section="vehicle-driver-leave"]').textContent).not.toContain('Leave Entries');
 });

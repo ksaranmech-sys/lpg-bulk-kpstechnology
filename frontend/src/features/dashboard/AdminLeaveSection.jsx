@@ -12,9 +12,9 @@ export default function AdminLeaveSection({ leaves, setLeaves, leavesLoading, le
   return (
     <DashboardDisclosure
       title="Leave Entries"
-      className="card customer-admin-leave-section no-disclosure-arrow"
+      className="no-disclosure-arrow"
       defaultOpen
-      style={{ marginTop: 24 }}
+      style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--border)' }}
     >
       {leaveError && <p className="error-text">{leaveError}</p>}
       {leavesLoading ? <p>Loading leave entries...</p> : visibleLeaves.length === 0 ? (

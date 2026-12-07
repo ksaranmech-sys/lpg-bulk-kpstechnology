@@ -19,20 +19,18 @@ export default function VehicleDriverLeaveSection({
   const [activeMonth, setActiveMonth] = useState(currentMonth);
 
   return (
-    <>
-      <section className="card" data-dashboard-section="vehicle-driver-leave">
-        <DriverList
-          user={user}
-          vehicles={vehicles}
-          setVehicles={setVehicles}
-          customerData={customerData}
-          setCustomerData={setCustomerData}
-          driverUsers={driverUsers}
-          embedded
-          activeMonth={activeMonth}
-          setActiveMonth={setActiveMonth}
-        />
-      </section>
+    <section className="card" data-dashboard-section="vehicle-driver-leave">
+      <DriverList
+        user={user}
+        vehicles={vehicles}
+        setVehicles={setVehicles}
+        customerData={customerData}
+        setCustomerData={setCustomerData}
+        driverUsers={driverUsers}
+        embedded
+        activeMonth={activeMonth}
+        setActiveMonth={setActiveMonth}
+      />
       <AdminLeaveSection
         leaves={leaves}
         setLeaves={setLeaves}
@@ -42,6 +40,6 @@ export default function VehicleDriverLeaveSection({
         driverUsers={driverUsers}
         activeMonth={activeMonth}
       />
-    </>
+    </section>
   );
 }
