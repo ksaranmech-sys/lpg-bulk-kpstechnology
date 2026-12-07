@@ -24,6 +24,7 @@ test('offers vehicle and monthly file selection for diesel verification', async 
         defaultVehicleNumber: 'KA01AB1234',
         createdAt: `${month}-04T00:00:00.000Z`,
         dieselRecords: [{ date: `${month}-02T00:00:00.000Z`, litres: 18 }],
+        defRecords: [],
       }, {
         _id: 'upload-2',
         originalName: 'vendor-statement-correction.csv',
@@ -136,7 +137,8 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.textContent).toContain('2.45 km/L');
   expect(container.textContent).toContain('20 L');
   expect(container.textContent).toContain('999 L');
-  expect(container.textContent).toContain('31 L');
+  expect(container.textContent).toContain('49 L');
+  expect(container.textContent).not.toContain('31 L');
   expect(container.textContent).not.toContain('18 L');
   expect(container.textContent).not.toContain('DEF for Trip');
   expect(container.textContent).not.toContain('DEF added in trip');

@@ -19,6 +19,10 @@ export function saveUploadCalculationState(type, vehicleId, month, selectedUploa
   localStorage.setItem(`${key}:calculated`, calculatedUploadId || '');
 }
 
+export function getUploadsKey(uploads) {
+  return uploads.map((upload) => String(upload._id)).sort().join(',');
+}
+
 export function getDashboardSelectionStorageKey(vehicles) {
   const customerIds = [...new Set(vehicles.map((vehicle) => {
     const customer = vehicle.customer;

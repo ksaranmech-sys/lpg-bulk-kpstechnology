@@ -113,7 +113,8 @@ test('offers vehicle/month statement upload and compares advances with the state
   expect(container.textContent).toContain('Loading depot');
   expect(container.textContent).toContain('Customer site');
   expect(container.textContent).toContain('₹1,500');
-  expect(container.textContent).toContain('₹875');
+  expect(container.textContent).toContain('₹2,125');
+  expect(container.textContent).not.toContain('₹875');
   expect(container.textContent).not.toContain('₹1,250');
 
   await act(async () => root.unmount());

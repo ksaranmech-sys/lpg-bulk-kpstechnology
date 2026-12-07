@@ -5,7 +5,7 @@ import {
   formatVerificationAmount,
 } from './advanceVerificationData';
 import { formatVerificationDate } from './dieselVerificationData';
-import { readCalculationState, saveUploadCalculationState } from './verificationStorage';
+import { getUploadsKey, readCalculationState, saveUploadCalculationState } from './verificationStorage';
 
 const cellStyle = { padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const REFRESH_INTERVAL_MS = 30_000;
@@ -115,17 +115,11 @@ export default function AdvanceVerificationSection({
             const nextUploadId = savedUploadExists
               ? savedState.selectedUploadId
               : String(monthUploads[0]?._id || '');
+            const nextUploadsKey = getUploadsKey(monthUploads);
+            const nextCalculatedKey = savedState.calculatedUploadId === nextUploadsKey ? nextUploadsKey : '';
             setSelectedUploadId(nextUploadId);
-            setCalculatedUploadId(
-              savedState.calculatedUploadId === nextUploadId ? nextUploadId : ''
-            );
-            saveUploadCalculationState(
-              'advance',
-              vehicleId,
-              month,
-              nextUploadId,
-              savedState.calculatedUploadId === nextUploadId ? nextUploadId : ''
-            );
+            setCalculatedUploadId(nextCalculatedKey);
+            saveUploadCalculationState('advance', vehicleId, month, nextUploadId, nextCalculatedKey);
           } else {
             setSelectedUploadId((current) => (
               monthUploads.some((upload) => String(upload._id) === String(current))
@@ -160,19 +154,19 @@ export default function AdvanceVerificationSection({
   }, [vehicleId, month]);
 
   const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
-  const calculationReady = Boolean(selectedUpload)
-    && String(calculatedUploadId) === String(selectedUploadId);
+  const uploadsKey = getUploadsKey(uploads);
+  const calculationReady = uploads.length > 0 && String(calculatedUploadId) === uploadsKey;
   const rows = useMemo(
     () => calculationReady
       ? buildAdvanceVerificationRows(
         trips,
         month,
-        [selectedUpload],
+        uploads,
         selectedVehicle?.vehicleNumber,
         selectedVehicle?.driverMobile
       )
       : [],
-    [trips, month, calculationReady, selectedUpload, selectedVehicle?.vehicleNumber, selectedVehicle?.driverMobile]
+    [trips, month, calculationReady, uploads, selectedVehicle?.vehicleNumber, selectedVehicle?.driverMobile]
   );
 
   async function handleUpload(event) {
@@ -215,22 +209,16 @@ export default function AdvanceVerificationSection({
     }
   }
 
-  function calculateSelectedUpload() {
-    if (!selectedUpload) return;
-    if (!Array.isArray(selectedUpload.advanceRecords)) {
-      setError('The selected advance statement does not contain transaction records.');
+  function calculateAllUploads() {
+    if (!uploads.length) return;
+    if (uploads.some((upload) => !Array.isArray(upload.advanceRecords))) {
+      setError('One or more advance statements do not contain transaction records.');
       return;
     }
     setError('');
     setMessage('');
-    setCalculatedUploadId(String(selectedUpload._id));
-    saveUploadCalculationState(
-      'advance',
-      vehicleId,
-      month,
-      String(selectedUpload._id),
-      String(selectedUpload._id)
-    );
+    setCalculatedUploadId(uploadsKey);
+    saveUploadCalculationState('advance', vehicleId, month, String(selectedUploadId), uploadsKey);
   }
 
   async function downloadUpload(upload) {
@@ -404,8 +392,8 @@ export default function AdvanceVerificationSection({
             <button
               type="button"
               className="btn btn-primary"
-              onClick={calculateSelectedUpload}
-              disabled={!selectedUpload || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
+              onClick={calculateAllUploads}
+              disabled={!uploads.length || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
             >
               Calculate Advance Verification
             </button>
@@ -416,13 +404,13 @@ export default function AdvanceVerificationSection({
             Trip comparison — {selectedVehicle?.vehicleNumber}
           </h5>
           <small className="verification-comparison-note">
-            Advances from the selected statement are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
+            Advances from all saved statements for this month are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
             Trip data refreshes automatically every 30 seconds while this page is open.
           </small>
           {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
             <p style={{ color: '#666' }}>Upload or select an advance statement to calculate this comparison.</p>
           ) : !calculationReady ? (
-            <p style={{ color: '#666' }}>Select a saved statement and calculate the advance verification.</p>
+            <p style={{ color: '#666' }}>Calculate the advance verification to use all saved statements.</p>
           ) : rows.length === 0 ? (
             <p style={{ color: '#666' }}>No trips found for this vehicle in {month}.</p>
           ) : (
