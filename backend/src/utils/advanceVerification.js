@@ -167,6 +167,8 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'withdrawalvalue',
         'withdrawalamt',
         'debitamt',
+        'amountdr',
+        'dramount',
       ].includes(header) || (includeTollHeaders && tollDebitHeaders.includes(header))) {
         debitColumn = columnNumber;
       }
@@ -181,6 +183,10 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'regno',
         'truckno',
         'trucknumber',
+        'licenceplateno',
+        'licenceplatenumber',
+        'licenseplateno',
+        'licenseplatenumber',
       ].includes(header)) vehicleColumn = columnNumber;
       if ([
         'mobile',

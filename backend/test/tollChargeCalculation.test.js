@@ -190,6 +190,16 @@ test('parses toll transaction times and vehicle numbers', async () => {
   ]);
 });
 
+test('parses Licence Plate No, Transaction Date Time and Amount(DR) headers', async () => {
+  const csv = Buffer.from(
+    'Licence Plate No,Transaction Date Time,Amount(DR)\n'
+    + 'KA01AB1234,2026-11-08T01:00:00,275.00\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
+    { date: new Date('2026-11-07T19:30:00.000Z'), amount: 275, vehicleNumber: 'KA01AB1234' },
+  ]);
+});
+
 test('parses tollReaderDate workbook headers', async () => {
   const csv = Buffer.from(
     'tollReaderDate,truckNo,amount\n'
