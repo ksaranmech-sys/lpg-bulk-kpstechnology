@@ -11,12 +11,18 @@ jest.mock('../../api/api', () => ({
   deleteDieselVerification: jest.fn(),
 }));
 
+function mockUploadsForMonth(mock, month, response) {
+  mock.mockImplementation(({ month: requestedMonth }) => Promise.resolve(
+    requestedMonth === month ? response : { data: { uploads: [] } }
+  ));
+}
+
 test('offers vehicle and monthly file selection for diesel verification', async () => {
   localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const date = new Date();
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  api.listDieselVerifications.mockResolvedValue({
+  mockUploadsForMonth(api.listDieselVerifications, month, {
     data: {
       uploads: [{
         _id: 'upload-1',
@@ -194,7 +200,7 @@ test('refreshes trip diesel automatically and when the page regains focus', asyn
     unloadingDate: `${month}-03T00:00:00.000Z`,
     dieselEntries: [{ volumeLitres: litres }],
   });
-  api.listDieselVerifications.mockResolvedValue({
+  mockUploadsForMonth(api.listDieselVerifications, month, {
     data: {
       uploads: [{ _id: 'diesel-upload', originalName: 'fuel.csv', dieselRecords: [], defRecords: [] }],
     },

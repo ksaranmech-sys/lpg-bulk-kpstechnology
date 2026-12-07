@@ -11,12 +11,18 @@ jest.mock('../../api/api', () => ({
   deleteAdvanceVerification: jest.fn(),
 }));
 
+function mockUploadsForMonth(mock, month, response) {
+  mock.mockImplementation(({ month: requestedMonth }) => Promise.resolve(
+    requestedMonth === month ? response : { data: { uploads: [] } }
+  ));
+}
+
 test('offers vehicle/month statement upload and compares advances with the statement', async () => {
   localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const date = new Date();
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  api.listAdvanceVerifications.mockResolvedValue({
+  mockUploadsForMonth(api.listAdvanceVerifications, month, {
     data: {
       uploads: [{
         _id: 'advance-upload-1',
@@ -121,12 +127,67 @@ test('offers vehicle/month statement upload and compares advances with the state
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('includes the previous month statement for a trip that started last month', async () => {
+  localStorage.clear();
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const date = new Date();
+  const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const previousDate = new Date(date.getFullYear(), date.getMonth() - 1, 1);
+  const previous = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}`;
+  const previousUpload = {
+    _id: 'advance-previous-upload',
+    originalName: 'advance-previous.csv',
+    advanceRecords: [{ date: `${previous}-28T00:00:00.000Z`, amount: 500 }],
+  };
+  api.listAdvanceVerifications.mockImplementation(({ month: requestedMonth }) => Promise.resolve({
+    data: {
+      uploads: requestedMonth === previous ? [previousUpload]
+        : requestedMonth === month ? [{ _id: 'advance-current-upload', originalName: 'advance.csv', advanceRecords: [] }]
+          : [],
+    },
+  }));
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'advance-cross-month-trip',
+        loadingDate: `${previous}-27T00:00:00.000Z`,
+        unloadingDate: `${month}-01T00:00:00.000Z`,
+        turnDate: `${month}-02T00:00:00.000Z`,
+        driverAdvances: [{ amount: 500 }],
+      }],
+    },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <AdvanceVerificationSection
+        vehicles={[{ _id: 'vehicle-cross', vehicleNumber: 'KA01AB1234' }]}
+        loading={false}
+        selectedVehicleId="vehicle-cross"
+        month={month}
+      />
+    ));
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent.trim() === 'Calculate Advance Verification')
+        .click();
+    });
+    expect(api.listAdvanceVerifications).toHaveBeenCalledWith({ vehicleId: 'vehicle-cross', month: previous });
+    expect(container.textContent).toContain('₹500');
+  } finally {
+    await act(async () => root.unmount());
+    delete window.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
 test('restores a completed advance calculation after remounting', async () => {
   localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const date = new Date();
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  api.listAdvanceVerifications.mockResolvedValue({
+  mockUploadsForMonth(api.listAdvanceVerifications, month, {
     data: {
       uploads: [{
         _id: 'advance-persisted-upload',
