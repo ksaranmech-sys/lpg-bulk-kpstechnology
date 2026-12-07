@@ -37,10 +37,9 @@ test('uses one selector for the expense summary and expense manager', async () =
   const managementSection = Array.from(container.querySelectorAll('details'))
     .find((section) => section.querySelector(':scope > summary')?.textContent.includes('Manage Vehicle Expenses'));
   expect(managementSection).not.toBeNull();
-  expect(managementSection.open).toBe(false);
+  expect(managementSection.open).toBe(true);
   await act(async () => {
     expensesSection.querySelector(':scope > summary').click();
-    managementSection.querySelector(':scope > summary').click();
   });
   expect(expensesSection.open).toBe(true);
   expect(managementSection.open).toBe(true);

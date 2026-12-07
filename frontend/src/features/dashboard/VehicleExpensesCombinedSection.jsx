@@ -83,6 +83,7 @@ export default function VehicleExpensesCombinedSection({
           title="Manage Vehicle Expenses"
           headingLevel={4}
           className="no-disclosure-arrow"
+          defaultOpen
           style={{ marginTop: 24 }}
         >
           <VehicleExpenseManagementSection

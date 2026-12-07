@@ -13,6 +13,7 @@ export default function AdminLeaveSection({ leaves, setLeaves, leavesLoading, le
     <DashboardDisclosure
       title="Leave Entries"
       className={embedded ? 'no-disclosure-arrow' : 'card customer-admin-leave-section no-disclosure-arrow'}
+      defaultOpen
       style={embedded
         ? { marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--border)' }
         : { marginTop: 24 }}

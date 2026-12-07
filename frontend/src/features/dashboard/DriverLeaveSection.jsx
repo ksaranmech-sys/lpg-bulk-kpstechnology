@@ -10,7 +10,7 @@ export default function DriverLeaveSection({ leaves, setLeaves, leavesLoading, l
   } = useLeaveEntries({ leaves, setLeaves, setLeaveError });
 
   return (
-    <DashboardDisclosure title="Leave Entries" className="card no-disclosure-arrow" style={{ marginTop: 24 }}>
+    <DashboardDisclosure title="Leave Entries" className="card no-disclosure-arrow" defaultOpen style={{ marginTop: 24 }}>
       {leaveError && <div className="error-text" style={{ marginBottom: 12 }}>{leaveError}</div>}
       {leavesLoading ? <p>Loading leave entries...</p> : visibleLeaves.length === 0 ? (
         <p>No leave entries found.</p>
