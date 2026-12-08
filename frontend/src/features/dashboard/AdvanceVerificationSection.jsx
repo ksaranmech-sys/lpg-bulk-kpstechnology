@@ -392,7 +392,7 @@ export default function AdvanceVerificationSection({
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
               />
               <small>
-                Include Date and an Amount, Debit, or Withdrawal column. Match rows by the vehicle&apos;s last four digits or Driver Mobile Number; rows without either identifier use the selected vehicle.
+                Include Date and an Amount, Debit, or Withdrawal column. Match rows by the complete vehicle number or Driver Mobile Number; statements containing only the last four digits are matched to the selected vehicle&apos;s suffix. Rows without either identifier use the selected vehicle.
                 PDFs must contain selectable text.
               </small>
             </div>

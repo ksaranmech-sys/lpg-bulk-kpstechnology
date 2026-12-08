@@ -96,9 +96,24 @@ function getVehicleIdentifier(value, targetVehicleNumber, preserveFullVehicleNum
   }
   if (preserveFullVehicleNumbers) {
     const digits = text.trim();
-    if (/^\d{4}$/.test(digits)) return digits;
+    if (/^\d{4}$/.test(digits)) {
+      return getLastFourVehicleDigits(targetVehicleNumber) === digits
+        ? getVehicleNumber(targetVehicleNumber) || String(targetVehicleNumber).trim().toUpperCase()
+        : digits;
+    }
     const labeledSuffix = text.match(/\b(?:vehicle|registration|reg)\s*(?:number|no)?\s*[:#-]?\s*(\d{4})\b/i);
-    return labeledSuffix?.[1] || '';
+    if (labeledSuffix?.[1]) {
+      return getLastFourVehicleDigits(targetVehicleNumber) === labeledSuffix[1]
+        ? getVehicleNumber(targetVehicleNumber) || String(targetVehicleNumber).trim().toUpperCase()
+        : labeledSuffix[1];
+    }
+    const suffix = findVehicleSuffix(text, targetVehicleNumber);
+    if (suffix) {
+      return getLastFourVehicleDigits(targetVehicleNumber) === suffix
+        ? getVehicleNumber(targetVehicleNumber) || String(targetVehicleNumber).trim().toUpperCase()
+        : suffix;
+    }
+    return '';
   }
   return findVehicleSuffix(value, targetVehicleNumber);
 }
@@ -670,7 +685,10 @@ async function parseStatementRecords(
 }
 
 function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber = '') {
-  return parseStatementRecords(buffer, format, targetVehicleNumber, { recordLabel: 'advance' });
+  return parseStatementRecords(buffer, format, targetVehicleNumber, {
+    preserveFullVehicleNumbers: true,
+    recordLabel: 'advance',
+  });
 }
 
 function parseTollChargeRecords(buffer, format = 'xlsx') {

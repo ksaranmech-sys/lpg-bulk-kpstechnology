@@ -7,8 +7,8 @@ import {
 } from './tripVerificationIntervals.js';
 
 function normalizeVehicleNumber(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  return digits.length >= 4 ? digits.slice(-4) : '';
+  const normalized = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return normalized;
 }
 
 function normalizeMobileNumber(value) {
@@ -18,6 +18,7 @@ function normalizeMobileNumber(value) {
 
 function recordsForVehicle(uploads, vehicleNumber, driverMobileNumber) {
   const targetVehicleNumber = normalizeVehicleNumber(vehicleNumber);
+  const targetVehicleSuffix = targetVehicleNumber.slice(-4);
   const targetMobileNumber = normalizeMobileNumber(driverMobileNumber);
   return uploads.flatMap((upload) => (upload.advanceRecords || [])
     .filter((record) => {
@@ -25,8 +26,11 @@ function recordsForVehicle(uploads, vehicleNumber, driverMobileNumber) {
         record.vehicleNumber || (!record.driverMobileNumber ? upload.defaultVehicleNumber : '')
       );
       const recordMobileNumber = normalizeMobileNumber(record.driverMobileNumber);
+      const recordMatchesTarget = recordVehicleNumber.length === 4
+        ? recordVehicleNumber === targetVehicleSuffix
+        : Boolean(targetVehicleNumber) && recordVehicleNumber === targetVehicleNumber;
       return (!recordVehicleNumber && !recordMobileNumber)
-        || (targetVehicleNumber && recordVehicleNumber === targetVehicleNumber)
+        || recordMatchesTarget
         || (targetMobileNumber && recordMobileNumber === targetMobileNumber);
     }));
 }

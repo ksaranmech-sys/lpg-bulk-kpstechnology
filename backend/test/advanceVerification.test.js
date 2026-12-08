@@ -42,8 +42,8 @@ function response() {
 
 test('parses CSV and Excel advance statements with optional vehicle numbers', async () => {
   const expected = [
-    { date: new Date('2026-10-10T00:00:00.000Z'), amount: 1250.25, vehicleNumber: '6269' },
-    { date: new Date('2026-10-11T00:00:00.000Z'), amount: 500, vehicleNumber: '6269' },
+    { date: new Date('2026-10-10T00:00:00.000Z'), amount: 1250.25, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-10-11T00:00:00.000Z'), amount: 500, vehicleNumber: 'KA01AH6269' },
     { date: new Date('2026-10-12T00:00:00.000Z'), amount: 75, vehicleNumber: '1234' },
   ];
   const csv = Buffer.from(
@@ -60,7 +60,11 @@ test('parses CSV and Excel advance statements with optional vehicle numbers', as
   ]);
 
   assert.deepEqual(await parseAdvanceRecords(csv, 'csv', 'KA01AH6269'), expected);
-  assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'KA01AH6269'), expected);
+  assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'KA01AH6269'), [
+    { date: new Date('2026-10-10T00:00:00.000Z'), amount: 1250.25, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-10-11T00:00:00.000Z'), amount: 500, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-10-12T00:00:00.000Z'), amount: 75, vehicleNumber: 'KA02AB1234' },
+  ]);
 });
 
 test('matches advance narration vehicle suffixes instead of bank reference numbers', async () => {
@@ -73,14 +77,14 @@ test('matches advance narration vehicle suffixes instead of bank reference numbe
   ]);
 
   assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'TN28BJ6378'), [
-    { date: new Date('2026-11-02T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+    { date: new Date('2026-11-02T00:00:00.000Z'), amount: 4000, vehicleNumber: 'TN28BJ6378' },
     { date: new Date('2026-11-04T00:00:00.000Z'), amount: 3000, vehicleNumber: '6269' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 2000, vehicleNumber: '6304' },
-    { date: new Date('2026-11-26T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+    { date: new Date('2026-11-26T00:00:00.000Z'), amount: 4000, vehicleNumber: 'TN28BJ6378' },
   ]);
   assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'TN20AA6269'), [
     { date: new Date('2026-11-02T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
-    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 3000, vehicleNumber: '6269' },
+    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 3000, vehicleNumber: 'TN20AA6269' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 2000, vehicleNumber: '6304' },
     { date: new Date('2026-11-26T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
   ]);
@@ -114,7 +118,7 @@ test('parses withdrawal and debit values from statements, preferring them over o
   assert.deepEqual(await parseAdvanceRecords(csv, 'csv', 'KA01AH6269'), [{
     date: new Date('2026-10-10T00:00:00.000Z'),
     amount: 1250,
-    vehicleNumber: '6269',
+    vehicleNumber: 'KA01AH6269',
   }]);
   assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'KA01AH6269'), [{
     date: new Date('2026-10-10T00:00:00.000Z'),
@@ -124,12 +128,12 @@ test('parses withdrawal and debit values from statements, preferring them over o
   assert.deepEqual(await parseAdvanceRecords(withdrawalWorkbook, 'xlsx', 'KA01AH6269'), [{
     date: new Date('2026-10-10T00:00:00.000Z'),
     amount: 1250,
-    vehicleNumber: '6269',
+    vehicleNumber: 'KA01AH6269',
   }]);
   assert.deepEqual(await parseAdvanceRecords(bankStatement, 'xlsx', 'KA01AH6269'), [{
     date: new Date('2026-10-01T00:00:00.000Z'),
     amount: 4000,
-    vehicleNumber: '6269',
+    vehicleNumber: 'KA01AH6269',
   }, {
     date: new Date('2026-10-02T00:00:00.000Z'),
     amount: 2000,
@@ -138,7 +142,7 @@ test('parses withdrawal and debit values from statements, preferring them over o
   }, {
     date: new Date('2026-10-04T00:00:00.000Z'),
     amount: 500,
-    vehicleNumber: '6269',
+    vehicleNumber: 'KA01AH6269',
   }]);
 });
 
@@ -197,7 +201,7 @@ test('parses selectable-text PDF full and numeric vehicle suffixes before amount
     {
       date: new Date('2026-11-10T00:00:00.000Z'),
       amount: 1250.5,
-      vehicleNumber: '6269',
+      vehicleNumber: 'KA01AH6269',
     },
     {
       date: new Date('2026-11-11T00:00:00.000Z'),
@@ -231,8 +235,8 @@ test('parses legacy .xls advance statements', async () => {
   const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xls' });
 
   assert.deepEqual(await parseAdvanceRecords(buffer, 'xls', 'KA01AH6269'), [
-    { date: new Date('2026-10-10T00:00:00.000Z'), amount: 1250.25, vehicleNumber: '6269' },
-    { date: new Date('2026-10-11T00:00:00.000Z'), amount: 500, vehicleNumber: '6269' },
+    { date: new Date('2026-10-10T00:00:00.000Z'), amount: 1250.25, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-10-11T00:00:00.000Z'), amount: 500, vehicleNumber: 'KA01AH6269' },
   ]);
 });
 
@@ -338,7 +342,7 @@ test('creates an advance verification upload and rejects a duplicate file', asyn
   assert.deepEqual(savedUpload.advanceRecords, [{
     date: new Date('2026-10-10T00:00:00.000Z'),
     amount: 500,
-    vehicleNumber: '6269',
+    vehicleNumber: 'KA01AH6269',
   }]);
   assert.equal(savedUpload.contentType, 'application/vnd.ms-excel');
 
