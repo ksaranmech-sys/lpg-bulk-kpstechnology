@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ROLES } from '@kps/shared';
 import { api, errorMessage } from '../../api';
-import { ErrorText, Loading, Screen } from '../../ui';
+import { AccordionCard, ErrorText, Loading, Screen } from '../../ui';
 import { showReminderPopup } from '../reminders/ReminderSummary';
 import DriversList from '../customers/DriversList';
 import TripHistoryCard from './TripHistoryCard';
@@ -14,6 +14,7 @@ import VehicleRemindersCard from '../reminders/VehicleRemindersCard';
 import VehicleMaintenanceCard from '../maintenance/VehicleMaintenanceCard';
 import DieselVerificationCard from '../verification/DieselVerificationCard';
 import AdvanceVerificationCard from '../verification/AdvanceVerificationCard';
+import TollChargeCalculationCard from '../verification/TollChargeCalculationCard';
 
 // Customer admin home: same sections as the web dashboard, top to bottom.
 export default function CustomerAdminHome({ user }) {
@@ -103,10 +104,15 @@ export default function CustomerAdminHome({ user }) {
         loading={expensesLoading}
         error={expenseError}
       />
-      <VehicleRemindersCard vehicles={listVehicles} onVehicleUpdated={updateVehicle} />
-      <VehicleMaintenanceCard vehicles={listVehicles} onVehicleUpdated={updateVehicle} />
-      <DieselVerificationCard vehicles={listVehicles} loading={loading} />
-      <AdvanceVerificationCard vehicles={listVehicles} loading={loading} />
+      <AccordionCard title="Vehicle Reminders & Maintenance">
+        <VehicleRemindersCard vehicles={listVehicles} onVehicleUpdated={updateVehicle} />
+        <VehicleMaintenanceCard vehicles={listVehicles} onVehicleUpdated={updateVehicle} />
+      </AccordionCard>
+      <AccordionCard title="Diesel, DEF, Advance & Toll Verification">
+        <DieselVerificationCard vehicles={listVehicles} loading={loading} />
+        <AdvanceVerificationCard vehicles={listVehicles} loading={loading} />
+        <TollChargeCalculationCard vehicles={listVehicles} loading={loading} />
+      </AccordionCard>
     </Screen>
   );
 }

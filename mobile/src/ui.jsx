@@ -38,6 +38,30 @@ export function Card({ title, children, style, right }) {
   );
 }
 
+export function AccordionCard({ title, children, style }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={[styles.accordionCard, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((current) => !current)}
+        style={styles.accordionHeader}
+      >
+        <Text style={styles.accordionTitle}>{title}</Text>
+        <Text style={styles.accordionArrow}>{expanded ? '\u25B2' : '\u25BC'}</Text>
+      </Pressable>
+      <View
+        style={[styles.accordionContent, !expanded && { display: 'none' }]}
+        accessibilityElementsHidden={!expanded}
+        importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
 export function Field({ label, children, hint, style }) {
   return (
     <View style={[styles.field, style]}>
@@ -345,6 +369,26 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.lg,
   },
+  accordionCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.lg,
+    overflow: 'hidden',
+  },
+  accordionHeader: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  accordionTitle: { flex: 1, color: colors.green900, fontSize: 16, fontWeight: '700' },
+  accordionArrow: { color: colors.green700, fontSize: 14, marginLeft: spacing.sm },
+  accordionContent: { borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.lg },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.green900 },
   field: { marginBottom: spacing.md },

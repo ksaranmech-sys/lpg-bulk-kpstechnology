@@ -88,6 +88,23 @@ test('offers vehicle/month statement upload and compares advances with the state
     savedStatementSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
   expect(savedStatementSelect.value).toBe('advance-upload-2');
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'previous-trip',
+        loadingDate: `${month}-01T00:00:00.000Z`,
+        turnDate: `${month}-01T00:00:00.000Z`,
+      }, {
+        _id: 'trip-1',
+        loadingDate: `${month}-02T00:00:00.000Z`,
+        unloadingDate: `${month}-03T00:00:00.000Z`,
+        turnDate: `${month}-03T00:00:00.000Z`,
+        loadingLocation: 'Loading depot',
+        unloadingLocation: 'Customer site',
+        driverAdvances: [{ amount: 1750 }],
+      }],
+    },
+  });
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.trim() === 'Calculate Advance Verification')
@@ -118,7 +135,7 @@ test('offers vehicle/month statement upload and compares advances with the state
   );
   expect(container.textContent).toContain('Loading depot');
   expect(container.textContent).toContain('Customer site');
-  expect(container.textContent).toContain('₹1,500');
+  expect(container.textContent).toContain('₹1,750');
   expect(container.textContent).toContain('₹2,125');
   expect(container.textContent).not.toContain('₹875');
   expect(container.textContent).not.toContain('₹1,250');

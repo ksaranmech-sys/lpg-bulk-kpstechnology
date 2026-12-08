@@ -63,6 +63,29 @@ test('parses CSV and Excel advance statements with optional vehicle numbers', as
   assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'KA01AH6269'), expected);
 });
 
+test('matches advance narration vehicle suffixes instead of bank reference numbers', async () => {
+  const workbook = await workbookBuffer([
+    ['Date', 'Narration', 'Withdrawal Amt.', 'Deposit Amt.'],
+    ['02/11/2026', 'IMPS-630625499645-NEW-IDIB-XXXXXX7880-ADVANCE FOR 6378', 4000, ''],
+    ['04/11/2026', 'ASHOK KUMAR 6269-IDIB-XXXXX7544-ADVANCE FOR 6269', 3000, ''],
+    ['10/11/2026', 'MANIKANDAN 6304-SBIN-XXXXXXX8752-6304 ADVANCE', 2000, ''],
+    ['26/11/2026', 'IMPS-633062148362-NANDHAGOPAL 6378-IDIB-XXXXXX7880-6378 ADVANCE', 4000, ''],
+  ]);
+
+  assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'TN28BJ6378'), [
+    { date: new Date('2026-11-02T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 3000, vehicleNumber: '6269' },
+    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 2000, vehicleNumber: '6304' },
+    { date: new Date('2026-11-26T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+  ]);
+  assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'TN20AA6269'), [
+    { date: new Date('2026-11-02T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 3000, vehicleNumber: '6269' },
+    { date: new Date('2026-11-10T00:00:00.000Z'), amount: 2000, vehicleNumber: '6304' },
+    { date: new Date('2026-11-26T00:00:00.000Z'), amount: 4000, vehicleNumber: '6378' },
+  ]);
+});
+
 test('parses withdrawal and debit values from statements, preferring them over other amounts', async () => {
   const csv = Buffer.from(
     'Date,Withdrawal,Deposit,Vehicle Number\n'
@@ -81,10 +104,10 @@ test('parses withdrawal and debit values from statements, preferring them over o
   bankStatementRows.push(
     ['Date', 'Narration', 'Chq./Ref.No.', 'Value Dt', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance'],
     ['01/10/2026', 'UPI credit', '00001234', '01/10/2026', '', 4000, 4281.59],
-    ['01/10/2026', 'IMPS-6269', '00005678', '01/10/2026', 4000, '', 281.59],
-    ['02/10/2026', 'IMPS vehicle 1234 Driver 9876543210', '00005679', '02/10/2026', 2000, '', 2281.59],
-    ['03/10/2026', 'IMPS transfer', '00001234', '03/10/2026', 1500, '', 781.59],
-    ['04/10/2026', 'IMPS-6269 reference 1234', '00005680', '04/10/2026', 500, '', 281.59],
+    ['01/10/2026', 'ADVANCE IMPS-6269', '00005678', '01/10/2026', 4000, '', 281.59],
+    ['02/10/2026', 'ADVANCE vehicle 1234 Driver 9876543210', '00005679', '02/10/2026', 2000, '', 2281.59],
+    ['03/10/2026', 'ADBLUE transfer', '00001234', '03/10/2026', 1500, '', 781.59],
+    ['04/10/2026', 'ADVANCE-6269 reference 1234', '00005680', '04/10/2026', 500, '', 281.59],
   );
   const bankStatement = await workbookBuffer(bankStatementRows);
 
@@ -112,10 +135,6 @@ test('parses withdrawal and debit values from statements, preferring them over o
     amount: 2000,
     vehicleNumber: '1234',
     driverMobileNumber: '9876543210',
-  }, {
-    date: new Date('2026-10-03T00:00:00.000Z'),
-    amount: 1500,
-    vehicleNumber: '6269',
   }, {
     date: new Date('2026-10-04T00:00:00.000Z'),
     amount: 500,

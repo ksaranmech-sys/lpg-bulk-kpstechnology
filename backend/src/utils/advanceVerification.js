@@ -74,6 +74,14 @@ function findVehicleSuffix(value, targetVehicleNumber = '') {
   if (targetSuffix && new RegExp(`(?<!\\d)${targetSuffix}(?!\\d)`).test(String(value || ''))) {
     return targetSuffix;
   }
+  const text = String(value || '');
+  const advanceLabelMatches = [
+    ...text.matchAll(/(?<!\d)(\d{4})[ \t]*(?:-|\/)?[ \t]*advance\b/gi),
+    ...text.matchAll(/\badvance(?:\s+for)?[ \t]*(?:[-:#])?[ \t]*(\d{4})(?!\d)/gi),
+  ];
+  if (advanceLabelMatches.length) {
+    return advanceLabelMatches.at(-1)?.[1] || '';
+  }
   const fullVehicleNumber = getVehicleNumber(value);
   if (fullVehicleNumber) return getLastFourVehicleDigits(fullVehicleNumber);
   const matches = [...String(value || '').matchAll(/(?<!\d)\d{4}(?!\d)/g)];
@@ -280,6 +288,8 @@ function parseWorksheetRecords(
       ? getCellValue(row.getCell(header.narrationColumn))
       : '';
     const rowText = narration == null ? '' : String(narration);
+    // Bank statements list every debit; only rows whose narration is an advance are kept.
+    if (header.narrationColumn && !/\badvance\b/i.test(rowText)) continue;
     const rowVehicleNumber = (header.vehicleColumn
       ? getVehicleIdentifier(
         getCellValue(row.getCell(header.vehicleColumn)),

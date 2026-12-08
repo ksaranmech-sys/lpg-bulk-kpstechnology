@@ -21,3 +21,7 @@ logs/
 
 # Downloaded Android App Bundles (see EAS for originals)
 .ABB File/
+
+# Android signing
+*.jks
+upload_certificate.pem

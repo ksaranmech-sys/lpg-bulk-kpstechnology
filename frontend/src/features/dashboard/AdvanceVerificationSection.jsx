@@ -235,16 +235,55 @@ export default function AdvanceVerificationSection({
     }
   }
 
-  function calculateAllUploads() {
+  async function calculateAllUploads() {
     if (!uploads.length) return;
-    if (calculationUploads.some((upload) => !Array.isArray(upload.advanceRecords))) {
-      setError('One or more advance statements do not contain transaction records.');
-      return;
-    }
+
+    setDataLoading(true);
     setError('');
     setMessage('');
-    setCalculatedUploadId(uploadsKey);
-    saveUploadCalculationState('advance', vehicleId, month, String(selectedUploadId), uploadsKey);
+    try {
+      const [uploadResponse, previousUploadResponse, tripResponse] = await Promise.all([
+        api.listAdvanceVerifications({ vehicleId, month }),
+        api.listAdvanceVerifications({ vehicleId, month: previousMonthKey(month) }),
+        api.listTripsForVehicle(vehicleId),
+      ]);
+      const monthUploads = uploadResponse.data.uploads || [];
+      const lastMonthUploads = previousUploadResponse.data.uploads || [];
+      const freshCalculationUploads = [...lastMonthUploads, ...monthUploads];
+
+      if (freshCalculationUploads.some((upload) => !Array.isArray(upload.advanceRecords))) {
+        setError('One or more advance statements do not contain transaction records.');
+        return;
+      }
+      if (!monthUploads.length) {
+        setUploads([]);
+        setPreviousMonthUploads([]);
+        setSelectedUploadId('');
+        setCalculatedUploadId('');
+        saveUploadCalculationState('advance', vehicleId, month, '');
+        setMessage('No advance statements are available to calculate.');
+        return;
+      }
+
+      setUploads(monthUploads);
+      setPreviousMonthUploads(lastMonthUploads);
+      setTrips(tripResponse.data.trips || []);
+
+      const retainedUploadId = monthUploads.some(
+        (upload) => String(upload._id) === String(selectedUploadId)
+      )
+        ? String(selectedUploadId)
+        : String(monthUploads[0]._id);
+      const freshUploadsKey = getUploadsKey(freshCalculationUploads);
+      setSelectedUploadId(retainedUploadId);
+      setCalculatedUploadId(freshUploadsKey);
+      saveUploadCalculationState('advance', vehicleId, month, retainedUploadId, freshUploadsKey);
+      setMessage('Advance verification recalculated.');
+    } catch (calculationError) {
+      setError(errorMessage(calculationError, 'Failed to recalculate advance verification'));
+    } finally {
+      setDataLoading(false);
+    }
   }
 
   async function downloadUpload(upload) {
