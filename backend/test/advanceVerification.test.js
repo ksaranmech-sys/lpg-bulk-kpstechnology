@@ -67,6 +67,21 @@ test('parses CSV and Excel advance statements with optional vehicle numbers', as
   ]);
 });
 
+test('matches the misspelled vechile no advance workbook column', async () => {
+  const workbook = await workbookBuffer([
+    ['S.NO', 'Date', 'vechile no', 'Driver Name', 'DISCRIPTION', 'amount'],
+    ['1', '04.11.2026', 'KA01AG8995', 'VIJAY', '', 10000],
+    ['2', '04.11.2026', 'TN88L9439', 'PERUMAL', '', 10000],
+    ['3', '06.11.2026', 'KA01AG8995', 'VIJAY', '', 4000],
+  ]);
+
+  assert.deepEqual(await parseAdvanceRecords(workbook, 'xlsx', 'KA01AG8995'), [
+    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 10000, vehicleNumber: 'KA01AG8995' },
+    { date: new Date('2026-11-04T00:00:00.000Z'), amount: 10000, vehicleNumber: 'TN88L9439' },
+    { date: new Date('2026-11-06T00:00:00.000Z'), amount: 4000, vehicleNumber: 'KA01AG8995' },
+  ]);
+});
+
 test('matches advance narration vehicle suffixes instead of bank reference numbers', async () => {
   const workbook = await workbookBuffer([
     ['Date', 'Narration', 'Withdrawal Amt.', 'Deposit Amt.'],

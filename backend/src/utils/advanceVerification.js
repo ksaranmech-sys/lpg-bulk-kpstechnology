@@ -197,6 +197,9 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
       }
       if ([
         'vehicle',
+        'vechile',
+        'vechileno',
+        'vehicleid',
         'vehicleno',
         'vehiclenumber',
         'vehicleregno',
