@@ -93,8 +93,36 @@ async function listAdvanceVerifications(req, res) {
 
   filter.customer = vehicle.customer;
   const uploads = await AdvanceVerification.find(filter)
+    .select('+fileData')
     .populate('vehicle', 'vehicleNumber')
     .sort({ createdAt: 1, _id: 1 });
+  for (const upload of uploads) {
+    if (!upload.fileData) continue;
+    const extension = String(upload.originalName || '').toLowerCase().split('.').pop();
+    const format = extension === 'xls' || extension === 'xlsx'
+      ? extension
+      : extension === 'pdf'
+        ? 'pdf'
+        : extension === 'csv'
+          ? 'csv'
+          : '';
+    if (!format) continue;
+    try {
+      const repairedRecords = await parseAdvanceRecords(
+        upload.fileData,
+        format,
+        vehicle.vehicleNumber
+      );
+      const currentRecords = JSON.stringify(upload.advanceRecords || []);
+      const repairedKey = JSON.stringify(repairedRecords || []);
+      if (currentRecords !== repairedKey) {
+        upload.advanceRecords = repairedRecords;
+        await upload.save();
+      }
+    } catch (repairError) {
+      // Keep the previously stored records if a damaged/legacy file cannot be reparsed.
+    }
+  }
   const seenFileHashes = new Set();
   const uniqueUploads = uploads.filter((upload) => {
     if (!upload.fileHash) return true;

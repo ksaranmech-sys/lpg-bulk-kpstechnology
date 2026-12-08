@@ -260,6 +260,7 @@ test('lists advance uploads filtered by record date and authorized vehicle', asy
   AdvanceVerification.find = (filter) => {
     query = filter;
     return {
+      select() { return this; },
       populate() { return this; },
       sort: async () => [upload],
     };
