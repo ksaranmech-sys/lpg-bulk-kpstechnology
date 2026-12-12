@@ -149,7 +149,7 @@ function parseTripDateTime(dateValue, timeValue) {
     let hours = Number(match[1]);
     const minutes = Number(match[2]);
     const seconds = Number(match[3] || 0);
-    const meridiem = match[4]?.toUpper();
+    const meridiem = match[4]?.toUpperCase();
     if (meridiem === 'PM' && hours < 12) hours += 12;
     if (meridiem === 'AM' && hours === 12) hours = 0;
     date.setHours(hours, minutes, seconds, 0);
