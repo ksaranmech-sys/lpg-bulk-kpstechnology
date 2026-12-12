@@ -387,6 +387,7 @@ test('rejects deleting a saved statement owned by another customer', async (t) =
 
   TollChargeCalculation.findById = async () => ({
     customer: '507f1f77bcf86cd799439012',
+    month: new Date().toISOString().slice(0, 7),
     deleteOne: async () => { deleted = true; },
   });
   const authorized = response();

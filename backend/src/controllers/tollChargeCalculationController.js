@@ -4,6 +4,7 @@ const path = require('path');
 const TollChargeCalculation = require('../models/TollChargeCalculation');
 const Vehicle = require('../models/Vehicle');
 const { ROLES } = require('../config/constants');
+const { STATEMENT_EDIT_ERROR, isStatementMonthEditable } = require('../utils/tripEditPolicy');
 const { parseTollChargeRecords } = require('../utils/advanceVerification');
 const {
   XLSX_CONTENT_TYPE,
@@ -148,6 +149,7 @@ async function createTollChargeUpload(req, res) {
   if (!MONTH_PATTERN.test(String(month || ''))) {
     return res.status(400).json({ error: 'A valid month (YYYY-MM) is required' });
   }
+  if (!isStatementMonthEditable(month)) return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
   const { vehicle, error } = await getAuthorizedVehicle(req.user, vehicleId);
   if (error) return res.status(error.status).json({ error: error.message });
 
@@ -214,6 +216,7 @@ async function deleteTollChargeUpload(req, res) {
   ) {
     return res.status(403).json({ error: 'You do not have permission to delete this file' });
   }
+  if (!isStatementMonthEditable(upload.month)) return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
   await upload.deleteOne();
   return res.json({ message: 'Toll statement file deleted' });
 }

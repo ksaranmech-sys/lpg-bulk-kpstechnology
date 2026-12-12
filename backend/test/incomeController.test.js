@@ -46,6 +46,7 @@ test('monthly income edits update trip weight and per-leg overrides', async () =
     isDiverted: true,
     divertUnloadingLocation: 'Salem',
     divertDate: new Date('2026-09-04T09:00:00Z'),
+    loadingDate: new Date(),
     incomeAdjustments: [],
     save: async () => {},
   };
@@ -103,7 +104,7 @@ test('monthly income edits update trip weight and per-leg overrides', async () =
 
 test('monthly income edits reject a divert adjustment for a non-diverted trip', async () => {
   const originalFindOne = Trip.findOne;
-  Trip.findOne = async () => ({ isDiverted: false, incomeAdjustments: [], save: async () => {} });
+  Trip.findOne = async () => ({ isDiverted: false, loadingDate: new Date(), incomeAdjustments: [], save: async () => {} });
   const response = {
     statusCode: 200,
     status(code) { this.statusCode = code; return this; },

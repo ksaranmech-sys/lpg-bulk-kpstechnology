@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const DieselVerification = require('../models/DieselVerification');
 const Vehicle = require('../models/Vehicle');
 const { ROLES } = require('../config/constants');
+const { STATEMENT_EDIT_ERROR, isStatementMonthEditable } = require('../utils/tripEditPolicy');
 const { parseFuelRecords } = require('../utils/dieselVerification');
 const {
   XLSX_CONTENT_TYPE,
@@ -153,6 +154,7 @@ async function createDieselVerification(req, res) {
   if (!MONTH_PATTERN.test(String(month || ''))) {
     return res.status(400).json({ error: 'A valid month (YYYY-MM) is required' });
   }
+  if (!isStatementMonthEditable(month)) return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
 
   const { vehicle, error } = await getAuthorizedVehicle(req.user, vehicleId);
   if (error) return res.status(error.status).json({ error: error.message });
@@ -257,7 +259,7 @@ async function deleteDieselVerification(req, res) {
   ) {
     return res.status(403).json({ error: 'You do not have permission to delete this file' });
   }
-
+  if (!isStatementMonthEditable(upload.month)) return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
   await upload.deleteOne();
   res.json({ message: 'Diesel verification file deleted' });
 }

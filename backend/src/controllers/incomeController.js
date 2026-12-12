@@ -4,6 +4,7 @@ const metaRoutes = require('../routes/metaRoutes');
 const Trip = require('../models/Trip');
 const Customer = require('../models/Customer');
 const settings = require('../utils/settings');
+const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable } = require('../utils/tripEditPolicy');
 const { loadTollChargeUploadsForCustomerMonths } = require('./tollChargeCalculationController');
 const {
   validateIncomeMonth,
@@ -63,6 +64,7 @@ async function updateCustomerMonthlyIncomeRow(req, res) {
   } = req.body;
   const trip = await Trip.findOne({ _id: tripId, customer: customerId });
   if (!trip) return res.status(404).json({ error: 'Trip not found' });
+  if (!isClosedTripEditable(trip)) return res.status(403).json({ error: CLOSED_TRIP_EDIT_ERROR });
   if (leg === 'divert' && !(trip.isDiverted && trip.divertUnloadingLocation && trip.divertDate)) {
     return res.status(400).json({ error: 'Divert income adjustments require a diverted trip' });
   }
