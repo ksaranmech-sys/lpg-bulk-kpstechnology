@@ -103,7 +103,15 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: `Invalid ${err.path || 'id'}` });
   }
   const status = err.status || 500;
-  if (status >= 500) console.error(err);
+  if (status >= 500) {
+    console.error('[server] Request failed:', {
+      method: req.method,
+      path: req.originalUrl,
+      status,
+      message: err.message,
+      stack: err.stack,
+    });
+  }
   // Never leak internal error text (stack traces, DB messages) to clients on unexpected failures.
   const message = status >= 500 && config.isProduction ? 'Internal server error' : err.message || 'Internal server error';
   res.status(status).json({ error: message });
