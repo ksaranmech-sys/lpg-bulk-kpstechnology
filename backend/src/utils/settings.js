@@ -13,6 +13,7 @@ const KEYS = {
   RATE_TABLE_CELLS: 'rateTableCells',
   SHORTAGE_RATES: 'shortageRates',
   LEGACY_IOC_RATE_BASES: 'iocRateBases',
+  VERIFICATION_SAMPLE_EXCEL: 'verificationSampleExcel',
 };
 const LEGACY_ROUTE_KM_FILE = path.join(__dirname, '../config/routeKmTable.json');
 
@@ -23,6 +24,7 @@ const cache = {
   [KEYS.RATE_TABLE_BASES]: null,
   [KEYS.RATE_TABLE_CELLS]: null,
   [KEYS.SHORTAGE_RATES]: [],
+  [KEYS.VERIFICATION_SAMPLE_EXCEL]: null,
 };
 
 // Pre-DB seed: the JSON file earlier versions wrote to disk, else the built-in defaults.
@@ -65,6 +67,9 @@ async function initSettings() {
   }
   if (Array.isArray(byKey[KEYS.SHORTAGE_RATES])) {
     cache[KEYS.SHORTAGE_RATES] = byKey[KEYS.SHORTAGE_RATES];
+  }
+  if (byKey[KEYS.VERIFICATION_SAMPLE_EXCEL] && typeof byKey[KEYS.VERIFICATION_SAMPLE_EXCEL] === 'object') {
+    cache[KEYS.VERIFICATION_SAMPLE_EXCEL] = byKey[KEYS.VERIFICATION_SAMPLE_EXCEL];
   }
 }
 
@@ -144,6 +149,29 @@ async function saveShortageRates(rates) {
   return normalized;
 }
 
+function getVerificationSampleExcel() {
+  const value = cache[KEYS.VERIFICATION_SAMPLE_EXCEL];
+  const samples = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
+  return samples.map((sample, index) => sample?.id
+    ? sample
+    : { ...sample, id: `legacy-${index}-${sample.originalName || 'sample'}` });
+}
+
+async function saveVerificationSampleExcel(sample) {
+  const current = getVerificationSampleExcel();
+  const samples = [...current, sample];
+  cache[KEYS.VERIFICATION_SAMPLE_EXCEL] = samples;
+  await Setting.updateOne({ key: KEYS.VERIFICATION_SAMPLE_EXCEL }, { value: samples }, { upsert: true });
+  return samples;
+}
+
+async function deleteVerificationSampleExcel(sampleId) {
+  const samples = getVerificationSampleExcel().filter((sample) => sample.id !== sampleId);
+  cache[KEYS.VERIFICATION_SAMPLE_EXCEL] = samples;
+  await Setting.updateOne({ key: KEYS.VERIFICATION_SAMPLE_EXCEL }, { value: samples }, { upsert: true });
+  return samples;
+}
+
 module.exports = {
   initSettings,
   getRouteKmTable,
@@ -159,4 +187,7 @@ module.exports = {
   clearRateTableCells,
   getShortageRates,
   saveShortageRates,
+  getVerificationSampleExcel,
+  saveVerificationSampleExcel,
+  deleteVerificationSampleExcel,
 };

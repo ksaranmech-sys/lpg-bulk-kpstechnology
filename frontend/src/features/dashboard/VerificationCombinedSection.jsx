@@ -44,8 +44,25 @@ function getSelectableMonths(now = new Date()) {
   });
 }
 
-export default function VerificationCombinedSection({ vehicles, loading }) {
+export default function VerificationCombinedSection({ vehicles, loading, user }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [sampleFiles, setSampleFiles] = useState([]);
+  const [sampleUploading, setSampleUploading] = useState(false);
+  const [sampleDownloading, setSampleDownloading] = useState(false);
+  const [deletingSampleId, setDeletingSampleId] = useState('');
+  const [sampleMessage, setSampleMessage] = useState('');
+  const [sampleError, setSampleError] = useState('');
+  const [uploadedSamples, setUploadedSamples] = useState([]);
+  const [selectedSampleId, setSelectedSampleId] = useState('');
+  const [tripUploadFile, setTripUploadFile] = useState(null);
+  const [uploadedTripStatements, setUploadedTripStatements] = useState([]);
+  const [tripStatementDownloadingId, setTripStatementDownloadingId] = useState('');
+  const [tripStatementDeletingId, setTripStatementDeletingId] = useState('');
+  const [creatingTripId, setCreatingTripId] = useState('');
+  const [tripUploading, setTripUploading] = useState(false);
+  const [tripUploadMessage, setTripUploadMessage] = useState('');
+  const [tripUploadError, setTripUploadError] = useState('');
+  const [statementUploadVersion, setStatementUploadVersion] = useState(0);
   const selectableMonths = useMemo(() => getSelectableMonths(new Date()), []);
   const [month, setMonth] = useState(selectableMonths[1]);
   const [archives, setArchives] = useState([]);
@@ -60,6 +77,51 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === vehicleId);
   const customerId = getCustomerId(selectedVehicle);
+
+  async function refreshSampleFiles(active = true) {
+    try {
+      const response = await api.getMeta();
+      if (active) {
+        const nextSamples = Array.isArray(response.data?.verificationSamples)
+          ? response.data.verificationSamples
+          : [];
+        setUploadedSamples(nextSamples);
+        setSelectedSampleId((currentId) => (
+          nextSamples.some((sample) => sample.id === currentId)
+            ? currentId
+            : String(nextSamples[0]?.id || '')
+        ));
+      }
+    } catch (error) {
+      if (active) setUploadedSamples([]);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    refreshSampleFiles(active);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!vehicleId || !month) {
+      setUploadedTripStatements([]);
+      return undefined;
+    }
+    let active = true;
+    api.listTripStatements({ vehicleId, month })
+      .then((response) => {
+        if (active) setUploadedTripStatements(response.data?.uploads || []);
+      })
+      .catch(() => {
+        if (active) setUploadedTripStatements([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [vehicleId, month, statementUploadVersion]);
 
   useEffect(() => {
     if (loading || vehicles.length === 0) return;
@@ -141,6 +203,167 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
     }
   }
 
+  async function downloadSample(sampleId = '') {
+    setSampleDownloading(true);
+    setSampleError('');
+    setSampleMessage('');
+    try {
+      const response = await api.downloadVerificationSample(sampleId);
+      const disposition = response.headers?.['content-disposition'] || '';
+      const fileNameMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const fileName = fileNameMatch?.[1] || 'verification-sample.xlsx';
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setSampleError(requestError(error, 'Failed to download the sample Excel file.'));
+    } finally {
+      setSampleDownloading(false);
+    }
+  }
+
+  async function uploadSample(event) {
+    event.preventDefault();
+    if (sampleFiles.length === 0) return;
+    setSampleUploading(true);
+    setSampleError('');
+    setSampleMessage('');
+    try {
+      const uploaded = [];
+      for (const file of sampleFiles) {
+        const response = await api.uploadVerificationSample(file);
+        uploaded.push({
+          id: response.data?.id,
+          originalName: response.data?.originalName || file.name,
+        });
+      }
+      setUploadedSamples((current) => [...current, ...uploaded]);
+      setSelectedSampleId(uploaded[uploaded.length - 1]?.id || '');
+      setSampleMessage(`${uploaded.length} sample Excel file${uploaded.length === 1 ? '' : 's'} uploaded successfully.`);
+      setSampleFiles([]);
+      await refreshSampleFiles();
+    } catch (error) {
+      setSampleError(requestError(error, 'Failed to upload the sample Excel file.'));
+    } finally {
+      setSampleUploading(false);
+    }
+  }
+
+  async function deleteSample(sample) {
+    if (!sample?.id) return;
+    setDeletingSampleId(sample.id);
+    setSampleError('');
+    setSampleMessage('');
+    try {
+      await api.deleteVerificationSample(sample.id);
+      setUploadedSamples((current) => {
+        const remaining = current.filter((entry) => entry.id !== sample.id);
+        setSelectedSampleId((currentId) => (
+          currentId === sample.id ? String(remaining[0]?.id || '') : currentId
+        ));
+        return remaining;
+      });
+      setSampleMessage(`${sample.originalName} deleted successfully.`);
+      await refreshSampleFiles();
+    } catch (error) {
+      setSampleError(requestError(error, 'Failed to delete the sample Excel file.'));
+    } finally {
+      setDeletingSampleId('');
+    }
+  }
+
+  async function downloadTripStatement(statement) {
+    setTripStatementDownloadingId(String(statement._id));
+    setTripUploadError('');
+    try {
+      const response = await api.downloadTripStatement(statement._id);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = statement.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setTripUploadError(requestError(error, 'Failed to download the trip statement.'));
+    } finally {
+      setTripStatementDownloadingId('');
+    }
+  }
+
+  async function deleteTripStatement(statement) {
+    if (!window.confirm(`Delete "${statement.originalName}"? This cannot be undone.`)) return;
+    setTripStatementDeletingId(String(statement._id));
+    setTripUploadError('');
+    setTripUploadMessage('');
+    try {
+      await api.deleteTripStatement(statement._id);
+      setUploadedTripStatements((current) => current.filter((entry) => String(entry._id) !== String(statement._id)));
+      setTripUploadMessage(`${statement.originalName} deleted successfully.`);
+      setStatementUploadVersion((current) => current + 1);
+    } catch (error) {
+      setTripUploadError(requestError(error, 'Failed to delete the trip statement.'));
+    } finally {
+      setTripStatementDeletingId('');
+    }
+  }
+
+  async function createTripFromStatement(statement) {
+    setCreatingTripId(String(statement._id));
+    setTripUploadError('');
+    setTripUploadMessage('');
+    try {
+      const response = await api.createTripsFromTripStatement(statement._id);
+      const created = response.data?.created || [];
+      const skipped = response.data?.skipped || [];
+      if (created.length === 0) {
+        const reasons = skipped.map((item) => `${item.vehicleNumber}: ${item.reason}`).join('; ');
+        setTripUploadError(reasons ? `No trips created. ${reasons}.` : 'No trips were created.');
+        return;
+      }
+      const createdCount = created.filter((item) => item.action === 'created').length;
+      const updatedCount = created.filter((item) => item.action === 'updated').length;
+      const labels = [];
+      if (createdCount) labels.push(`${createdCount} trip${createdCount === 1 ? '' : 's'} created`);
+      if (updatedCount) labels.push(`${updatedCount} open trip${updatedCount === 1 ? '' : 's'} updated`);
+      const countLabel = `${labels.join(' and ')} for ${created.map((item) => item.vehicleNumber).join(', ')}.`;
+      setTripUploadMessage(countLabel);
+      setStatementUploadVersion((current) => current + 1);
+      window.location.assign(`/trips/${created[0].tripId}`);
+    } catch (error) {
+      setTripUploadError(requestError(error, 'Failed to create the trip.'));
+    } finally {
+      setCreatingTripId('');
+    }
+  }
+
+  async function uploadTripStatement(event) {
+    event.preventDefault();
+    const file = tripUploadFile;
+    if (!file || !vehicleId || !month) return;
+    setTripUploading(true);
+    setTripUploadError('');
+    setTripUploadMessage('');
+    try {
+    await api.uploadTripStatement({ vehicleId, month }, file);
+      setTripUploadMessage('Trip statement uploaded successfully.');
+      setTripUploadFile(null);
+      const fileInput = document.getElementById('trip-statement-upload');
+      if (fileInput) fileInput.value = '';
+      setStatementUploadVersion((current) => current + 1);
+    } catch (error) {
+      setTripUploadError(requestError(error, 'Failed to upload the trip statement.'));
+    } finally {
+      setTripUploading(false);
+    }
+  }
+
   if (loading) {
     return (
       <DashboardDisclosure
@@ -174,6 +397,227 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       dashboardSection="verification"
       style={{ order: 9999 }}
     >
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: user?.role === 'super_admin'
+            ? 'repeat(3, minmax(280px, 1fr))'
+            : uploadedSamples.length > 0
+              ? 'repeat(2, minmax(280px, 1fr))'
+              : 'minmax(280px, 1fr)',
+          alignItems: 'flex-start',
+          gap: 24,
+          marginBottom: 14,
+        }}
+      >
+        {user?.role === 'super_admin' && (
+          <form
+            onSubmit={uploadSample}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 12,
+              margin: 0,
+              minHeight: 172,
+              boxSizing: 'border-box',
+              padding: 28,
+              border: '1px solid #89d3cf',
+              borderRadius: 12,
+              background: '#f8fbfb',
+            }}
+          >
+            <label htmlFor="verification-sample-file">Upload sample Excel</label>
+            <input
+              id="verification-sample-file"
+              type="file"
+              multiple
+              style={{ width: '100%', boxSizing: 'border-box' }}
+              accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(event) => {
+                setSampleFiles(Array.from(event.target.files || []));
+                setSampleMessage('');
+                setSampleError('');
+              }}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={sampleFiles.length === 0 || sampleUploading || sampleDownloading}
+            >
+              {sampleUploading ? 'Uploading...' : 'Upload sample'}
+            </button>
+          </form>
+        )}
+        {uploadedSamples.length > 0 ? (
+          <form
+            onSubmit={(event) => event.preventDefault()}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'stretch',
+              justifyContent: 'space-between',
+              gap: 12,
+              margin: 0,
+              minHeight: 172,
+              boxSizing: 'border-box',
+              padding: 28,
+              border: '1px solid #89d3cf',
+              borderRadius: 12,
+              background: '#f8fbfb',
+              color: '#257044',
+            }}
+          >
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="uploaded-sample-file">Uploaded sample file</label>
+              <select
+                id="uploaded-sample-file"
+                value={selectedSampleId}
+                onChange={(event) => setSelectedSampleId(event.target.value)}
+              >
+                {uploadedSamples.map((sample) => (
+                  <option key={sample.id} value={sample.id}>
+                    {sample.originalName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {user?.role !== 'super_admin' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => downloadSample(selectedSampleId)}
+                  disabled={!selectedSampleId || sampleDownloading || sampleUploading}
+                >
+                  {sampleDownloading ? 'Downloading...' : 'Download ↓'}
+                </button>
+              )}
+              {user?.role === 'super_admin' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => downloadSample(selectedSampleId)}
+                    disabled={!selectedSampleId || sampleDownloading || sampleUploading || Boolean(deletingSampleId)}
+                  >
+                    {sampleDownloading ? 'Downloading...' : 'Download ↓'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const sample = uploadedSamples.find((entry) => entry.id === selectedSampleId);
+                      if (sample) deleteSample(sample);
+                    }}
+                    disabled={!selectedSampleId || Boolean(deletingSampleId) || sampleUploading || sampleDownloading}
+                  >
+                    {Boolean(deletingSampleId) ? 'Deleting...' : 'Delete'}
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+        ) : (
+          <p style={{ margin: 0, color: '#666' }}>No custom sample Excel files have been uploaded.</p>
+        )}
+        <form
+          onSubmit={uploadTripStatement}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'stretch',
+            justifyContent: 'space-between',
+            gap: 12,
+            margin: 0,
+            minHeight: 172,
+            boxSizing: 'border-box',
+            padding: 28,
+            border: '1px solid #89d3cf',
+            borderRadius: 12,
+            background: '#f8fbfb',
+          }}
+        >
+          <label htmlFor="trip-statement-upload">Trip Statement Upload</label>
+          <input
+            id="trip-statement-upload"
+            type="file"
+            accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            style={{ width: '100%', boxSizing: 'border-box' }}
+            onChange={(event) => {
+              setTripUploadFile(event.target.files?.[0] || null);
+              setTripUploadError('');
+              setTripUploadMessage('');
+            }}
+          />
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!tripUploadFile || !vehicleId || !month || tripUploading}
+          >
+            {tripUploading ? 'Uploading...' : 'Upload'}
+          </button>
+          {uploadedTripStatements.length > 0 && (
+            <div style={{ marginTop: 4, color: '#257044' }}>
+              <strong>Uploaded trip statements:</strong>
+              <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', maxHeight: 120, overflowY: 'auto' }}>
+                {uploadedTripStatements.map((statement) => (
+                  <li
+                    key={statement._id}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(120px, 1fr) repeat(3, 92px)',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <span
+                      title={statement.originalName}
+                      style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                    >
+                      {statement.originalName}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => downloadTripStatement(statement)}
+                      disabled={tripStatementDownloadingId === String(statement._id) || tripUploading}
+                      style={{ width: 92, height: 42, padding: '8px 6px', whiteSpace: 'nowrap' }}
+                    >
+                      {tripStatementDownloadingId === String(statement._id) ? 'Downloading...' : 'Download'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn danger"
+                      onClick={() => deleteTripStatement(statement)}
+                      disabled={Boolean(tripStatementDeletingId) || tripUploading || Boolean(tripStatementDownloadingId)}
+                      style={{ width: 92, height: 42, padding: '8px 6px', whiteSpace: 'nowrap' }}
+                    >
+                      {tripStatementDeletingId === String(statement._id) ? 'Deleting...' : 'Delete'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => createTripFromStatement(statement)}
+                      disabled={!vehicleId || Boolean(creatingTripId) || tripUploading || Boolean(tripStatementDeletingId) || Boolean(tripStatementDownloadingId)}
+                      style={{ width: 92, height: 42, padding: '8px 6px', lineHeight: '13px' }}
+                    >
+                      {creatingTripId === String(statement._id) ? 'Creating...' : 'Create trip'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </form>
+      </div>
+      {sampleError && <p className="error-text" role="alert">{sampleError}</p>}
+      {sampleMessage && <p role="status" style={{ color: '#257044' }}>{sampleMessage}</p>}
+      {tripUploadError && <p className="error-text" role="alert">{tripUploadError}</p>}
+      {tripUploadMessage && <p role="status" style={{ color: '#257044' }}>{tripUploadMessage}</p>}
+
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
         <div className="field" data-testid="verification-vehicle-field" style={{ minWidth: 220, marginBottom: 0 }}>
           <label htmlFor="verification-vehicle">Select Vehicle</label>
@@ -255,6 +699,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         style={{ marginTop: 20 }}
       >
         <DieselVerificationSection
+          key={`diesel-${statementUploadVersion}`}
           vehicles={vehicles}
           loading={false}
           selectedVehicleId={selectedVehicleId}
@@ -272,6 +717,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         style={{ marginTop: 24 }}
       >
         <AdvanceVerificationSection
+          key={`advance-${statementUploadVersion}`}
           vehicles={vehicles}
           loading={false}
           selectedVehicleId={selectedVehicleId}
@@ -284,6 +730,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       </DashboardDisclosure>
 
       <TollChargeCalculationSection
+        key={`toll-${statementUploadVersion}`}
         vehicles={vehicles}
         selectedVehicleId={selectedVehicleId}
         month={month}

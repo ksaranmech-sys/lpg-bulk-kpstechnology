@@ -1,9 +1,250 @@
 const express = require('express');
 const router = express.Router();
-const { LOADING_LOCATIONS, UNLOADING_LOCATIONS, ROLES } = require('../config/constants');
+const multer = require('multer');
+const path = require('path');
+const ExcelJS = require('exceljs');
+const { PDFParse } = require('pdf-parse');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const { Readable } = require('stream');
+const { LOADING_LOCATIONS, UNLOADING_LOCATIONS, ROLES, TRIP_STATUS } = require('../config/constants');
 const { requireRole } = require('../middleware/auth');
 const settings = require('../utils/settings');
 const { rules } = require('../middleware/validate');
+const { getSpreadsheetFormat, XLSX_CONTENT_TYPE, XLS_CONTENT_TYPE } = require('../utils/spreadsheet');
+const { loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
+const DieselVerification = require('../models/DieselVerification');
+const AdvanceVerification = require('../models/AdvanceVerification');
+const TollChargeCalculation = require('../models/TollChargeCalculation');
+const TripStatement = require('../models/TripStatement');
+const Trip = require('../models/Trip');
+const Vehicle = require('../models/Vehicle');
+const { findCurrentDriverForVehicle } = require('../utils/driverAssignment');
+const { parseFuelRecords } = require('../utils/dieselVerification');
+const { parseAdvanceRecords, parseTollChargeRecords } = require('../utils/advanceVerification');
+const { STATEMENT_EDIT_ERROR, isStatementMonthEditable } = require('../utils/tripEditPolicy');
+
+const sampleUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, callback) {
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (!['.xls', '.xlsx'].includes(extension)) {
+      return callback(Object.assign(new Error('Only Excel .xls or .xlsx files are allowed'), { status: 400 }));
+    }
+    callback(null, true);
+  },
+});
+
+const tripStatementUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, callback) {
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (!['.pdf', '.xls', '.xlsx', '.csv'].includes(extension)) {
+      return callback(Object.assign(new Error('Only PDF, Excel (.xls/.xlsx), and CSV files are allowed'), { status: 400 }));
+    }
+    callback(null, true);
+  },
+});
+
+async function buildDefaultVerificationSample() {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Verification Statement');
+  worksheet.columns = [
+    { header: 'Date', key: 'date', width: 14 },
+    { header: 'Vehicle Number', key: 'vehicleNumber', width: 18 },
+    { header: 'Product', key: 'product', width: 16 },
+    { header: 'Quantity', key: 'quantity', width: 12 },
+    { header: 'Amount', key: 'amount', width: 12 },
+  ];
+  worksheet.getRow(1).font = { bold: true };
+  return workbook.xlsx.writeBuffer();
+}
+
+async function extractStatementText(file) {
+  const extension = path.extname(file.originalname).toLowerCase();
+  if (extension === '.pdf') {
+    const parser = new PDFParse({ data: file.buffer });
+    try {
+      const result = await parser.getText();
+      return result?.text || '';
+    } finally {
+      await parser.destroy?.();
+    }
+  }
+  if (extension === '.csv') return file.buffer.toString('utf8');
+  const format = getSpreadsheetFormat(file.buffer);
+  if (!format) return '';
+  const workbook = await loadSpreadsheetWorkbook(file.buffer, format);
+  return workbook.worksheets.map((sheet) => {
+    const rows = [];
+    sheet.eachRow((row) => rows.push(row.values.filter((value) => value !== null && value !== undefined).join(' ')));
+    return `${sheet.name} ${rows.join(' ')}`;
+  }).join('\n');
+}
+
+function detectTripStatementType(fileName, text) {
+  const haystack = `${fileName} ${text}`.toLowerCase();
+  const scores = { diesel: 0, advance: 0, toll: 0 };
+  [
+    ['diesel', ['diesel', 'def', 'fuel', 'product', 'quantity']],
+    ['advance', ['advance', 'withdrawal', 'driver mobile', 'debit']],
+    ['toll', ['toll', 'fastag', 'tag balance', 'reader time', 'txn time', 'hpcl']],
+  ].forEach(([type, keywords]) => {
+    keywords.forEach((keyword) => {
+      if (haystack.includes(keyword)) scores[type] += 1;
+    });
+  });
+  const ranked = Object.entries(scores).sort((left, right) => right[1] - left[1]);
+  if (ranked[0][1] === 0) throw Object.assign(new Error('Unable to detect the trip statement type. Use a supported diesel, advance, or toll statement.'), { status: 400 });
+  return ranked[0][0];
+}
+
+function normalizeTripHeader(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+function getTripCellValue(row, columnIndex) {
+  if (!columnIndex) return null;
+  const cell = row.getCell(columnIndex);
+  if (typeof cell.value === 'object' && cell.value?.text) return cell.value.text;
+  return cell.value;
+}
+
+function parseTripNumber(value) {
+  if (value == null || value === '') return null;
+  const number = Number(String(value).replace(/[^0-9.-]/g, '').replace(/,/g, ''));
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseTripDate(value) {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === 'number') {
+    const parsed = new Date((value - 25569) * 86400 * 1000);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return null;
+    const parsed = new Date(text);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
+}
+
+function parseTripDateTime(dateValue, timeValue) {
+  const date = parseTripDate(dateValue);
+  if (!date) return null;
+  if (timeValue instanceof Date) {
+    date.setUTCHours(timeValue.getUTCHours(), timeValue.getUTCMinutes(), timeValue.getUTCSeconds(), 0);
+    return date;
+  }
+  const time = String(timeValue == null ? '' : timeValue).trim();
+  const match = time.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (match) {
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const seconds = Number(match[3] || 0);
+    const meridiem = match[4]?.toUpper();
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+    date.setHours(hours, minutes, seconds, 0);
+  }
+  return date;
+}
+
+function findTripHeaderRow(worksheet) {
+  for (let rowNumber = 1; rowNumber <= Math.min(worksheet.rowCount, 20); rowNumber += 1) {
+    const row = worksheet.getRow(rowNumber);
+    const headers = {};
+    row.eachCell({ includeEmpty: false }, (cell, columnNumber) => {
+      const normalized = normalizeTripHeader(cell.value);
+      if (normalized) (headers[normalized] ||= []).push(columnNumber);
+    });
+    if (headers.vehicleno?.length || headers.vehiclenumber?.length || headers.registrationno?.length) {
+      return { rowNumber, headers };
+    }
+  }
+  return null;
+}
+
+function getTripHeaderColumn(headers, names, occurrence = 0) {
+  for (const name of names) {
+    const columns = headers[normalizeTripHeader(name)];
+    if (columns?.[occurrence]) return columns[occurrence];
+  }
+  return null;
+}
+
+function parseTripWorkbookRows(workbook) {
+  const rows = [];
+  workbook.worksheets.forEach((worksheet) => {
+    const header = findTripHeaderRow(worksheet);
+    if (!header) return;
+    const vehicleColumn = getTripHeaderColumn(header.headers, ['Vehicle No.', 'Vehicle Number', 'Vehicle', 'Vehicle No'], 0);
+    const advanceAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 0);
+    const advanceDateColumn = getTripHeaderColumn(header.headers, ['Date'], 0);
+    const loadingLocationColumn = getTripHeaderColumn(header.headers, ['Loading Location'], 0);
+    const loadingDateColumn = getTripHeaderColumn(header.headers, ['Date of loading', 'Loading Date'], 0);
+    const loadingWeightColumn = getTripHeaderColumn(header.headers, ['Loading Weight(ton)', 'Loading Weight'], 0);
+    const loadingExpenseColumn = getTripHeaderColumn(header.headers, ['Loading Cleaner Expense', 'Cleaner Expense'], 0);
+    const parkingColumn = getTripHeaderColumn(header.headers, ['Parking'], 0);
+    const dieselVolumeColumn = getTripHeaderColumn(header.headers, ['Volume', 'Quantity', 'Litres'], 0);
+    const dieselAmountColumn = getTripHeaderColumn(header.headers, ['Total Value'], 0);
+    const paymentMethodColumn = getTripHeaderColumn(header.headers, ['Payment Method'], 0);
+    const tankFillColumn = getTripHeaderColumn(header.headers, ['Tank Fill'], 0);
+    const odometerColumn = getTripHeaderColumn(header.headers, ['Odometer reading', 'Odometer'], 0);
+    const dieselDateColumn = getTripHeaderColumn(header.headers, ['Date'], 1);
+    const rtoAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 1);
+    const rtoDateColumn = getTripHeaderColumn(header.headers, ['Date'], 2);
+    const unloadTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
+    const unloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Date'], 3);
+    const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
+    const unloadingLocationColumn = getTripHeaderColumn(header.headers, ['Unloading Location'], 0);
+    const unloadingWeightColumn = getTripHeaderColumn(header.headers, ['Unloading Weight'], 0);
+    const unloadingDateColumn = getTripHeaderColumn(header.headers, ['Date'], 4);
+    const fillingOrderColumn = getTripHeaderColumn(header.headers, ['Fillion Oder Loaction', 'Filling Oder Location', 'Filling Order Location'], 0);
+    const unTurnDateColumn = getTripHeaderColumn(header.headers, ['Turn Date'], 0);
+    const unTurnTimeColumn = getTripHeaderColumn(header.headers, ['Turn Time'], 0);
+
+    for (let rowNumber = header.rowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+      const row = worksheet.getRow(rowNumber);
+      const vehicleNumber = String(getTripCellValue(row, vehicleColumn) || '').trim().toUpperCase();
+      if (!vehicleNumber) continue;
+      rows.push({
+        vehicleNumber,
+        advanceAmount: parseTripNumber(getTripCellValue(row, advanceAmountColumn)),
+        advanceDate: parseTripDate(getTripCellValue(row, advanceDateColumn)),
+        loadingLocation: String(getTripCellValue(row, loadingLocationColumn) || '').trim(),
+        loadingDate: parseTripDate(getTripCellValue(row, loadingDateColumn)),
+        loadingWeightTons: parseTripNumber(getTripCellValue(row, loadingWeightColumn)),
+        loadingExpense: parseTripNumber(getTripCellValue(row, loadingExpenseColumn)),
+        parkingExpense: parseTripNumber(getTripCellValue(row, parkingColumn)),
+        dieselVolume: parseTripNumber(getTripCellValue(row, dieselVolumeColumn)),
+        dieselAmount: parseTripNumber(getTripCellValue(row, dieselAmountColumn)),
+        paymentMethod: String(getTripCellValue(row, paymentMethodColumn) || '').trim(),
+        tankFill: String(getTripCellValue(row, tankFillColumn) || '').trim(),
+        odometerKm: parseTripNumber(getTripCellValue(row, odometerColumn)),
+        dieselDate: parseTripDate(getTripCellValue(row, dieselDateColumn)),
+        rtoAmount: parseTripNumber(getTripCellValue(row, rtoAmountColumn)),
+        rtoDate: parseTripDate(getTripCellValue(row, rtoDateColumn)),
+        turnNumber: parseTripNumber(getTripCellValue(row, unloadTurnColumn)),
+        turnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
+        corporation: String(getTripCellValue(row, corporationColumn) || '').trim(),
+        unloadingLocation: String(getTripCellValue(row, unloadingLocationColumn) || '').trim(),
+        unloadingWeightTons: parseTripNumber(getTripCellValue(row, unloadingWeightColumn)),
+        unloadingDate: parseTripDate(getTripCellValue(row, unloadingDateColumn)),
+        fillingOrderLocation: String(getTripCellValue(row, fillingOrderColumn) || '').trim(),
+        unTurnDate: parseTripDateTime(getTripCellValue(row, unTurnDateColumn), getTripCellValue(row, unTurnTimeColumn)),
+      });
+    }
+  });
+  return rows;
+}
 
 function normalizeRouteKmTable(rows) {
   if (!Array.isArray(rows)) throw new Error('routeKmTable must be an array');
@@ -85,18 +326,354 @@ router.loadRouteKmTable = loadRouteKmTable;
 router.persistRouteKmTable = persistRouteKmTable;
 router.buildLocationOptions = buildLocationOptions;
 
+router.post('/detect-trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), tripStatementUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'A trip statement file is required' });
+  const text = await extractStatementText(req.file);
+  const type = detectTripStatementType(req.file.originalname, text);
+  res.json({ type, originalName: req.file.originalname });
+});
+
+router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), tripStatementUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'A trip statement file is required' });
+  const { vehicleId, month } = req.body;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
+    return res.status(400).json({ error: 'A valid month (YYYY-MM) is required' });
+  }
+  if (!isStatementMonthEditable(month)) {
+    return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
+  }
+  if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
+    return res.status(400).json({ error: 'A valid vehicle is required' });
+  }
+
+  const vehicle = await Vehicle.findById(vehicleId).select('_id customer vehicleNumber');
+  if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
+  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(vehicle.customer) !== String(req.user.customer)) {
+    return res.status(403).json({ error: 'The vehicle does not belong to your account' });
+  }
+
+  const extension = path.extname(req.file.originalname).toLowerCase();
+  let format;
+  let contentType;
+  if (extension === '.pdf' && req.file.buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
+    format = 'pdf';
+    contentType = 'application/pdf';
+  } else if (['.xls', '.xlsx'].includes(extension) && getSpreadsheetFormat(req.file.buffer) === extension.slice(1)) {
+    format = extension.slice(1);
+    contentType = format === 'xls' ? XLS_CONTENT_TYPE : XLSX_CONTENT_TYPE;
+  } else if (extension === '.csv') {
+    format = 'csv';
+    contentType = 'text/csv';
+  } else {
+    return res.status(400).json({ error: 'Upload a valid PDF, Excel .xls/.xlsx, or CSV statement' });
+  }
+
+  const fileHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  const existingTripStatement = await TripStatement.findOne({
+    customer: vehicle.customer,
+    vehicle: vehicle._id,
+    month,
+    fileHash,
+  }).select('_id');
+  if (existingTripStatement) {
+    return res.status(409).json({ error: 'This exact statement file has already been uploaded for this customer.' });
+  }
+  const safeName = path.basename(req.file.originalname).replace(/[\\/"]/g, '_');
+  const upload = await TripStatement.create({
+    customer: vehicle.customer,
+    vehicle: vehicle._id,
+    month,
+    originalName: safeName,
+    contentType,
+    fileData: req.file.buffer,
+    fileHash,
+    uploadedBy: req.user.id,
+  });
+  return res.status(201).json({
+    type: 'trip',
+    upload: { _id: upload._id, originalName: upload.originalName },
+  });
+});
+
+router.get('/trip-statements', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), async (req, res) => {
+  const { vehicleId, month } = req.query;
+  if (!mongoose.Types.ObjectId.isValid(vehicleId) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
+    return res.status(400).json({ error: 'A valid vehicle and month are required' });
+  }
+  const vehicle = await Vehicle.findById(vehicleId).select('_id customer');
+  if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
+  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(vehicle.customer) !== String(req.user.customer)) {
+    return res.status(403).json({ error: 'The vehicle does not belong to your account' });
+  }
+  const uploads = await TripStatement.find({
+    vehicle: vehicle._id,
+    month,
+  }).sort({ createdAt: -1, _id: -1 }).select('_id originalName contentType createdAt');
+  res.json({ uploads });
+});
+
+router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.statementId)) {
+    return res.status(400).json({ error: 'Invalid trip statement' });
+  }
+  const statement = await TripStatement.findById(req.params.statementId).select('+fileData');
+  if (!statement) return res.status(404).json({ error: 'Trip statement not found' });
+  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(statement.customer) !== String(req.user.customer)) {
+    return res.status(403).json({ error: 'You do not have permission to use this file' });
+  }
+
+  let workbook;
+  const extension = path.extname(statement.originalName).toLowerCase();
+  try {
+    if (extension === '.csv') {
+      workbook = new ExcelJS.Workbook();
+      await workbook.csv.read(Readable.from([statement.fileData]), {
+        dateFormats: [],
+        parserOptions: { delimiter: ',', ignoreEmpty: true, trim: true },
+      });
+    } else {
+      const format = getSpreadsheetFormat(statement.fileData);
+      if (!format) return res.status(400).json({ error: 'The uploaded trip statement is not a valid Excel file' });
+      workbook = await loadSpreadsheetWorkbook(statement.fileData, format);
+    }
+  } catch (error) {
+    return res.status(400).json({ error: 'The uploaded trip statement workbook could not be read' });
+  }
+
+  const parsedRows = parseTripWorkbookRows(workbook);
+  const uniqueRows = Array.from(new Map(
+    parsedRows
+      .filter((row) => row.vehicleNumber)
+      .map((row) => [row.vehicleNumber, row])
+  ).values());
+  if (uniqueRows.length === 0) {
+    return res.status(400).json({ error: 'No vehicle numbers were found in the uploaded trip statement' });
+  }
+
+  const created = [];
+  const skipped = [];
+  for (const row of uniqueRows) {
+    const vehicleQuery = { vehicleNumber: row.vehicleNumber };
+    if (req.user.role === ROLES.CUSTOMER_ADMIN) vehicleQuery.customer = req.user.customer;
+    const vehicle = await Vehicle.findOne(vehicleQuery);
+    if (!vehicle) {
+      skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle not found' });
+      continue;
+    }
+
+    const existingTrip = await Trip.findOne({
+      vehicle: vehicle._id,
+      tripStatement: statement._id,
+    }).select('_id');
+    if (existingTrip) {
+      skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Trip already created for this statement' });
+      continue;
+    }
+
+    const unfinishedTrip = await Trip.findOne({
+      vehicle: vehicle._id,
+      status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE] },
+    });
+
+    if (unfinishedTrip?.status === TRIP_STATUS.PENDING_CLOSE) {
+      skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle has a trip awaiting close' });
+      continue;
+    }
+
+    const driver = await findCurrentDriverForVehicle(vehicle._id);
+    if (!driver) {
+      skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Driver not assigned' });
+      continue;
+    }
+
+    const dieselEntries = [];
+    if (row.dieselVolume != null && row.dieselVolume > 0) {
+      const amount = row.dieselAmount != null && row.dieselAmount >= 0
+        ? row.dieselAmount
+        : 0;
+      const paymentText = row.paymentMethod.toLowerCase();
+      const paymentMethod = paymentText.includes('cash') ? 'cash' : 'diesel_card';
+      dieselEntries.push({
+        volumeLitres: row.dieselVolume,
+        ratePerLitre: row.dieselVolume > 0 ? amount / row.dieselVolume : 0,
+        amount,
+        paymentMethod,
+        loadingPointTankFill: /yes|y|true|✔|check/.test(row.tankFill.toLowerCase()),
+        ...(row.odometerKm != null ? { odometerKm: row.odometerKm } : {}),
+        filledAt: row.dieselDate || row.loadingDate || new Date(),
+      });
+    }
+
+    const driverAdvances = [];
+    if (row.advanceAmount != null && row.advanceAmount >= 0) {
+      driverAdvances.push({
+        amount: row.advanceAmount,
+        date: row.advanceDate || row.loadingDate || new Date(),
+      });
+    }
+
+    const rtoEntries = [];
+    if (row.rtoAmount != null && row.rtoAmount >= 0) {
+      rtoEntries.push({
+        amount: row.rtoAmount,
+        date: row.rtoDate || row.loadingDate || new Date(),
+      });
+    }
+
+    const tripData = {
+      customer: vehicle.customer,
+      vehicle: vehicle._id,
+      tripStatement: statement._id,
+      tripStatementName: statement.originalName,
+      createdBy: req.user.id,
+      status: TRIP_STATUS.OPEN,
+      ...(row.loadingLocation ? { loadingLocation: row.loadingLocation } : {}),
+      ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
+      ...(row.loadingWeightTons != null ? { loadingWeightTons: row.loadingWeightTons } : {}),
+      ...(row.loadingExpense != null ? { loadingExpense: row.loadingExpense } : {}),
+      ...(row.parkingExpense != null ? { parkingExpense: row.parkingExpense } : {}),
+      ...(row.corporation ? { unloadingCorporation: row.corporation } : {}),
+      ...(row.unloadingLocation ? { unloadingLocation: row.unloadingLocation } : {}),
+      ...(row.unloadingWeightTons != null ? { unloadingWeightTons: row.unloadingWeightTons } : {}),
+      ...(row.unloadingDate ? { unloadingDate: row.unloadingDate } : {}),
+      ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
+      ...(row.turnDate ? { turnDate: row.turnDate } : {}),
+      ...(row.fillingOrderLocation ? { fillingOrderLocation: row.fillingOrderLocation } : {}),
+      ...(row.unTurnDate ? { unTurnDate: row.unTurnDate } : {}),
+      ...(driverAdvances.length ? { driverAdvances } : {}),
+      ...(dieselEntries.length ? { dieselEntries } : {}),
+      ...(rtoEntries.length ? { rtoEntries } : {}),
+    };
+
+    if (unfinishedTrip?.status === TRIP_STATUS.OPEN) {
+      if (row.loadingLocation) unfinishedTrip.loadingLocation = row.loadingLocation;
+      if (row.loadingDate) unfinishedTrip.loadingDate = row.loadingDate;
+      if (row.loadingWeightTons != null) unfinishedTrip.loadingWeightTons = row.loadingWeightTons;
+      if (row.loadingExpense != null) unfinishedTrip.loadingExpense = row.loadingExpense;
+      if (row.parkingExpense != null) unfinishedTrip.parkingExpense = row.parkingExpense;
+      if (row.corporation) unfinishedTrip.unloadingCorporation = row.corporation;
+      if (row.unloadingLocation) unfinishedTrip.unloadingLocation = row.unloadingLocation;
+      if (row.unloadingWeightTons != null) unfinishedTrip.unloadingWeightTons = row.unloadingWeightTons;
+      if (row.unloadingDate) unfinishedTrip.unloadingDate = row.unloadingDate;
+      if (row.turnNumber != null) unfinishedTrip.turnNumber = row.turnNumber;
+      if (row.turnDate) unfinishedTrip.turnDate = row.turnDate;
+      if (row.fillingOrderLocation) unfinishedTrip.fillingOrderLocation = row.fillingOrderLocation;
+      if (row.unTurnDate) unfinishedTrip.unTurnDate = row.unTurnDate;
+      if (!unfinishedTrip.tripStatement) unfinishedTrip.tripStatement = statement._id;
+      if (!unfinishedTrip.tripStatementName) unfinishedTrip.tripStatementName = statement.originalName;
+      if (driverAdvances.length) unfinishedTrip.driverAdvances.push(...driverAdvances);
+      if (dieselEntries.length) unfinishedTrip.dieselEntries.push(...dieselEntries);
+      if (rtoEntries.length) unfinishedTrip.rtoEntries.push(...rtoEntries);
+      await unfinishedTrip.save();
+      created.push({ vehicleNumber: row.vehicleNumber, tripId: String(unfinishedTrip._id), action: 'updated' });
+      continue;
+    }
+
+    const trip = await Trip.create(tripData);
+    created.push({ vehicleNumber: row.vehicleNumber, tripId: String(trip._id), action: 'created' });
+  }
+
+  res.status(created.length ? 201 : 200).json({
+    created,
+    skipped,
+    createdCount: created.length,
+  });
+});
+
+router.get('/trip-statements/:statementId/file', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.statementId)) {
+    return res.status(400).json({ error: 'Invalid trip statement' });
+  }
+  const upload = await TripStatement.findById(req.params.statementId).select('+fileData');
+  if (!upload) return res.status(404).json({ error: 'Trip statement not found' });
+  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(upload.customer) !== String(req.user.customer)) {
+    return res.status(403).json({ error: 'You do not have permission to access this file' });
+  }
+  res.setHeader('Content-Type', upload.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${upload.originalName.replace(/[\\"]/g, '_')}"`);
+  res.send(upload.fileData);
+});
+
+router.delete('/trip-statements/:statementId', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.statementId)) {
+    return res.status(400).json({ error: 'Invalid trip statement' });
+  }
+  const upload = await TripStatement.findById(req.params.statementId).select('_id customer');
+  if (!upload) return res.status(404).json({ error: 'Trip statement not found' });
+  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(upload.customer) !== String(req.user.customer)) {
+    return res.status(403).json({ error: 'You do not have permission to delete this file' });
+  }
+  await TripStatement.deleteOne({ _id: upload._id });
+  res.json({ message: 'Trip statement deleted successfully.', deletedId: String(upload._id) });
+});
+
 // Public-ish (still requires login) so both the website and mobile app pull
 // dropdown options from one place instead of hardcoding them per-client.
 router.get('/', (req, res) => {
   const routeKmTable = loadRouteKmTable();
   const { loadingLocations, unloadingLocations } = buildLocationOptions(routeKmTable);
+  const verificationSamples = settings.getVerificationSampleExcel();
   res.json({
     loadingLocations,
     unloadingLocations,
     routeKmTable,
     mobileAppUrl: settings.getMobileAppUrl(),
     shortageRates: settings.getShortageRates(),
+    verificationSamples: verificationSamples.map((sample) => ({
+      id: sample.id,
+      originalName: sample.originalName,
+    })),
   });
+});
+
+router.get('/verification-sample', async (req, res) => {
+  const uploaded = settings.getVerificationSampleExcel();
+  if (uploaded.length > 0) {
+    const sample = uploaded[uploaded.length - 1];
+    res.setHeader('Content-Disposition', `attachment; filename="${sample.originalName || 'verification-sample.xlsx'}"`);
+    res.setHeader('Content-Type', sample.contentType || XLSX_CONTENT_TYPE);
+    return res.send(Buffer.from(sample.data, 'base64'));
+  }
+
+  const buffer = await buildDefaultVerificationSample();
+  res.setHeader('Content-Disposition', 'attachment; filename="verification-sample.xlsx"');
+  res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+  res.send(buffer);
+});
+
+router.get('/verification-sample/:sampleId', (req, res) => {
+  const sample = settings.getVerificationSampleExcel().find((entry) => entry.id === req.params.sampleId);
+  if (!sample?.data) return res.status(404).json({ error: 'Sample Excel file not found' });
+  res.setHeader('Content-Disposition', `attachment; filename="${sample.originalName || 'verification-sample.xlsx'}"`);
+  res.setHeader('Content-Type', sample.contentType || XLSX_CONTENT_TYPE);
+  res.send(Buffer.from(sample.data, 'base64'));
+});
+
+router.post('/verification-sample', requireRole(ROLES.SUPER_ADMIN), sampleUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'An Excel .xls or .xlsx sample file is required' });
+  const extension = path.extname(req.file.originalname).toLowerCase();
+  const format = getSpreadsheetFormat(req.file.buffer);
+  if (!format || format !== extension.slice(1)) {
+    return res.status(400).json({ error: 'Upload a valid Excel .xls or .xlsx file' });
+  }
+
+  const originalName = path.basename(req.file.originalname).replace(/[^\w.\- ()]/g, '_');
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const sample = {
+    id,
+    originalName,
+    contentType: format === 'xls' ? XLS_CONTENT_TYPE : XLSX_CONTENT_TYPE,
+    data: req.file.buffer.toString('base64'),
+  };
+  await settings.saveVerificationSampleExcel(sample);
+  res.json({ message: 'Sample Excel uploaded successfully.', id, originalName });
+});
+
+router.delete('/verification-sample/:sampleId', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
+  const existing = settings.getVerificationSampleExcel().find((sample) => sample.id === req.params.sampleId);
+  if (!existing) return res.status(404).json({ error: 'Sample Excel file not found' });
+  await settings.deleteVerificationSampleExcel(req.params.sampleId);
+  res.json({ message: 'Sample Excel deleted successfully.', deletedId: req.params.sampleId });
 });
 
 router.put('/route-km', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
@@ -128,5 +705,7 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
     res.status(400).json({ error: err.message || 'Failed to update shortage rates' });
   }
 });
+
+router.parseTripWorkbookRows = parseTripWorkbookRows;
 
 module.exports = router;

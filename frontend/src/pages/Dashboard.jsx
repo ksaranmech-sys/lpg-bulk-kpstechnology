@@ -183,7 +183,7 @@ export default function Dashboard() {
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
         <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 9998 }}>
-          <VerificationCombinedSection vehicles={vehicles} loading={loading} />
+          <VerificationCombinedSection vehicles={vehicles} loading={loading} user={user} />
         </div>
       )}
     </Layout>

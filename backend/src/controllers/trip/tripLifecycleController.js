@@ -32,7 +32,14 @@ const {
 // body: { loadingLocation, loadingExpense, driverAdvances: [{amount,date}] }
 async function createTrip(req, res) {
   const { vehicleId } = req.params;
-  const { loadingLocation, loadingExpense, driverAdvances, startOdometerKm: rawStartOdometerKm } = req.body;
+  const {
+    loadingLocation,
+    loadingExpense,
+    driverAdvances,
+    tripStatementId,
+    tripStatementName,
+    startOdometerKm: rawStartOdometerKm,
+  } = req.body;
   const startOdometerKm = rawStartOdometerKm == null || rawStartOdometerKm === ''
     ? null
     : Number(rawStartOdometerKm);
@@ -92,6 +99,8 @@ async function createTrip(req, res) {
     trip = await Trip.create({
       customer: vehicle.customer,
       vehicle: vehicle._id,
+      ...(tripStatementId ? { tripStatement: tripStatementId } : {}),
+      ...(tripStatementName ? { tripStatementName: String(tripStatementName).slice(0, 255) } : {}),
       ...(startOdometerKm != null ? { startOdometerKm } : {}),
       ...(loadingLocation ? { loadingLocation: loadingLocation.trim() } : {}),
       loadingExpense: loadingExpense || 0,

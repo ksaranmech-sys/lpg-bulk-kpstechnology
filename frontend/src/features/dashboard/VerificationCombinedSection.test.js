@@ -9,6 +9,23 @@ jest.mock('../../api/api', () => ({
   listVerificationArchives: jest.fn(),
   generateVerificationArchive: jest.fn(),
   downloadVerificationArchiveFile: jest.fn(),
+  downloadVerificationSample: jest.fn(),
+  uploadVerificationSample: jest.fn(),
+  deleteVerificationSample: jest.fn(),
+  createDieselVerification: jest.fn(),
+  createAdvanceVerification: jest.fn(),
+  createTollChargeUpload: jest.fn(),
+  detectTripStatement: jest.fn(),
+  uploadTripStatement: jest.fn(),
+  listTripStatements: jest.fn(),
+  downloadTripStatement: jest.fn(),
+  deleteTripStatement: jest.fn(),
+  createTrip: jest.fn(),
+  createTripsFromTripStatement: jest.fn(),
+  listDieselVerifications: jest.fn(),
+  listAdvanceVerifications: jest.fn(),
+  listTollChargeUploads: jest.fn(),
+  getMeta: jest.fn(),
 }));
 
 jest.mock('../../components/SearchableVehicleSelect', () => {
@@ -59,6 +76,44 @@ jest.mock('./TollChargeCalculationSection', () => {
 beforeEach(() => {
   jest.clearAllMocks();
   api.listVerificationArchives.mockResolvedValue({ data: { archives: [] } });
+  api.downloadVerificationSample.mockResolvedValue({
+    data: new Blob(['excel'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    headers: { 'content-disposition': 'attachment; filename="verification-sample.xlsx"' },
+  });
+  api.uploadVerificationSample.mockResolvedValue({
+    data: { message: 'Sample Excel uploaded successfully.', id: 'sample-1', originalName: 'verification-sample.xlsx' },
+  });
+  api.deleteVerificationSample.mockResolvedValue({
+    data: { message: 'Sample Excel deleted successfully.', deletedId: 'sample-1' },
+  });
+  api.getMeta.mockResolvedValue({
+    data: { verificationSamples: [] },
+  });
+  api.detectTripStatement.mockResolvedValue({ data: { type: 'diesel' } });
+  api.uploadTripStatement.mockResolvedValue({ data: { type: 'advance', upload: { _id: 'advance-1' } } });
+  api.listTripStatements.mockResolvedValue({
+    data: { uploads: [{ _id: 'trip-1', originalName: 'KPSTechnology-trips.xlsx' }] },
+  });
+  api.deleteTripStatement.mockResolvedValue({
+    data: { message: 'Trip statement deleted successfully.', deletedId: 'trip-1' },
+  });
+  api.createTrip.mockResolvedValue({
+    data: { trip: { _id: 'trip-created-1' } },
+  });
+  api.createTripsFromTripStatement.mockResolvedValue({
+    data: {
+      created: [
+        { vehicleNumber: 'KA01AH6269', tripId: 'trip-created-1', action: 'updated' },
+        { vehicleNumber: 'TN28BL6304', tripId: 'trip-created-2', action: 'created' },
+      ],
+      skipped: [],
+      createdCount: 2,
+    },
+  });
+  api.createDieselVerification.mockResolvedValue({ data: { upload: { _id: 'diesel-1', originalName: 'diesel.xlsx' } } });
+  api.listDieselVerifications.mockResolvedValue({ data: { uploads: [] } });
+  api.listAdvanceVerifications.mockResolvedValue({ data: { uploads: [] } });
+  api.listTollChargeUploads.mockResolvedValue({ data: { uploads: [] } });
 });
 
 test('restores the selected vehicle and offers the current month and the three latest completed months', async () => {
@@ -109,6 +164,125 @@ test('restores the selected vehicle and offers the current month and the three l
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('offers sample download and super admins can upload an Excel sample', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  api.getMeta.mockResolvedValue({
+    data: {
+      verificationSamples: [
+        { id: 'sample-1', originalName: 'Driver-Diesel-sample.xlsx' },
+        { id: 'sample-2', originalName: 'Advance-sample.xlsx' },
+      ],
+    },
+  });
+  const vehicles = [
+    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
+  ];
+  const createObjectURL = URL.createObjectURL;
+  const anchorClick = HTMLAnchorElement.prototype.click;
+  const timeout = window.setTimeout;
+  URL.createObjectURL = jest.fn(() => 'blob:sample');
+  HTMLAnchorElement.prototype.click = jest.fn();
+  window.setTimeout = jest.fn();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <VerificationCombinedSection vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+    ));
+    expect(container.textContent).toContain('Upload sample');
+    expect(container.querySelector('#trip-statement-upload')).not.toBeNull();
+    expect(container.textContent).toContain('Upload');
+    expect(container.textContent).toContain('Create trip');
+    expect(container.textContent).toContain('Uploaded trip statements');
+    expect(container.textContent).toContain('KPSTechnology-trips.xlsx');
+    expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'Delete')).toBe(true);
+    expect(container.querySelector('#uploaded-sample-file')).not.toBeNull();
+    const uploadedSampleOptions = Array.from(container.querySelector('#uploaded-sample-file').options)
+      .map((option) => option.textContent);
+    expect(uploadedSampleOptions).toContain('Driver-Diesel-sample.xlsx');
+    expect(uploadedSampleOptions).toContain('Advance-sample.xlsx');
+
+    expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'Download sample')).toBe(false);
+
+    const fileInput = container.querySelector('#verification-sample-file');
+    const file1 = new File(['excel'], 'custom-sample.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const file2 = new File(['excel'], 'advance-sample.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    api.uploadVerificationSample.mockImplementation(async (file) => ({
+      data: {
+        message: 'Sample Excel uploaded successfully.',
+        id: `sample-${file.name}`,
+        originalName: file.name,
+      },
+    }));
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [file1, file2] });
+    await act(async () => fileInput.dispatchEvent(new Event('change', { bubbles: true })));
+    const sampleForm = fileInput.closest('form');
+    await act(async () => sampleForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file1);
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file2);
+    expect(container.textContent).toContain('2 sample Excel files uploaded successfully.');
+
+    api.getMeta.mockResolvedValue({
+      data: { verificationSamples: [{ id: 'sample-2', originalName: 'Advance-sample.xlsx' }] },
+    });
+    const deleteButton = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Delete');
+    await act(async () => deleteButton.click());
+
+    expect(api.deleteVerificationSample).toHaveBeenCalled();
+    expect(container.textContent).toContain('deleted successfully');
+  } finally {
+    await act(async () => root.unmount());
+    URL.createObjectURL = createObjectURL;
+    HTMLAnchorElement.prototype.click = anchorClick;
+    window.setTimeout = timeout;
+    delete window.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
+test('uploads a trip statement without parsing it', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  const vehicles = [
+    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
+  ];
+  api.uploadTripStatement.mockResolvedValue({
+    data: { type: 'trip', upload: { _id: 'trip-1', originalName: 'advance.xlsx' } },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <VerificationCombinedSection vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+    ));
+    const fileInput = container.querySelector('#trip-statement-upload');
+    const file = new File(['excel'], 'advance.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+    await act(async () => fileInput.dispatchEvent(new Event('change', { bubbles: true })));
+    const form = fileInput.closest('form');
+    await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+    expect(api.uploadTripStatement).toHaveBeenCalledWith(
+      { vehicleId: 'vehicle-1', month: expect.any(String) },
+      expect.any(File)
+    );
+    expect(container.textContent).toContain('Trip statement uploaded successfully.');
+  } finally {
+    await act(async () => root.unmount());
+    delete window.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
 test('saves a selected month PDF for the customer and downloads the archived file', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
@@ -132,7 +306,9 @@ test('saves a selected month PDF for the customer and downloads the archived fil
     await act(async () => root.render(<VerificationCombinedSection vehicles={vehicles} loading={false} />));
     const selectedMonth = container.querySelector('#verification-month').options[1].value;
     await act(async () => changeSelectValue(container.querySelector('#verification-month'), selectedMonth));
-    await act(async () => container.querySelector('button').click());
+    const printButton = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Print / Save PDF');
+    await act(async () => printButton.click());
 
     expect(api.generateVerificationArchive).toHaveBeenCalledWith({
       customerId: 'customer-1',

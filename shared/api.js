@@ -104,6 +104,23 @@ export function createEndpoints(api) {
       api.put('/meta/route-km', rowId && row ? { rowId, row } : { routeKmTable }),
     updateMobileAppUrl: (mobileAppUrl) => api.put('/meta/mobile-app-url', { mobileAppUrl }),
     updateShortageRates: (shortageRates) => api.put('/meta/shortage-rates', { shortageRates }),
+    downloadVerificationSample: (sampleId) =>
+      api.get(sampleId ? `/meta/verification-sample/${sampleId}` : '/meta/verification-sample', { responseType: 'blob' }),
+    uploadVerificationSample: (file) =>
+      api.post('/meta/verification-sample', buildFormData({}, file, 'file'), multipart),
+    deleteVerificationSample: (sampleId) =>
+      api.delete(`/meta/verification-sample/${sampleId}`),
+    detectTripStatement: (file) =>
+      api.post('/meta/detect-trip-statement', buildFormData({}, file, 'file'), multipart),
+    uploadTripStatement: (data, file) =>
+      api.post('/meta/trip-statement', buildFormData(data, file, 'file'), multipart),
+    listTripStatements: (params) => api.get('/meta/trip-statements', { params }),
+    downloadTripStatement: (statementId) =>
+      api.get(`/meta/trip-statements/${statementId}/file`, { responseType: 'blob' }),
+    deleteTripStatement: (statementId) =>
+      api.delete(`/meta/trip-statements/${statementId}`),
+    createTripsFromTripStatement: (statementId) =>
+      api.post(`/meta/trip-statements/${statementId}/create-trips`, {}),
 
     // ---- Average diesel price table (super admin) ----
     getDieselPriceTable: () => api.get('/diesel-prices'),

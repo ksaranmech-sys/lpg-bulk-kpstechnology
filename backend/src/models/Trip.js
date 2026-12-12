@@ -88,6 +88,8 @@ const tripSchema = new mongoose.Schema(
     // No separate single-field index here - the {vehicle:1, createdAt:1} and partial unique
     // indexes below already cover vehicle-scoped lookups (avoids a duplicate-index warning).
     vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', required: true },
+    tripStatement: { type: mongoose.Schema.Types.ObjectId, ref: 'TripStatement', default: null, index: true },
+    tripStatementName: { type: String, trim: true, maxlength: 255, default: '' },
     startOdometerKm: { type: Number, min: 0, default: null },
 
     driverAdvances: { type: [advanceSchema], default: [] },
