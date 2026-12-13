@@ -10,7 +10,7 @@ export default function TurnDetailsSummary({ trip, meta, onEdit }) {
     : Number.isFinite(Number(trip.manualKmReturn)) && Number(trip.manualKmReturn) >= 0
       ? Number(trip.manualKmReturn)
       : null;
-  const returnKm = defaultReturnKm ?? manualReturnKm;
+  const returnKm = defaultReturnKm != null ? defaultReturnKm * 2 : manualReturnKm;
   return (
     <div className="card">
       <h3 className="section-title">Load Turn Added</h3>
@@ -24,7 +24,7 @@ export default function TurnDetailsSummary({ trip, meta, onEdit }) {
           {returnKm != null && (
             <span style={chip}>
               <span style={{ color: '#64748b' }}>
-                {defaultReturnKm != null ? 'Trip KM Return' : 'Manual KM Return'} (One Way)
+                {defaultReturnKm != null ? 'Trip KM Return (Two Way)' : 'Manual KM Return (One Way)'}
               </span>{' '}
               <strong>{returnKm} km</strong>
             </span>

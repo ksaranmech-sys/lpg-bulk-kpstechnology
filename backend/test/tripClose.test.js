@@ -1216,6 +1216,45 @@ test('meta route table normalizes and sorts rows by corporation and unloading lo
   assert.equal(rows[2].corporation, 'Zeta');
 });
 
+test('meta route table upload round-trips the exported sheet and rejects invalid rows', async () => {
+  const ExcelJS = require('exceljs');
+  const rows = [
+    { loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 620 },
+    { loadingLocation: 'AEGIS', unloadingLocation: 'Belgaum', corporation: 'KPS', km: 60 },
+  ];
+  const loadBuffer = async (buffer) => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    return workbook;
+  };
+
+  const exported = await metaRoutes.buildRouteKmWorkbook(rows);
+  const parsed = metaRoutes.parseRouteKmWorkbook(await loadBuffer(exported));
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.rows.map(({ loadingLocation, unloadingLocation, corporation, km }) => ({ loadingLocation, unloadingLocation, corporation, km })), [
+    { loadingLocation: 'AEGIS', unloadingLocation: 'Belgaum', corporation: 'KPS', km: 60 },
+    { loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 620 },
+  ]);
+
+  const badWorkbook = new ExcelJS.Workbook();
+  const sheet = badWorkbook.addWorksheet('KM Table');
+  sheet.addRow(['Loading Location', 'Unloading Location', 'Corporation', 'KM']);
+  sheet.addRow(['MRPL', 'Trichy', 'KPS', 'abc']);
+  sheet.addRow(['MRPL', '', 'KPS', 100]);
+  const invalid = metaRoutes.parseRouteKmWorkbook(badWorkbook);
+  assert.deepEqual(invalid.rows, []);
+  assert.deepEqual(invalid.errors.map((error) => error.row), [2, 3]);
+});
+
+test('meta route table upload reports a missing header row', () => {
+  const ExcelJS = require('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet('Sheet1').addRow(['Route', 'Distance']);
+  const result = metaRoutes.parseRouteKmWorkbook(workbook);
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.errors.length, 1);
+});
+
 test('meta route table updates a single row by id', () => {
   const rows = [
     { id: 'row-1', loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 50 },

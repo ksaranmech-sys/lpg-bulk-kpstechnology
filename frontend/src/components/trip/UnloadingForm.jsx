@@ -30,18 +30,12 @@ function findRouteKm(routeKmTable, loadingLocation, unloadingLocation, corporati
   return Number.isFinite(km) && km >= 0 ? km : null;
 }
 
-function roundTripToOneWayKm(value) {
-  if (value == null || value === '') return null;
-  const km = Number(value);
-  return Number.isFinite(km) && km >= 0 ? km / 2 : null;
-}
-
 export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOptions, onSaved }) {
   const [unloadingLocation, setLoc] = useState(trip.unloadingLocation || '');
   const [unloadingWeightTons, setWeightTons] = useState(trip.unloadingWeightTons != null ? String(trip.unloadingWeightTons) : '');
   const [unloadingDate, setDate] = useState(trip.unloadingDate ? new Date(trip.unloadingDate).toISOString().slice(0, 10) : '');
   const [tripKm, setTripKm] = useState(
-    roundTripToOneWayKm(trip.tripKmOverride ?? trip.corpKm)?.toString() || ''
+    (trip.tripKmOverride ?? trip.corpKm)?.toString() || ''
   );
   const [tripKmEdited, setTripKmEdited] = useState(false);
   const [manualKm, setManualKm] = useState(trip.manualKm != null ? String(trip.manualKm) : '');
@@ -85,10 +79,10 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     corporationForRoute
   );
   const defaultTripKm = tableTripKm != null
-    ? tableTripKm / 2
+    ? tableTripKm
     : String(unloadingLocation || '').trim() === String(trip.unloadingLocation || '').trim()
-      && roundTripToOneWayKm(trip.corpKm) != null
-      ? roundTripToOneWayKm(trip.corpKm)
+      && trip.corpKm != null
+      ? Number(trip.corpKm)
       : null;
   const tripKmInputVisible = Boolean(String(unloadingLocation || '').trim());
 
@@ -112,15 +106,13 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     setLoc(nextLocation);
     setTripKmEdited(false);
     if (String(nextLocation || '').trim() === String(trip.unloadingLocation || '').trim()) {
-      const savedTripKm = roundTripToOneWayKm(
-        trip.tripKmOverride
-          ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute)
-          ?? trip.corpKm
-      );
+      const savedTripKm = trip.tripKmOverride
+        ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute)
+        ?? trip.corpKm;
       setTripKm(savedTripKm == null ? '' : String(savedTripKm));
     } else {
       const nextDefaultKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute);
-      setTripKm(nextDefaultKm == null ? '' : String(nextDefaultKm / 2));
+      setTripKm(nextDefaultKm == null ? '' : String(nextDefaultKm));
     }
   }
 
@@ -151,7 +143,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
       const nextTripKmOverride = tripKmInputVisible
         ? numericTripKm == null || (defaultTripKm != null && numericTripKm === defaultTripKm)
           ? null
-          : numericTripKm * 2
+          : numericTripKm
         : String(unloadingLocation || '').trim() !== String(trip.unloadingLocation || '').trim()
           ? null
           : undefined;
@@ -229,7 +221,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
         )}
         {tripKmInputVisible && (
           <div className="field" style={{ margin: 0 }}>
-            <label>Trip KM (One Way)</label>
+            <label>Trip KM (Two Way)</label>
             <input
               type="number"
               min="0"
@@ -239,7 +231,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
                 setTripKm(e.target.value);
                 setTripKmEdited(true);
               }}
-              title="One-way Trip KM; saved as a round-trip value for driver salary KM"
+              title="Two-way (round trip) Trip KM; used for driver salary KM"
             />
             {defaultTripKm == null && <small>No matching route KM default</small>}
           </div>

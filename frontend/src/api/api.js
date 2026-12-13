@@ -59,7 +59,7 @@ export const updateVehicleExpense = async (expenseId, data, file) => client.upda
 
 export const {
   login, logout, getMe, changePassword, setRecoveryContact, forgotPassword, resetPasswordWithToken,
-  getMeta, updateRouteKmTable, updateMobileAppUrl, updateShortageRates,
+  getMeta, updateRouteKmTable, downloadRouteKmTable, uploadRouteKmTable, updateMobileAppUrl, updateShortageRates,
   downloadVerificationSample, uploadVerificationSample, deleteVerificationSample, detectTripStatement,
   uploadTripStatement, listTripStatements, downloadTripStatement, deleteTripStatement, createTripsFromTripStatement,
   getDieselPriceTable, updateDieselPriceTable, syncDieselPriceTable,

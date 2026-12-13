@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import TurnDetailsSummary from './TurnDetailsSummary';
 
-test('shows one-way KM from Load Turn to the normal unloading location', async () => {
+test('shows two-way KM from Load Turn to the normal unloading location', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -25,7 +25,7 @@ test('shows one-way KM from Load Turn to the normal unloading location', async (
   ));
 
   expect(container.textContent).toMatch(/\d{2}\/\d{2}\/2026, \d{1,2}:\d{2}/);
-  expect(container.textContent).toContain('Trip KM Return (One Way) 396 km');
+  expect(container.textContent).toContain('Trip KM Return (Two Way) 792 km');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
@@ -56,7 +56,7 @@ test('uses the normal unloading location for Load Turn KM on diverted trips', as
     />
   ));
 
-  expect(container.textContent).toContain('Trip KM Return (One Way) 155 km');
+  expect(container.textContent).toContain('Trip KM Return (Two Way) 310 km');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;

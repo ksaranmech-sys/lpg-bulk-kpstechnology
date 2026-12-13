@@ -78,8 +78,8 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
           <div className="field" style={{ margin: 0 }}>
             {defaultReturnKm != null ? (
               <>
-                <label>Trip KM Return (One Way)</label>
-                <input type="number" value={defaultReturnKm} readOnly />
+                <label>Trip KM Return (Two Way)</label>
+                <input type="number" value={defaultReturnKm * 2} readOnly />
               </>
             ) : (
               <>

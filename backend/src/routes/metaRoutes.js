@@ -285,6 +285,84 @@ async function persistRouteKmTable(rows) {
   return settings.saveRouteKmTable(normalizeRouteKmTable(rows || []));
 }
 
+const ROUTE_KM_COLUMNS = [
+  { key: 'loadingLocation', header: 'Loading Location', width: 28 },
+  { key: 'unloadingLocation', header: 'Unloading Location', width: 28 },
+  { key: 'corporation', header: 'Corporation', width: 16 },
+  { key: 'km', header: 'KM', width: 10 },
+];
+
+async function buildRouteKmWorkbook(rows) {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('KM Table');
+  worksheet.columns = ROUTE_KM_COLUMNS.map(({ key, header, width }) => ({ key, header, width }));
+  worksheet.getRow(1).font = { bold: true };
+  worksheet.addRows(rows.map((row) => ({
+    loadingLocation: row.loadingLocation,
+    unloadingLocation: row.unloadingLocation,
+    corporation: row.corporation,
+    km: row.km,
+  })));
+  return workbook.xlsx.writeBuffer();
+}
+
+// Unlike parseTripNumber, this rejects text such as "abc" (returns NaN) instead of turning it into 0.
+function parseRouteKmNumber(value) {
+  if (value == null || value === '') return null;
+  const raw = typeof value === 'object' && value.result != null ? value.result : value;
+  const text = String(raw).replace(/,/g, '').trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : NaN;
+}
+
+// Reads the first sheet. The header row is searched in the first 10 rows; every non-blank row after it
+// must have all four values, otherwise it is reported so the upload can be rejected as a whole.
+function parseRouteKmWorkbook(workbook) {
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return { rows: [], errors: [{ row: 1, message: 'The workbook has no sheets' }] };
+
+  let columns = null;
+  let headerRowNumber = 0;
+  for (let rowNumber = 1; rowNumber <= Math.min(worksheet.rowCount, 10) && !columns; rowNumber += 1) {
+    const row = worksheet.getRow(rowNumber);
+    const found = {};
+    for (let col = 1; col <= row.cellCount; col += 1) {
+      const headerKey = normalizeTripHeader(getTripCellValue(row, col));
+      const column = ROUTE_KM_COLUMNS.find((entry) => normalizeTripHeader(entry.header) === headerKey);
+      if (column) found[column.key] = col;
+    }
+    if (Object.keys(found).length === ROUTE_KM_COLUMNS.length) {
+      columns = found;
+      headerRowNumber = rowNumber;
+    }
+  }
+  if (!columns) {
+    return { rows: [], errors: [{ row: 1, message: 'Header row must contain Loading Location, Unloading Location, Corporation and KM' }] };
+  }
+
+  const rows = [];
+  const errors = [];
+  for (let rowNumber = headerRowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+    const row = worksheet.getRow(rowNumber);
+    const text = (key) => String(getTripCellValue(row, columns[key]) ?? '').trim();
+    const values = {
+      loadingLocation: text('loadingLocation'),
+      unloadingLocation: text('unloadingLocation'),
+      corporation: text('corporation'),
+      km: parseRouteKmNumber(getTripCellValue(row, columns.km)),
+    };
+    if (!values.loadingLocation && !values.unloadingLocation && !values.corporation && values.km == null) continue;
+
+    if (!values.loadingLocation || !values.unloadingLocation || !values.corporation || !Number.isFinite(values.km) || values.km < 0) {
+      errors.push({ row: rowNumber, message: 'Loading Location, Unloading Location, Corporation and a KM of 0 or more are required' });
+    } else {
+      rows.push(values);
+    }
+  }
+  return { rows: normalizeRouteKmTable(rows), errors };
+}
+
 function buildLocationOptions(rows = loadRouteKmTable()) {
   const tableRows = Array.isArray(rows) ? rows : [];
   const sortLocations = (locations) => Array.from(new Set(locations.filter(Boolean)))
@@ -716,6 +794,34 @@ router.put('/route-km', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
   }
 });
 
+router.get('/route-km/export', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
+  const buffer = await buildRouteKmWorkbook(loadRouteKmTable());
+  res.setHeader('Content-Disposition', 'attachment; filename="route-km-table.xlsx"');
+  res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+  res.send(buffer);
+});
+
+// Replaces the whole table with the uploaded sheet. Invalid files are rejected without changing anything.
+router.post('/route-km/import', requireRole(ROLES.SUPER_ADMIN), sampleUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'An Excel .xls or .xlsx file is required' });
+  const format = getSpreadsheetFormat(req.file.buffer);
+  if (!format) return res.status(400).json({ error: 'Upload a valid Excel .xls or .xlsx file' });
+
+  try {
+    const workbook = await loadSpreadsheetWorkbook(req.file.buffer, format);
+    const { rows, errors } = parseRouteKmWorkbook(workbook);
+    if (errors.length) {
+      return res.status(400).json({ error: `${errors.length} invalid row(s) found. Nothing was imported.`, errors: errors.slice(0, 20) });
+    }
+    if (!rows.length) return res.status(400).json({ error: 'No route rows found in the file. Nothing was imported.' });
+
+    const routeKmTable = await persistRouteKmTable(rows);
+    res.json({ message: `${routeKmTable.length} route(s) imported.`, routeKmTable });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to import route km table' });
+  }
+});
+
 // Where the "Get the mobile app" QR code on the super admin dashboard points (APK or store link).
 router.put('/mobile-app-url', requireRole(ROLES.SUPER_ADMIN), rules.mobileAppUrl, async (req, res) => {
   const mobileAppUrl = await settings.saveMobileAppUrl(req.body.mobileAppUrl || '');
@@ -732,5 +838,7 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 });
 
 router.parseTripWorkbookRows = parseTripWorkbookRows;
+router.buildRouteKmWorkbook = buildRouteKmWorkbook;
+router.parseRouteKmWorkbook = parseRouteKmWorkbook;
 
 module.exports = router;

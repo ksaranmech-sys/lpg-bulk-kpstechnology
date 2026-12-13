@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
 
@@ -14,6 +14,8 @@ export default function RouteKmTable({ user }) {
   const [routeKmHasChanges, setRouteKmHasChanges] = useState(false);
   const [selectedRouteKmRows, setSelectedRouteKmRows] = useState([]);
   const [routeKmEditMode, setRouteKmEditMode] = useState(false);
+  const [routeKmExcelBusy, setRouteKmExcelBusy] = useState(false);
+  const routeKmFileInput = useRef(null);
 
   useEffect(() => {
     if (user?.role !== 'super_admin') {
@@ -55,6 +57,45 @@ export default function RouteKmTable({ user }) {
       setRouteKmError(err.response?.data?.error || 'Failed to save route table');
     } finally {
       setRouteKmSaving(false);
+    }
+  }
+
+  async function downloadRouteKmExcel() {
+    setRouteKmError('');
+    try {
+      const response = await api.downloadRouteKmTable();
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'route-km-table.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setRouteKmError('Failed to download the KM table');
+    }
+  }
+
+  async function uploadRouteKmExcel(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!window.confirm('Replace the whole KM table with the rows in this file? Unsaved changes on screen will be lost.')) return;
+
+    setRouteKmError('');
+    setRouteKmExcelBusy(true);
+    try {
+      const res = await api.uploadRouteKmTable(file);
+      setRouteKmTable(res.data.routeKmTable || []);
+      setRouteKmHasChanges(false);
+      setSelectedRouteKmRows([]);
+      setRouteKmEditMode(false);
+    } catch (err) {
+      const details = (err.response?.data?.errors || []).map((item) => `Row ${item.row}: ${item.message}.`);
+      setRouteKmError([err.response?.data?.error || 'Failed to upload the KM table', ...details].join(' '));
+    } finally {
+      setRouteKmExcelBusy(false);
     }
   }
 
@@ -206,9 +247,30 @@ export default function RouteKmTable({ user }) {
       </div>
       {routeKmError && <p className="error-text" style={{ marginTop: 12 }}>{routeKmError}</p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
-        <button type="button" className="btn secondary" onClick={addRouteKmRow}>
-          Add route
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn secondary" onClick={addRouteKmRow}>
+            Add route
+          </button>
+          <button type="button" className="btn secondary" onClick={downloadRouteKmExcel}>
+            Download Excel
+          </button>
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={routeKmExcelBusy}
+            onClick={() => routeKmFileInput.current?.click()}
+          >
+            {routeKmExcelBusy ? 'Uploading...' : 'Upload Excel'}
+          </button>
+          <input
+            ref={routeKmFileInput}
+            type="file"
+            accept=".xls,.xlsx"
+            onChange={uploadRouteKmExcel}
+            aria-label="Upload KM table Excel file"
+            style={{ display: 'none' }}
+          />
+        </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"

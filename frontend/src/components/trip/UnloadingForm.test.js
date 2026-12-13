@@ -110,9 +110,9 @@ test('shows the default route KM, lets it be edited, and saves the salary overri
 
   const form = container.querySelector('form');
   const tripKmField = Array.from(form.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (One Way)');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (Two Way)');
   const tripKmInput = tripKmField.querySelector('input');
-  expect(tripKmInput.value).toBe('440');
+  expect(tripKmInput.value).toBe('880');
   expect(tripKmField.textContent).not.toContain('Default:');
 
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -127,7 +127,7 @@ test('shows the default route KM, lets it be edited, and saves the salary overri
 
   expect(api.setUnloading).toHaveBeenCalledWith(
     'trip-1',
-    expect.objectContaining({ tripKmOverride: 920 })
+    expect.objectContaining({ tripKmOverride: 460 })
   );
   expect(onSaved).toHaveBeenCalledTimes(1);
 
@@ -135,7 +135,7 @@ test('shows the default route KM, lets it be edited, and saves the salary overri
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test('displays a saved round-trip salary override as one-way Trip KM', async () => {
+test('displays a saved round-trip salary override as two-way Trip KM', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -168,8 +168,8 @@ test('displays a saved round-trip salary override as one-way Trip KM', async () 
   });
 
   const tripKmField = Array.from(container.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (One Way)');
-  expect(tripKmField.querySelector('input').value).toBe('396');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (Two Way)');
+  expect(tripKmField.querySelector('input').value).toBe('792');
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
@@ -201,7 +201,7 @@ test('keeps the Trip KM field visible when no default route KM matches', async (
   });
 
   const tripKmField = Array.from(container.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (One Way)');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (Two Way)');
   expect(tripKmField).toBeTruthy();
   expect(tripKmField.querySelector('input').value).toBe('');
   expect(tripKmField.textContent).toContain('No matching route KM default');
@@ -254,7 +254,7 @@ test('shows the KM-table value for the divert leg without per-trip manual entry'
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test('displays saved Trip KM and manual divert KM as one-way values in the summary', async () => {
+test('displays saved Trip KM as two-way and manual divert KM as one-way in the summary', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -273,7 +273,7 @@ test('displays saved Trip KM and manual divert KM as one-way values in the summa
     />
   ));
 
-  expect(container.textContent).toContain('Trip KM (One Way) 396 km');
+  expect(container.textContent).toContain('Trip KM (Two Way) 792 km');
   expect(container.textContent).toContain('Manual KM Divert (One Way) 200 km');
 
   await act(async () => root.unmount());

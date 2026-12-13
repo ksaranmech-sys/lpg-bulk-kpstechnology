@@ -43,8 +43,8 @@ test('Load Turn accepts date and time in 15-minute slots and saves the timestamp
   ));
 
   const returnKmField = Array.from(container.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Return (One Way)');
-  expect(returnKmField.querySelector('input').value).toBe('396');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Return (Two Way)');
+  expect(returnKmField.querySelector('input').value).toBe('792');
   expect(returnKmField.querySelector('input').readOnly).toBe(true);
   expect(container.textContent).not.toContain('Manual KM Return');
 
@@ -103,8 +103,8 @@ test('uses the normal unloading location as the Load Turn return KM target on di
   ));
 
   const returnKmField = Array.from(container.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Return (One Way)');
-  expect(returnKmField.querySelector('input').value).toBe('155');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Return (Two Way)');
+  expect(returnKmField.querySelector('input').value).toBe('310');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
