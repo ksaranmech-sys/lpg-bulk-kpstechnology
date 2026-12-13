@@ -1,0 +1,63 @@
+import React, { useEffect, useState } from 'react';
+import { formatMonthLabel } from '@kps/shared';
+import * as api from '../../api/api';
+import { buildMonthlyTripKmRows } from './monthlyTripKm';
+
+export default function VehicleMonthlyTripKm({ vehicleId }) {
+  const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!vehicleId) {
+      setTrips([]);
+      return undefined;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    api
+      .listTripsForVehicle(vehicleId)
+      .then((res) => {
+        if (!cancelled) setTrips(res.data.trips || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.error || 'Failed to load trip KM');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicleId]);
+
+  if (loading) return <p>Loading trip KM...</p>;
+  if (error) return <p className="error-text" role="alert">{error}</p>;
+
+  const rows = buildMonthlyTripKmRows(trips);
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid #d0d7de' }}>Month</th>
+            <th style={{ padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #d0d7de' }}>Trips</th>
+            <th style={{ padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #d0d7de' }}>Monthly Trip KM</th>
+            <th style={{ padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #d0d7de' }}>Cumulative Trip KM</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.monthKey}>
+              <td style={{ padding: '8px 12px', borderBottom: '1px solid #eef1f4' }}>{formatMonthLabel(row.monthKey)}</td>
+              <td style={{ padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef1f4' }}>{row.tripCount}</td>
+              <td style={{ padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef1f4' }}>{Math.round(row.km)} km</td>
+              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, borderBottom: '1px solid #eef1f4' }}>{Math.round(row.cumulativeKm)} km</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

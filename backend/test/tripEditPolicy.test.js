@@ -19,6 +19,12 @@ test('anchors the window on the trip salary date when its dates span months', ()
   assert.equal(isClosedTripEditable(trip, new Date('2026-12-03T00:00:01.000Z')), false);
 });
 
+test('ignores trip dates typed after today so a recent trip stays editable', () => {
+  const now = new Date('2026-12-13T00:17:00.000Z');
+  const trip = { loadingDate: '2026-12-10T00:00:00.000Z', turnDate: '2027-12-12T00:00:00.000Z' };
+  assert.equal(isClosedTripEditable(trip, now), true);
+});
+
 test('does not allow future trip dates or invalid trip dates', () => {
   const now = new Date('2026-10-05T12:00:00.000Z');
   assert.equal(isClosedTripEditable({ loadingDate: '2026-11-01T00:00:00.000Z' }, now), false);

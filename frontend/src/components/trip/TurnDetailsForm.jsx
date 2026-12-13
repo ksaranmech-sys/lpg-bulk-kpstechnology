@@ -53,8 +53,7 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
           ? { manualKmReturn: Number(manualKmReturn) }
           : {}),
       });
-      await api.closeTrip(tripId);
-      // Trip close should return the user to the main dashboard, not stay on this trip.
+      // Saving the Load Turn closes the trip on the server.
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save Turn details or close trip');

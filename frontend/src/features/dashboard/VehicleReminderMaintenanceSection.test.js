@@ -10,6 +10,10 @@ jest.mock('./VehicleMaintenanceSection', () => ({ vehicles, selectedVehicleId })
   <div>Maintenance for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
 ));
 
+jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId }) => (
+  <div>Trip KM for {vehicleId}</div>
+));
+
 jest.mock('../driver/VehicleWarrantyDetails', () => ({ vehicle }) => (
   <div>Warranty for {vehicle?.vehicleNumber}</div>
 ));
@@ -48,14 +52,15 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
     .filter((child) => child.tagName === 'DETAILS')
     .map((section) => section.querySelector(':scope > summary').textContent.trim());
   expect(sections).toEqual([
-    'Reminder / Expiry Dates',
-    'Vehicle Maintenance',
     'Warranty Details/Major work done',
+    'Reminder / Expiry Dates',
+    'Monthly Trip KM',
+    'Vehicle Maintenance',
     'Tyre Details',
   ]);
   expect(Array.from(content.children)
     .filter((child) => child.tagName === 'DETAILS')
-    .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px']);
+    .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px', '12px']);
 
   const vehicleInput = container.querySelector('#reminder-maintenance-vehicle');
   await act(async () => vehicleInput.focus());

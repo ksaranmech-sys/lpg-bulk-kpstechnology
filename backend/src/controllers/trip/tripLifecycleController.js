@@ -12,6 +12,7 @@ const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
 const metaRoutes = require('../../routes/metaRoutes');
 const {
   getCorporationKmDetails,
+  getTripCorporationKm,
   findRouteKm,
   normalizeLocation,
 } = require('../../utils/corporationKm');
@@ -202,7 +203,14 @@ async function listTripsForVehicle(req, res) {
   if (req.query.status) filter.status = req.query.status;
 
   const trips = await Trip.find(filter).sort('-createdAt');
-  res.json({ trips });
+  // driverKm is the same per-trip KM used for driver salary, so monthly totals match salary KM.
+  const routeKmTable = metaRoutes.loadRouteKmTable();
+  res.json({
+    trips: trips.map((trip) => {
+      const plain = typeof trip.toObject === 'function' ? trip.toObject() : trip;
+      return { ...plain, driverKm: getTripCorporationKm(plain, routeKmTable) };
+    }),
+  });
 }
 
 // GET /api/v1/trips/:tripId
@@ -407,6 +415,13 @@ async function setTurnDetails(req, res) {
     return res.status(400).json({ error: 'Load Turn date must be the same as or after the New Unloading/Unloading date.' });
   }
 
+  const missingRouteFields = getMissingTripRouteFields(trip);
+  if (missingRouteFields.length > 0) {
+    return res.status(400).json({
+      error: `Cannot close trip: ${missingRouteFields.join(', ')} ${missingRouteFields.length === 1 ? 'is' : 'are'} required. Update the trip details and try again.`,
+    });
+  }
+
   trip.turnNumber = number;
   trip.turnDate = date;
   trip.fillingOrderLocation = fillingOrderLocation ? String(fillingOrderLocation).trim() : undefined;
@@ -447,7 +462,8 @@ async function setTurnDetails(req, res) {
     }
   }
   await trip.save();
-  // Entering the Load Turn confirms this trip has started and can finalize its previous trip.
+  // Entering the Load Turn closes this trip, then finalizes the previous trip it confirms.
+  await finalizeTripClose(trip, req.user);
   await tryCloseVehiclePreviousTrip(trip);
   res.json({ trip });
 }
@@ -492,18 +508,8 @@ async function deleteUnloadingTurnDetails(req, res) {
   res.json({ trip });
 }
 
-// POST /api/v1/trips/:tripId/close
-async function closeTrip(req, res) {
-  const trip = await getOpenTripOr404(req, res);
-  if (!trip) return;
-
-  const missingRouteFields = getMissingTripRouteFields(trip);
-  if (missingRouteFields.length > 0) {
-    return res.status(400).json({
-      error: `Cannot close trip: ${missingRouteFields.join(', ')} ${missingRouteFields.length === 1 ? 'is' : 'are'} required. Update the trip details and try again.`,
-    });
-  }
-
+// Settles the trip and sets its status. Returns true when it is closed, false when it only moved to pending_close.
+async function finalizeTripClose(trip, user) {
   const nextTrip = await Trip.findOne({
     vehicle: trip.vehicle,
     _id: { $ne: trip._id },
@@ -518,14 +524,29 @@ async function closeTrip(req, res) {
     trip.nextTrip = nextTrip._id;
   }
 
-  const isFinalClose = req.user.role === ROLES.CUSTOMER_ADMIN
-    || req.user.role === ROLES.SUPER_ADMIN
+  const isFinalClose = user.role === ROLES.CUSTOMER_ADMIN
+    || user.role === ROLES.SUPER_ADMIN
     || Boolean(trip.turnDate)
     || result.ready;
   trip.status = isFinalClose ? TRIP_STATUS.CLOSED : TRIP_STATUS.PENDING_CLOSE;
   if (isFinalClose) trip.closedAt = getTripCloseDate(trip);
   await trip.save();
+  return isFinalClose;
+}
 
+// POST /api/v1/trips/:tripId/close
+async function closeTrip(req, res) {
+  const trip = await getOpenTripOr404(req, res);
+  if (!trip) return;
+
+  const missingRouteFields = getMissingTripRouteFields(trip);
+  if (missingRouteFields.length > 0) {
+    return res.status(400).json({
+      error: `Cannot close trip: ${missingRouteFields.join(', ')} ${missingRouteFields.length === 1 ? 'is' : 'are'} required. Update the trip details and try again.`,
+    });
+  }
+
+  const isFinalClose = await finalizeTripClose(trip, req.user);
   res.json({
     trip,
     message: isFinalClose

@@ -85,7 +85,7 @@ test('vehicle trip listing returns the saved single-trip diesel settlement uncha
     Trip.find = originalFind;
   }
 
-  assert.deepEqual(response.trips, savedTrips);
+  assert.deepEqual(response.trips, savedTrips.map((trip) => ({ ...trip, driverKm: null })));
 });
 
 test('closed trip month uses the closing diesel filled date', () => {

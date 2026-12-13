@@ -1,4 +1,4 @@
-const { getTripSalaryDate } = require('./tripSalaryDate');
+const { getTripClosedDate } = require('./tripSalaryDate');
 
 const EDIT_WINDOW_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,12 +13,20 @@ function validDate(value) {
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
+// Latest trip date that is not after `now`, so a mistyped future date cannot lock a recent trip.
+function latestTripDateUpTo(trip, now) {
+  return [getTripClosedDate(trip), trip?.loadingDate, trip?.unloadingDate, trip?.unTurnDate, trip?.turnDate]
+    .map(validDate)
+    .filter((date) => date && date.getTime() <= now.getTime())
+    .reduce((latest, date) => (!latest || date > latest ? date : latest), null);
+}
+
 function isClosedTripEditable(trip, now = new Date()) {
-  const tripDate = validDate(getTripSalaryDate(trip) || trip?.createdAt);
-  if (!tripDate) return false;
+  const tripDate = latestTripDateUpTo(trip, now) || validDate(trip?.createdAt);
+  if (!tripDate || tripDate.getTime() > now.getTime()) return false;
 
   const elapsed = now.getTime() - tripDate.getTime();
-  return elapsed >= 0 && elapsed <= EDIT_WINDOW_DAYS * DAY_MS;
+  return elapsed <= EDIT_WINDOW_DAYS * DAY_MS;
 }
 
 // Statements belong to a calendar month (YYYY-MM). The window closes 60 days after the month ends (IST).

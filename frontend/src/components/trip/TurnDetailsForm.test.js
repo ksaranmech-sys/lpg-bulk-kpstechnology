@@ -69,7 +69,8 @@ test('Load Turn accepts date and time in 15-minute slots and saves the timestamp
     })
   );
   expect(api.setTurnDetails.mock.calls[0][1]).not.toHaveProperty('manualKmReturn');
-  expect(api.closeTrip).toHaveBeenCalledWith('trip-1');
+  expect(api.closeTrip).not.toHaveBeenCalled();
+  expect(mockNavigate).toHaveBeenCalledWith('/');
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
@@ -162,7 +163,8 @@ test('requires a manual return KM when the Load Turn route has no table default'
     'trip-no-return-route',
     expect.objectContaining({ manualKmReturn: 525 })
   );
-  expect(api.closeTrip).toHaveBeenCalledWith('trip-no-return-route');
+  expect(api.closeTrip).not.toHaveBeenCalled();
+  expect(mockNavigate).toHaveBeenCalledWith('/');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;

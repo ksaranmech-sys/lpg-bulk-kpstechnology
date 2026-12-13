@@ -89,6 +89,8 @@ const tripSchema = new mongoose.Schema(
     // indexes below already cover vehicle-scoped lookups (avoids a duplicate-index warning).
     vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', required: true },
     tripStatement: { type: mongoose.Schema.Types.ObjectId, ref: 'TripStatement', default: null, index: true },
+    // Every statement whose rows have been applied to this trip, so re-running create-trips is a no-op.
+    importedTripStatements: { type: [mongoose.Schema.Types.ObjectId], ref: 'TripStatement', default: [] },
     tripStatementName: { type: String, trim: true, maxlength: 255, default: '' },
     startOdometerKm: { type: Number, min: 0, default: null },
 

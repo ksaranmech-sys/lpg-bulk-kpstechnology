@@ -303,9 +303,10 @@ export default function VerificationCombinedSection({ vehicles, loading, user })
     setTripUploadError('');
     setTripUploadMessage('');
     try {
-      await api.deleteTripStatement(statement._id);
+      const response = await api.deleteTripStatement(statement._id);
+      const deletedTripCount = response.data?.deletedTripCount || 0;
       setUploadedTripStatements((current) => current.filter((entry) => String(entry._id) !== String(statement._id)));
-      setTripUploadMessage(`${statement.originalName} deleted successfully.`);
+      setTripUploadMessage(`${statement.originalName} deleted successfully${deletedTripCount ? ` along with ${deletedTripCount} trip${deletedTripCount === 1 ? '' : 's'}` : ''}.`);
       setStatementUploadVersion((current) => current + 1);
     } catch (error) {
       setTripUploadError(requestError(error, 'Failed to delete the trip statement.'));
@@ -351,8 +352,11 @@ export default function VerificationCombinedSection({ vehicles, loading, user })
     setTripUploadError('');
     setTripUploadMessage('');
     try {
-    await api.uploadTripStatement({ vehicleId, month }, file);
-      setTripUploadMessage('Trip statement uploaded successfully.');
+      const response = await api.uploadTripStatement({ vehicleId, month }, file);
+      const createdCount = response.data?.created?.length || 0;
+      setTripUploadMessage(createdCount
+        ? `Trip statement uploaded. ${createdCount} trip${createdCount === 1 ? '' : 's'} created from the new file.`
+        : 'Trip statement uploaded successfully.');
       setTripUploadFile(null);
       const fileInput = document.getElementById('trip-statement-upload');
       if (fileInput) fileInput.value = '';

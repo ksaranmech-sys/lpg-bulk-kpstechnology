@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
+import VehicleMonthlyTripKm from './VehicleMonthlyTripKm';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -57,6 +58,14 @@ export default function VehicleReminderMaintenanceSection({
       </div>
 
       <DashboardDisclosure
+        title="Warranty Details/Major work done"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
+      </DashboardDisclosure>
+
+      <DashboardDisclosure
         title="Reminder / Expiry Dates"
         headingLevel={4}
         style={{ marginTop: 12 }}
@@ -69,6 +78,14 @@ export default function VehicleReminderMaintenanceSection({
           hideVehicleSelector
           hideHeading
         />
+      </DashboardDisclosure>
+
+      <DashboardDisclosure
+        title="Monthly Trip KM"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleMonthlyTripKm vehicleId={selectedVehicleId} />
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -86,14 +103,6 @@ export default function VehicleReminderMaintenanceSection({
           hideHeading
           hideWarrantyAndTyres
         />
-      </DashboardDisclosure>
-
-      <DashboardDisclosure
-        title="Warranty Details/Major work done"
-        headingLevel={4}
-        style={{ marginTop: 12 }}
-      >
-        <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
       </DashboardDisclosure>
 
       <DashboardDisclosure

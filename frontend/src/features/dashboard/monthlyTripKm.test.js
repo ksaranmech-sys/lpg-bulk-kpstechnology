@@ -1,0 +1,47 @@
+import { buildMonthlyTripKmRows } from './monthlyTripKm';
+
+test('builds cumulative driver KM per month and includes months without trips', () => {
+  const rows = buildMonthlyTripKmRows([
+    { status: 'closed', turnDate: '2026-01-10T10:00:00', driverKm: 100 },
+    { status: 'closed', turnDate: '2026-01-20T10:00:00', driverKm: 50.5 },
+    { status: 'closed', turnDate: '2026-03-05T10:00:00', driverKm: 200 },
+    { status: 'closed', turnDate: '2026-03-06T10:00:00', driverKm: null },
+  ], new Date(2026, 2, 15));
+
+  expect(rows).toEqual([
+    { monthKey: '2026-01', tripCount: 2, km: 150.5, cumulativeKm: 150.5 },
+    { monthKey: '2026-02', tripCount: 0, km: 0, cumulativeKm: 150.5 },
+    { monthKey: '2026-03', tripCount: 2, km: 200, cumulativeKm: 350.5 },
+  ]);
+});
+
+test('ignores open trips', () => {
+  const rows = buildMonthlyTripKmRows([
+    { status: 'closed', turnDate: '2026-01-10T10:00:00', driverKm: 100 },
+    { status: 'open', turnDate: '2026-02-10T10:00:00', driverKm: 999 },
+  ], new Date(2026, 0, 15));
+
+  expect(rows).toEqual([
+    { monthKey: '2026-01', tripCount: 1, km: 100, cumulativeKm: 100 },
+  ]);
+});
+
+test('returns only the current month when the vehicle has no closed trips', () => {
+  const now = new Date(2026, 11, 13);
+  expect(buildMonthlyTripKmRows([], now)).toEqual([
+    { monthKey: '2026-12', tripCount: 0, km: 0, cumulativeKm: 0 },
+  ]);
+});
+
+test('extends the rows through the current month even when it has only open trips', () => {
+  const now = new Date(2026, 11, 13);
+  const rows = buildMonthlyTripKmRows([
+    { status: 'closed', turnDate: '2026-11-10T10:00:00', driverKm: 937 },
+    { status: 'open', turnDate: '2026-12-02T10:00:00', driverKm: 300 },
+  ], now);
+
+  expect(rows).toEqual([
+    { monthKey: '2026-11', tripCount: 1, km: 937, cumulativeKm: 937 },
+    { monthKey: '2026-12', tripCount: 0, km: 0, cumulativeKm: 937 },
+  ]);
+});

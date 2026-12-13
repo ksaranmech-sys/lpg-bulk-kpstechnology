@@ -389,9 +389,16 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
     fileHash,
     uploadedBy: req.user.id,
   });
+  const tripResult = await createTripsFromStatement(upload, req.user);
+  if (tripResult.error) {
+    await TripStatement.deleteOne({ _id: upload._id });
+    return res.status(tripResult.error.status).json({ error: tripResult.error.message });
+  }
   return res.status(201).json({
     type: 'trip',
     upload: { _id: upload._id, originalName: upload.originalName },
+    created: tripResult.created,
+    skipped: tripResult.skipped,
   });
 });
 
@@ -422,6 +429,16 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
     return res.status(403).json({ error: 'You do not have permission to use this file' });
   }
 
+  const result = await createTripsFromStatement(statement, req.user);
+  if (result.error) return res.status(result.error.status).json({ error: result.error.message });
+  res.status(result.created.length ? 201 : 200).json({
+    created: result.created,
+    skipped: result.skipped,
+    createdCount: result.created.length,
+  });
+});
+
+async function createTripsFromStatement(statement, user) {
   let workbook;
   const extension = path.extname(statement.originalName).toLowerCase();
   try {
@@ -433,28 +450,24 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
       });
     } else {
       const format = getSpreadsheetFormat(statement.fileData);
-      if (!format) return res.status(400).json({ error: 'The uploaded trip statement is not a valid Excel file' });
+      if (!format) return { error: { status: 400, message: 'The uploaded trip statement is not a valid Excel file' } };
       workbook = await loadSpreadsheetWorkbook(statement.fileData, format);
     }
   } catch (error) {
-    return res.status(400).json({ error: 'The uploaded trip statement workbook could not be read' });
+    return { error: { status: 400, message: 'The uploaded trip statement workbook could not be read' } };
   }
 
-  const parsedRows = parseTripWorkbookRows(workbook);
-  const uniqueRows = Array.from(new Map(
-    parsedRows
-      .filter((row) => row.vehicleNumber)
-      .map((row) => [row.vehicleNumber, row])
-  ).values());
-  if (uniqueRows.length === 0) {
-    return res.status(400).json({ error: 'No vehicle numbers were found in the uploaded trip statement' });
+  // One trip per statement row, so a vehicle with several loadings gets several trips.
+  const parsedRows = parseTripWorkbookRows(workbook).filter((row) => row.vehicleNumber);
+  if (parsedRows.length === 0) {
+    return { error: { status: 400, message: 'No vehicle numbers were found in the uploaded trip statement' } };
   }
 
   const created = [];
   const skipped = [];
-  for (const row of uniqueRows) {
+  for (const row of parsedRows) {
     const vehicleQuery = { vehicleNumber: row.vehicleNumber };
-    if (req.user.role === ROLES.CUSTOMER_ADMIN) vehicleQuery.customer = req.user.customer;
+    if (user.role === ROLES.CUSTOMER_ADMIN) vehicleQuery.customer = user.customer;
     const vehicle = await Vehicle.findOne(vehicleQuery);
     if (!vehicle) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle not found' });
@@ -463,22 +476,30 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
 
     const existingTrip = await Trip.findOne({
       vehicle: vehicle._id,
-      tripStatement: statement._id,
+      $or: [{ tripStatement: statement._id }, { importedTripStatements: statement._id }],
+      ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
     }).select('_id');
     if (existingTrip) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Trip already created for this statement' });
       continue;
     }
 
-    const unfinishedTrip = await Trip.findOne({
+    const openTrips = await Trip.find({
       vehicle: vehicle._id,
       status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE] },
     });
 
-    if (unfinishedTrip?.status === TRIP_STATUS.PENDING_CLOSE) {
+    if (openTrips.some((trip) => trip.status === TRIP_STATUS.PENDING_CLOSE)) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle has a trip awaiting close' });
       continue;
     }
+
+    // An open trip only absorbs this row when it is for the same loading day (or has no loading date yet).
+    const rowDay = row.loadingDate ? row.loadingDate.toISOString().slice(0, 10) : null;
+    const unfinishedTrip = openTrips.find((trip) => {
+      const tripDay = trip.loadingDate ? trip.loadingDate.toISOString().slice(0, 10) : null;
+      return !tripDay || !rowDay || tripDay === rowDay;
+    });
 
     const driver = await findCurrentDriverForVehicle(vehicle._id);
     if (!driver) {
@@ -525,7 +546,7 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
       vehicle: vehicle._id,
       tripStatement: statement._id,
       tripStatementName: statement.originalName,
-      createdBy: req.user.id,
+      createdBy: user.id,
       status: TRIP_STATUS.OPEN,
       ...(row.loadingLocation ? { loadingLocation: row.loadingLocation } : {}),
       ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
@@ -561,6 +582,7 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
       if (row.unTurnDate) unfinishedTrip.unTurnDate = row.unTurnDate;
       if (!unfinishedTrip.tripStatement) unfinishedTrip.tripStatement = statement._id;
       if (!unfinishedTrip.tripStatementName) unfinishedTrip.tripStatementName = statement.originalName;
+      unfinishedTrip.importedTripStatements.addToSet(statement._id);
       if (driverAdvances.length) unfinishedTrip.driverAdvances.push(...driverAdvances);
       if (dieselEntries.length) unfinishedTrip.dieselEntries.push(...dieselEntries);
       if (rtoEntries.length) unfinishedTrip.rtoEntries.push(...rtoEntries);
@@ -572,13 +594,8 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
     const trip = await Trip.create(tripData);
     created.push({ vehicleNumber: row.vehicleNumber, tripId: String(trip._id), action: 'created' });
   }
-
-  res.status(created.length ? 201 : 200).json({
-    created,
-    skipped,
-    createdCount: created.length,
-  });
-});
+  return { created, skipped };
+}
 
 router.get('/trip-statements/:statementId/file', async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.statementId)) {
@@ -598,13 +615,21 @@ router.delete('/trip-statements/:statementId', requireRole(ROLES.SUPER_ADMIN, RO
   if (!mongoose.Types.ObjectId.isValid(req.params.statementId)) {
     return res.status(400).json({ error: 'Invalid trip statement' });
   }
-  const upload = await TripStatement.findById(req.params.statementId).select('_id customer');
+  const upload = await TripStatement.findById(req.params.statementId).select('_id customer month');
   if (!upload) return res.status(404).json({ error: 'Trip statement not found' });
   if (req.user.role === ROLES.CUSTOMER_ADMIN && String(upload.customer) !== String(req.user.customer)) {
     return res.status(403).json({ error: 'You do not have permission to delete this file' });
   }
+  if (!isStatementMonthEditable(upload.month)) {
+    return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
+  }
+  const deletedTrips = await Trip.deleteMany({ tripStatement: upload._id });
   await TripStatement.deleteOne({ _id: upload._id });
-  res.json({ message: 'Trip statement deleted successfully.', deletedId: String(upload._id) });
+  res.json({
+    message: 'Trip statement deleted successfully.',
+    deletedId: String(upload._id),
+    deletedTripCount: deletedTrips.deletedCount || 0,
+  });
 });
 
 // Public-ish (still requires login) so both the website and mobile app pull
