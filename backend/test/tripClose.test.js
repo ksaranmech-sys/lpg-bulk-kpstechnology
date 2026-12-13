@@ -1246,6 +1246,21 @@ test('meta route table upload round-trips the exported sheet and rejects invalid
   assert.deepEqual(invalid.errors.map((error) => error.row), [2, 3]);
 });
 
+test('meta route table exports Corporation and State columns and reads them back as IOC-KA', async () => {
+  const ExcelJS = require('exceljs');
+  const exported = await metaRoutes.buildRouteKmWorkbook([
+    { loadingLocation: 'MRPL', unloadingLocation: 'Thimmapur', corporation: 'IOC-TS', km: 1434 },
+  ]);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(exported);
+  assert.deepEqual(workbook.worksheets[0].getRow(1).values.slice(1, 6), ['Loading Location', 'Unloading Location', 'Corporation', 'State', 'KM']);
+  assert.deepEqual(workbook.worksheets[0].getRow(2).values.slice(1, 6), ['MRPL', 'Thimmapur', 'IOC', 'TS', 1434]);
+
+  const parsed = metaRoutes.parseRouteKmWorkbook(workbook);
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.rows[0].corporation, 'IOC-TS');
+});
+
 test('meta route table upload reports a missing header row', () => {
   const ExcelJS = require('exceljs');
   const workbook = new ExcelJS.Workbook();

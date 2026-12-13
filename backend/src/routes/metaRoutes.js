@@ -285,24 +285,38 @@ async function persistRouteKmTable(rows) {
   return settings.saveRouteKmTable(normalizeRouteKmTable(rows || []));
 }
 
+// State is optional on upload: files from before the split have only a combined Corporation column (IOC-KA).
 const ROUTE_KM_COLUMNS = [
   { key: 'loadingLocation', header: 'Loading Location', width: 28 },
   { key: 'unloadingLocation', header: 'Unloading Location', width: 28 },
   { key: 'corporation', header: 'Corporation', width: 16 },
+  { key: 'state', header: 'State', width: 10, optional: true },
   { key: 'km', header: 'KM', width: 10 },
 ];
+
+// Stored corporation is "<corporation>-<state>" (e.g. IOC-KA); split on the last dash.
+function splitStoredCorporation(value) {
+  const text = String(value || '').trim();
+  const dash = text.lastIndexOf('-');
+  if (dash <= 0) return { corporation: text, state: '' };
+  return { corporation: text.slice(0, dash).trim(), state: text.slice(dash + 1).trim() };
+}
 
 async function buildRouteKmWorkbook(rows) {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('KM Table');
   worksheet.columns = ROUTE_KM_COLUMNS.map(({ key, header, width }) => ({ key, header, width }));
   worksheet.getRow(1).font = { bold: true };
-  worksheet.addRows(rows.map((row) => ({
-    loadingLocation: row.loadingLocation,
-    unloadingLocation: row.unloadingLocation,
-    corporation: row.corporation,
-    km: row.km,
-  })));
+  worksheet.addRows(rows.map((row) => {
+    const { corporation, state } = splitStoredCorporation(row.corporation);
+    return {
+      loadingLocation: row.loadingLocation,
+      unloadingLocation: row.unloadingLocation,
+      corporation,
+      state,
+      km: row.km,
+    };
+  }));
   return workbook.xlsx.writeBuffer();
 }
 
@@ -332,7 +346,7 @@ function parseRouteKmWorkbook(workbook) {
       const column = ROUTE_KM_COLUMNS.find((entry) => normalizeTripHeader(entry.header) === headerKey);
       if (column) found[column.key] = col;
     }
-    if (Object.keys(found).length === ROUTE_KM_COLUMNS.length) {
+    if (ROUTE_KM_COLUMNS.every((column) => column.optional || found[column.key])) {
       columns = found;
       headerRowNumber = rowNumber;
     }
@@ -345,11 +359,13 @@ function parseRouteKmWorkbook(workbook) {
   const errors = [];
   for (let rowNumber = headerRowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
-    const text = (key) => String(getTripCellValue(row, columns[key]) ?? '').trim();
+    const text = (key) => (columns[key] ? String(getTripCellValue(row, columns[key]) ?? '').trim() : '');
+    const state = text('state');
+    const corporation = text('corporation');
     const values = {
       loadingLocation: text('loadingLocation'),
       unloadingLocation: text('unloadingLocation'),
-      corporation: text('corporation'),
+      corporation: state && corporation ? `${corporation}-${state}` : corporation,
       km: parseRouteKmNumber(getTripCellValue(row, columns.km)),
     };
     if (!values.loadingLocation && !values.unloadingLocation && !values.corporation && values.km == null) continue;
