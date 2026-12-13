@@ -244,9 +244,9 @@ test('shows the KM-table value for the divert leg without per-trip manual entry'
 
   const form = container.querySelector('form');
   const divertKmField = Array.from(form.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Divert (One Way)');
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM Divert (Two Way)');
   const divertKmInput = divertKmField.querySelector('input');
-  expect(divertKmInput.value).toBe('110');
+  expect(divertKmInput.value).toBe('220');
   expect(divertKmInput.readOnly).toBe(true);
   expect(form.textContent).not.toContain('Manual KM Divert');
 
@@ -274,7 +274,7 @@ test('displays saved Trip KM as two-way and manual divert KM as one-way in the s
   ));
 
   expect(container.textContent).toContain('Trip KM (Two Way) 792 km');
-  expect(container.textContent).toContain('Manual KM Divert (One Way) 200 km');
+  expect(container.textContent).toContain('Manual KM Divert (Two Way) 400 km');
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
@@ -316,7 +316,7 @@ test('requires a manual divert KM when the route has no KM-table default', async
 
   const form = container.querySelector('form');
   const divertKmField = Array.from(form.querySelectorAll('.field'))
-    .find((field) => field.querySelector('label')?.textContent === 'Manual KM Divert (One Way) (Required)');
+    .find((field) => field.querySelector('label')?.textContent === 'Manual KM Divert (Two Way) (Required)');
   const manualDivertKmInput = divertKmField.querySelector('input');
   expect(manualDivertKmInput.required).toBe(true);
   expect(manualDivertKmInput.placeholder).toBe('Required');
@@ -325,10 +325,10 @@ test('requires a manual divert KM when the route has no KM-table default', async
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await Promise.resolve();
   });
-  expect(container.textContent).toContain('Please enter Manual KM Divert between the unloading and divert location (One Way).');
+  expect(container.textContent).toContain('Please enter Manual KM Divert between the unloading and divert location (Two Way).');
   expect(api.setUnloading).not.toHaveBeenCalled();
 
-  await act(async () => changeInputValue(manualDivertKmInput, '110'));
+  await act(async () => changeInputValue(manualDivertKmInput, '220'));
   await act(async () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await Promise.resolve();

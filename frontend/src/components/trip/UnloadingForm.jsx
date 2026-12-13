@@ -40,7 +40,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [tripKmEdited, setTripKmEdited] = useState(false);
   const [manualKm, setManualKm] = useState(trip.manualKm != null ? String(trip.manualKm) : '');
   const [manualKmDivert, setManualKmDivert] = useState(
-    trip.manualKmDivert != null ? String(trip.manualKmDivert) : ''
+    trip.manualKmDivert != null ? String(trip.manualKmDivert * 2) : ''
   );
   const [error, setError] = useState('');
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
@@ -133,7 +133,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     if (manualKmDivertRequired) {
       const manualDivertKm = Number(manualKmDivert);
       if (manualKmDivert.trim() === '' || !Number.isFinite(manualDivertKm) || manualDivertKm < 0) {
-        setError('Please enter Manual KM Divert between the unloading and divert location (One Way).');
+        setError('Please enter Manual KM Divert between the unloading and divert location (Two Way).');
         return;
       }
     }
@@ -154,7 +154,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
         unloadingDate,
         tripKmOverride: nextTripKmOverride,
         manualKm: manualKm === '' ? undefined : Number(manualKm),
-        manualKmDivert: manualKmDivertRequired ? Number(manualKmDivert) : undefined,
+        manualKmDivert: manualKmDivertRequired ? Number(manualKmDivert) / 2 : undefined,
         isDiverted,
         divertUnloadingLocation: isDiverted ? divertUnloadingLocation : undefined,
         divertDate: isDiverted ? divertDate : undefined,
@@ -288,12 +288,12 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             <div className="field">
               {defaultDivertTripKm != null ? (
                 <>
-                  <label>Trip KM Divert (One Way)</label>
-                  <input type="number" value={defaultDivertTripKm / 2} readOnly />
+                  <label>Trip KM Divert (Two Way)</label>
+                  <input type="number" value={defaultDivertTripKm} readOnly />
                 </>
               ) : (
                 <>
-                  <label htmlFor="manual-km-divert">Manual KM Divert (One Way) (Required)</label>
+                  <label htmlFor="manual-km-divert">Manual KM Divert (Two Way) (Required)</label>
                   <input
                     id="manual-km-divert"
                     type="number"
@@ -302,7 +302,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
                     value={manualKmDivert}
                     onChange={(e) => setManualKmDivert(e.target.value)}
                     placeholder="Required"
-                    title={`Enter KM between ${unloadingLocation || 'unloading location'} and ${divertUnloadingLocation || 'divert location'} (One Way)`}
+                    title={`Enter KM between ${unloadingLocation || 'unloading location'} and ${divertUnloadingLocation || 'divert location'} (Two Way)`}
                     required
                   />
                 </>

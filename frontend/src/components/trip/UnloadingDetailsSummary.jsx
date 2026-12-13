@@ -39,7 +39,7 @@ export default function UnloadingDetailsSummary({ trip, onEdit }) {
           ) : null}
           {trip.isDiverted && trip.manualKmDivert != null && trip.manualKmDivert !== '' && (
             <span style={chip}>
-              <span style={{ color: '#64748b' }}>Manual KM Divert (One Way)</span> <strong>{trip.manualKmDivert} km</strong>
+              <span style={{ color: '#64748b' }}>Manual KM Divert (Two Way)</span> <strong>{trip.manualKmDivert * 2} km</strong>
             </span>
           )}
         </div>
