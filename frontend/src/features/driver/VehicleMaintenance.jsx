@@ -49,11 +49,10 @@ function usedKm(component, currentOdometer) {
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
-// An empty starting trip KM counts as 0, so the whole cumulative total applies.
+// Trip KM till now needs a starting trip KM value; until one is entered it shows the placeholder.
 function tripKmTillNow(component, latestCumulativeTripKm) {
-  if (latestCumulativeTripKm == null) return null;
-  const startingTripKm = component.startingTripKm === '' ? 0 : Number(component.startingTripKm);
-  const usage = Number(latestCumulativeTripKm) - startingTripKm;
+  if (latestCumulativeTripKm == null || component.startingTripKm === '') return null;
+  const usage = Number(latestCumulativeTripKm) - Number(component.startingTripKm);
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
