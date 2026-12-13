@@ -5,9 +5,15 @@ import VehicleMaintenance from './VehicleMaintenance';
 
 jest.mock('../../api/api', () => ({
   listVehicleHistory: jest.fn().mockResolvedValue({ data: { history: [] } }),
+  listTripsForVehicle: jest.fn().mockResolvedValue({ data: { trips: [] } }),
   updateVehicleMaintenance: jest.fn(),
 }));
 jest.mock('./VehicleTyreDetails', () => () => null);
+
+beforeEach(() => {
+  mockEmptyHistory();
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+});
 
 const vehicle = {
   _id: 'vehicle-1',
@@ -163,6 +169,30 @@ test('vehicle change history displays recorded maintenance changes', async () =>
   expect(container.textContent).toContain('Vehicle maintenance');
   expect(container.textContent).toContain('Fleet Admin');
   expect(container.textContent).toContain('"expectedKm": 2500');
+
+  await act(async () => root.unmount());
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('shows latest cumulative trip KM beside the vehicle heading, excluding open trips', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  api.listTripsForVehicle.mockResolvedValueOnce({
+    data: {
+      trips: [
+        { status: 'closed', turnDate: '2020-01-10T10:00:00', driverKm: 100 },
+        { status: 'closed', turnDate: '2020-02-10T10:00:00', driverKm: 50 },
+        { status: 'open', turnDate: '2020-02-12T10:00:00', driverKm: 999 },
+      ],
+    },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => root.render(<VehicleMaintenance vehicle={vehicle} />));
+
+  const box = container.querySelector('[aria-label="Latest cumulative trip KM"]');
+  expect(box.textContent).toContain('150 km');
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
+import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
 import VehicleTyreDetails from './VehicleTyreDetails';
 import VehicleWarrantyDetails from './VehicleWarrantyDetails';
 
@@ -118,6 +119,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [latestCumulativeTripKm, setLatestCumulativeTripKm] = useState(null);
 
   useEffect(() => {
     setComponents(maintenanceRows(vehicle?.maintenanceComponents));
@@ -125,6 +127,26 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
     setNewComponentName('');
     setError('');
   }, [vehicle?._id, vehicle?.maintenanceComponents]);
+
+  useEffect(() => {
+    if (!vehicle?._id) {
+      setLatestCumulativeTripKm(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.listTripsForVehicle(vehicle._id)
+      .then((res) => {
+        if (cancelled) return;
+        const rows = buildMonthlyTripKmRows(res.data.trips || []);
+        setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setLatestCumulativeTripKm(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicle?._id]);
 
   if (!vehicle) return null;
 
@@ -196,9 +218,18 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
 
   return (
     <section className="card" aria-labelledby="vehicle-maintenance-title">
-      <h3 id="vehicle-maintenance-title" className="section-title" style={{ marginTop: 0 }}>
-        Vehicle Maintenance - {vehicle.vehicleNumber}
-      </h3>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <h3 id="vehicle-maintenance-title" className="section-title" style={{ marginTop: 0 }}>
+          Vehicle Maintenance - {vehicle.vehicleNumber}
+        </h3>
+        <div
+          aria-label="Latest cumulative trip KM"
+          style={{ border: '1px solid #d0d7de', borderRadius: 4, padding: '6px 12px', textAlign: 'right', minWidth: 180 }}
+        >
+          <div style={{ fontSize: 12, color: '#64748b' }}>Cumulative Trip KM</div>
+          <strong>{latestCumulativeTripKm == null ? '—' : `${Math.round(latestCumulativeTripKm)} km`}</strong>
+        </div>
+      </div>
       <p style={{ color: '#666', marginTop: -4 }}>
         Enter the odometer reading when each component was serviced and its expected service interval.
         Starting a trip without an odometer is fine; diesel-fill odometer readings update the vehicle&apos;s
