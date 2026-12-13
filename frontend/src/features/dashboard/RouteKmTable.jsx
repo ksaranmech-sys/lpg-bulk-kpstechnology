@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
+import { joinCorporation, splitCorporation } from '../../utils/corporationState';
 
 export default function RouteKmTable({ user }) {
   const [routeKmTable, setRouteKmTable] = useState([]);
@@ -8,7 +9,7 @@ export default function RouteKmTable({ user }) {
     String(left.corporation || '').localeCompare(String(right.corporation || ''), undefined, { sensitivity: 'base' }) ||
     String(left.unloadingLocation || '').localeCompare(String(right.unloadingLocation || ''), undefined, { sensitivity: 'base' })
   )), [routeKmTable]);
-  const [routeKmForm, setRouteKmForm] = useState({ loadingLocation: '', corporation: '', unloadingLocation: '', km: '' });
+  const [routeKmForm, setRouteKmForm] = useState({ loadingLocation: '', corporation: '', state: '', unloadingLocation: '', km: '' });
   const [routeKmError, setRouteKmError] = useState('');
   const [routeKmSaving, setRouteKmSaving] = useState(false);
   const [routeKmHasChanges, setRouteKmHasChanges] = useState(false);
@@ -107,13 +108,13 @@ export default function RouteKmTable({ user }) {
       {
         id: `row-${Date.now()}`,
         loadingLocation: routeKmForm.loadingLocation.trim(),
-        corporation: routeKmForm.corporation.trim(),
+        corporation: joinCorporation(routeKmForm.corporation, routeKmForm.state),
         unloadingLocation: routeKmForm.unloadingLocation.trim(),
         km: Number(routeKmForm.km),
       },
     ]);
 
-    setRouteKmForm({ loadingLocation: '', corporation: '', unloadingLocation: '', km: '' });
+    setRouteKmForm({ loadingLocation: '', corporation: '', state: '', unloadingLocation: '', km: '' });
     setRouteKmHasChanges(true);
   }
 
@@ -145,6 +146,7 @@ export default function RouteKmTable({ user }) {
               <th style={{ textAlign: 'left', padding: '8px 12px' }}>Loading Location</th>
               <th style={{ textAlign: 'left', padding: '8px 12px' }}>Unloading Location</th>
               <th style={{ textAlign: 'left', padding: '8px 12px' }}>Corporation</th>
+              <th style={{ textAlign: 'left', padding: '8px 12px' }}>State</th>
               <th style={{ textAlign: 'left', padding: '8px 12px' }}>KM</th>
             </tr>
           </thead>
@@ -186,8 +188,18 @@ export default function RouteKmTable({ user }) {
                   </td>
                   <td style={{ padding: '8px 12px' }}>
                     <input
-                      value={row.corporation || ''}
-                      onChange={(e) => updateRouteKmRow(routeRowId, 'corporation', e.target.value)}
+                      value={splitCorporation(row.corporation).corporation}
+                      onChange={(e) => updateRouteKmRow(routeRowId, 'corporation', joinCorporation(e.target.value, splitCorporation(row.corporation).state))}
+                      placeholder="Corporation"
+                      disabled={!routeKmEditMode || !selectedRouteKmRows.includes(routeRowId)}
+                      style={{ width: '100%' }}
+                    />
+                  </td>
+                  <td style={{ padding: '8px 12px' }}>
+                    <input
+                      value={splitCorporation(row.corporation).state}
+                      onChange={(e) => updateRouteKmRow(routeRowId, 'corporation', joinCorporation(splitCorporation(row.corporation).corporation, e.target.value))}
+                      placeholder="State"
                       disabled={!routeKmEditMode || !selectedRouteKmRows.includes(routeRowId)}
                       style={{ width: '100%' }}
                     />
@@ -228,6 +240,14 @@ export default function RouteKmTable({ user }) {
                   value={routeKmForm.corporation}
                   onChange={(e) => setRouteKmForm({ ...routeKmForm, corporation: e.target.value })}
                   placeholder="Corporation"
+                  style={{ width: '100%' }}
+                />
+              </td>
+              <td style={{ padding: '8px 12px' }}>
+                <input
+                  value={routeKmForm.state}
+                  onChange={(e) => setRouteKmForm({ ...routeKmForm, state: e.target.value })}
+                  placeholder="State"
                   style={{ width: '100%' }}
                 />
               </td>

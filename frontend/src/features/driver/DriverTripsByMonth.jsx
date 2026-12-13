@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatTripRoute, isCurrentOrPreviousMonth, formatMonthLabel, tripHistoryMonthKey } from '@kps/shared';
 import * as api from '../../api/api';
 
@@ -25,9 +25,11 @@ function groupClosedTripsByCloseMonth(trips) {
 }
 
 export default function DriverTripsByMonth({ vehicle, setError, setShowArchivedLeaves }) {
+  const navigate = useNavigate();
   const [trips, setTrips] = useState([]);
   const [tripsLoading, setTripsLoading] = useState(false);
   const [showArchivedTrips, setShowArchivedTrips] = useState(false);
+  const [startingTrip, setStartingTrip] = useState(false);
 
   const openTrips = trips.filter((trip) => trip.status !== 'closed');
   const closedTrips = trips.filter((trip) => trip.status === 'closed');
@@ -57,9 +59,31 @@ export default function DriverTripsByMonth({ vehicle, setError, setShowArchivedL
       .finally(() => setTripsLoading(false));
   }, [vehicle]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function startTrip() {
+    if (!vehicle || startingTrip) return;
+    setStartingTrip(true);
+    setError('');
+    try {
+      const res = await api.createTrip(vehicle._id, {});
+      navigate(`/trips/${res.data.trip._id}`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to start a trip. Please try again.');
+    } finally {
+      setStartingTrip(false);
+    }
+  }
+
   return (
     <div className="card" style={{ marginTop: 24 }}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Trip History</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <h3 className="section-title" style={{ marginTop: 0 }}>Trip History</h3>
+        {vehicle && (
+          <button type="button" className="btn" onClick={startTrip} disabled={startingTrip}>
+            {startingTrip ? 'Starting...' : 'Start Trip'}
+          </button>
+        )}
+      </div>
+
       {tripsLoading ? <p>Loading trips...</p> : (
         <div className="grid-2">
           <div>

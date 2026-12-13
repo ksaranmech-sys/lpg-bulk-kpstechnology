@@ -54,7 +54,10 @@ test('allows saving a manually entered corporation for income fallback', async (
   expect(container.textContent).toContain('HPC');
   expect(Array.from(form.querySelectorAll('.field label')).map((label) => label.textContent))
     .not.toContain('Manual Corporation *');
-  await act(async () => changeInputValue(corporationInput, 'Custom Corp-KA'));
+  await act(async () => changeInputValue(corporationInput, 'Custom Corp'));
+  const stateField = Array.from(form.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'State');
+  await act(async () => changeInputValue(stateField.querySelector('input'), 'KA'));
   const unloadingLocationInput = Array.from(form.querySelectorAll('.field'))
     .find((field) => field.querySelector('label')?.textContent === 'Unloading Location')
     .querySelector('input');
@@ -69,6 +72,40 @@ test('allows saving a manually entered corporation for income fallback', async (
     expect.objectContaining({ unloadingCorporation: 'Custom Corp-KA' })
   );
   expect(onSaved).toHaveBeenCalledTimes(1);
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test('shows a saved IOC-KL corporation as separate Corporation and State inputs', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <UnloadingForm
+        tripId="trip-split-corporation"
+        trip={{
+          loadingLocation: 'Chennai',
+          unloadingLocation: 'Kochi',
+          unloadingCorporation: 'IOC-KL',
+          unloadingWeightTons: 17.8,
+          unloadingDate: '2026-11-05T00:00:00.000Z',
+          isDiverted: false,
+        }}
+        meta={{ routeKmTable: [] }}
+        routeUnloadingOptions={['Kochi']}
+        onSaved={jest.fn()}
+      />
+    );
+  });
+
+  const valueOf = (label) => Array.from(container.querySelectorAll('form .field'))
+    .find((field) => field.querySelector('label')?.textContent === label)
+    .querySelector('input').value;
+  expect(valueOf('Corporation')).toBe('IOC');
+  expect(valueOf('State')).toBe('KL');
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;

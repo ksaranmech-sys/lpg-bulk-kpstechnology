@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
+import { joinCorporation, splitCorporation } from '../../utils/corporationState';
 
 const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
+const TN_STATES = ['TN', 'KA', 'KL'];
 
 function normalizeLocation(value) {
   return String(value || '')
@@ -47,20 +49,26 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(trip.divertDate ? new Date(trip.divertDate).toISOString().slice(0, 10) : '');
   const corporationOptions = Array.from(new Set([
-    ...(meta.routeKmTable || []).map((row) => row.corporation).filter(Boolean),
+    ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).corporation).filter(Boolean),
     ...TN_BASE_CORPORATIONS,
   ]));
+  const stateOptions = Array.from(new Set([
+    ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).state).filter(Boolean),
+    ...TN_STATES,
+  ]));
   const savedCorporation = String(trip.unloadingCorporation || '').trim();
-  const [selectedCorporation, setSelectedCorporation] = useState(
-    (() => {
-      if (savedCorporation) return savedCorporation;
-      const currentLocation = trip.unloadingLocation || unloadingLocation;
-      if (!currentLocation) return '';
-      const match = findRoute(meta.routeKmTable, trip.loadingLocation, currentLocation)
-        || (meta.routeKmTable || []).find((row) => normalizeLocation(row?.unloadingLocation) === normalizeLocation(currentLocation));
-      return match?.corporation || '';
-    })()
-  );
+  const initialCorporation = (() => {
+    if (savedCorporation) return savedCorporation;
+    const currentLocation = trip.unloadingLocation || unloadingLocation;
+    if (!currentLocation) return '';
+    const match = findRoute(meta.routeKmTable, trip.loadingLocation, currentLocation)
+      || (meta.routeKmTable || []).find((row) => normalizeLocation(row?.unloadingLocation) === normalizeLocation(currentLocation));
+    return match?.corporation || '';
+  })();
+  const [corporationBase, setCorporationBase] = useState(() => splitCorporation(initialCorporation).corporation);
+  const [corporationState, setCorporationState] = useState(() => splitCorporation(initialCorporation).state);
+  // Saved as one value ("IOC-KA") because the backend routes income by it.
+  const selectedCorporation = joinCorporation(corporationBase, corporationState);
   const corporationForRoute = selectedCorporation;
 
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
@@ -98,7 +106,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const manualKmLoadRequired = trip.manualKm == null && Boolean(String(unloadingLocation || '').trim()) && !hasFirstLegInTable;
   // Once a manual KM value has been saved, keep the field visible so it stays editable.
   const manualKmLoadVisible = manualKmLoadRequired || trip.manualKm != null;
-  const formFieldCount = 4 + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
+  const formFieldCount = 5 + Number(manualKmLoadVisible) + Number(tripKmInputVisible);
   const tripKmDivertVisible = isDiverted && Boolean(String(divertUnloadingLocation || '').trim());
   const manualKmDivertRequired = tripKmDivertVisible && defaultDivertTripKm == null;
 
@@ -173,8 +181,8 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
         <div className="field" style={{ margin: 0 }}>
           <label>Corporation</label>
           <ComboBoxInput
-            value={selectedCorporation}
-            onChange={setSelectedCorporation}
+            value={corporationBase}
+            onChange={setCorporationBase}
             onSelect={() => {
               setLoc('');
               setTripKm('');
@@ -182,6 +190,15 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             }}
             options={corporationOptions}
             placeholder="Select or enter corporation"
+          />
+        </div>
+        <div className="field" style={{ margin: 0 }}>
+          <label>State</label>
+          <ComboBoxInput
+            value={corporationState}
+            onChange={setCorporationState}
+            options={stateOptions}
+            placeholder="Select or enter state"
           />
         </div>
         <div className="field" style={{ margin: 0 }}>
