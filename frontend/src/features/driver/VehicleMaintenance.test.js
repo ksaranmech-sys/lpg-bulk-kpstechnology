@@ -78,11 +78,13 @@ test('maintenance fields are read-only until edit and save returns to read-only 
   expect(api.updateVehicleMaintenance).toHaveBeenCalledWith('vehicle-1', [{
     name: 'Engine Oil',
     startingOdometerKm: 1000,
+    startingTripKm: null,
     expectedKm: 2500,
     reminderKm: 500,
   }, ...['Gear Oil', 'Clutch Oil', 'Crown Oil', 'Wheel Grease', 'Tyre Powder'].map((name) => ({
     name,
     startingOdometerKm: null,
+    startingTripKm: null,
     expectedKm: null,
     reminderKm: null,
   }))]);
@@ -193,6 +195,29 @@ test('shows latest cumulative trip KM beside the vehicle heading, excluding open
   const box = container.querySelector('[aria-label="Latest cumulative trip KM"]');
   expect(box.textContent).toContain('150 km');
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
+
+  await act(async () => root.unmount());
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('starting odo / trip KM split shows till-now ODO and trip KM', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockEmptyHistory();
+  api.listTripsForVehicle.mockResolvedValueOnce({
+    data: { trips: [{ status: 'closed', turnDate: '2020-01-10T10:00:00', driverKm: 150 }] },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => root.render(<VehicleMaintenance vehicle={{
+    ...vehicle,
+    maintenanceComponents: [{ ...vehicle.maintenanceComponents[0], startingTripKm: 40 }],
+  }} />));
+
+  expect(container.querySelector('[aria-label="Engine Oil starting odometer"]').value).toBe('1000');
+  expect(container.querySelector('[aria-label="Engine Oil starting trip KM"]').value).toBe('40');
+  expect(container.querySelector('[aria-label="Engine Oil till now KM"]').value).toBe('100');
+  expect(container.querySelector('[aria-label="Engine Oil till now trip KM"]').value).toBe('110');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

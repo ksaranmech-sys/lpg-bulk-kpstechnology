@@ -277,7 +277,7 @@ const rules = {
           const name = typeof component?.name === 'string' ? component.name.trim() : '';
           const normalizedName = name.toLowerCase();
           if (!name || name.length > 50 || names.has(normalizedName)) return false;
-          for (const field of ['startingOdometerKm', 'expectedKm', 'reminderKm']) {
+          for (const field of ['startingOdometerKm', 'startingTripKm', 'expectedKm', 'reminderKm']) {
             const value = component[field];
             if (value !== null && value !== undefined && value !== ''
               && (!Number.isFinite(Number(value)) || Number(value) < 0)) return false;

@@ -22,6 +22,7 @@ function maintenanceRows(components = []) {
     return {
       name,
       startingOdometerKm: component.startingOdometerKm == null ? '' : String(component.startingOdometerKm),
+      startingTripKm: component.startingTripKm == null ? '' : String(component.startingTripKm),
       expectedKm: component.expectedKm == null ? '' : String(component.expectedKm),
       reminderKm: component.reminderKm == null ? '' : String(component.reminderKm),
       isStandard: true,
@@ -30,6 +31,7 @@ function maintenanceRows(components = []) {
   const customRows = [...byName.values()].map((component) => ({
     name: String(component.name || '').trim(),
     startingOdometerKm: component.startingOdometerKm == null ? '' : String(component.startingOdometerKm),
+    startingTripKm: component.startingTripKm == null ? '' : String(component.startingTripKm),
     expectedKm: component.expectedKm == null ? '' : String(component.expectedKm),
     reminderKm: component.reminderKm == null ? '' : String(component.reminderKm),
     isStandard: false,
@@ -44,6 +46,14 @@ function numberOrNull(value) {
 function usedKm(component, currentOdometer) {
   if (component.startingOdometerKm === '' || currentOdometer == null) return null;
   const usage = Number(currentOdometer) - Number(component.startingOdometerKm);
+  return Number.isFinite(usage) && usage >= 0 ? usage : null;
+}
+
+// An empty starting trip KM counts as 0, so the whole cumulative total applies.
+function tripKmTillNow(component, latestCumulativeTripKm) {
+  if (latestCumulativeTripKm == null) return null;
+  const startingTripKm = component.startingTripKm === '' ? 0 : Number(component.startingTripKm);
+  const usage = Number(latestCumulativeTripKm) - startingTripKm;
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
@@ -171,6 +181,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
     setComponents((current) => [...current, {
       name,
       startingOdometerKm: '',
+      startingTripKm: '',
       expectedKm: '',
       reminderKm: '',
       isStandard: false,
@@ -203,6 +214,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
       const response = await api.updateVehicleMaintenance(vehicle._id, components.map((component) => ({
         name: component.name.trim(),
         startingOdometerKm: numberOrNull(component.startingOdometerKm),
+        startingTripKm: numberOrNull(component.startingTripKm),
         expectedKm: numberOrNull(component.expectedKm),
         reminderKm: numberOrNull(component.reminderKm),
       })));
@@ -250,8 +262,8 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Starting Odometer (km)</th>
-                <th scope="col">Till now KM</th>
+                <th scope="col">Starting Odo (KM) / Starting Cumulative Trip KM</th>
+                <th scope="col">Till now KM (ODO) / Trip KM</th>
                 <th scope="col">Expected KM</th>
                 <th scope="col">Reminder KM</th>
               </tr>
@@ -259,6 +271,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
             <tbody>
               {components.map((component, index) => {
                 const tillNowKm = usedKm(component, vehicle.lastKnownOdometer);
+                const tillNowTripKm = tripKmTillNow(component, latestCumulativeTripKm);
                 return (
                   <tr key={`${component.name}-${index}`}>
                     <td>
@@ -273,25 +286,49 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
                       )}
                     </td>
                     <td>
-                      <input
-                        aria-label={`${component.name} starting odometer`}
-                        type="number"
-                        min="0"
-                        step="1"
-                        readOnly={!isEditing}
-                        value={component.startingOdometerKm}
-                        onChange={(event) => updateComponent(index, 'startingOdometerKm', event.target.value)}
-                      />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          aria-label={`${component.name} starting odometer`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          readOnly={!isEditing}
+                          value={component.startingOdometerKm}
+                          onChange={(event) => updateComponent(index, 'startingOdometerKm', event.target.value)}
+                        />
+                        <span aria-hidden="true">/</span>
+                        <input
+                          aria-label={`${component.name} starting trip KM`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          readOnly={!isEditing}
+                          value={component.startingTripKm}
+                          placeholder="0"
+                          onChange={(event) => updateComponent(index, 'startingTripKm', event.target.value)}
+                        />
+                      </div>
                     </td>
                     <td>
-                      <input
-                        aria-label={`${component.name} till now KM`}
-                        type="number"
-                        value={tillNowKm == null ? '' : String(tillNowKm)}
-                        readOnly
-                        aria-readonly="true"
-                        placeholder="Calculated automatically"
-                      />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          aria-label={`${component.name} till now KM`}
+                          type="number"
+                          value={tillNowKm == null ? '' : String(tillNowKm)}
+                          readOnly
+                          aria-readonly="true"
+                          placeholder="Calculated automatically"
+                        />
+                        <span aria-hidden="true">/</span>
+                        <input
+                          aria-label={`${component.name} till now trip KM`}
+                          type="number"
+                          value={tillNowTripKm == null ? '' : String(Math.round(tillNowTripKm))}
+                          readOnly
+                          aria-readonly="true"
+                          placeholder="Calculated automatically"
+                        />
+                      </div>
                     </td>
                     <td>
                       <input

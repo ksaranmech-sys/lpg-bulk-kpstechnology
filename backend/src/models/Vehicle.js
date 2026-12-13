@@ -27,6 +27,7 @@ const maintenanceComponentSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 50 },
     startingOdometerKm: { type: Number, min: 0, default: null },
+    startingTripKm: { type: Number, min: 0, default: null },
     expectedKm: { type: Number, min: 0, default: null },
     reminderKm: { type: Number, min: 0, default: null },
   },

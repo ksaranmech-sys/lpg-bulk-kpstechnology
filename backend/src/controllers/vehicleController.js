@@ -202,6 +202,9 @@ async function updateVehicleMaintenance(req, res) {
     startingOdometerKm: component.startingOdometerKm == null || component.startingOdometerKm === ''
       ? null
       : Number(component.startingOdometerKm),
+    startingTripKm: component.startingTripKm == null || component.startingTripKm === ''
+      ? null
+      : Number(component.startingTripKm),
     expectedKm: component.expectedKm == null || component.expectedKm === ''
       ? null
       : Number(component.expectedKm),
