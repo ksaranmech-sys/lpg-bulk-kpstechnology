@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { VEHICLE_TYRE_POSITIONS } from '@kps/shared';
 import * as api from '../../api/api';
+import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
+import CumulativeTripKmBox from './CumulativeTripKmBox';
 
 const MAX_MILEAGE_DIGITS = 7;
 
@@ -14,7 +16,9 @@ function tyreRows(tyres = []) {
       installedOdometerKm: tyre.installedOdometerKm == null
         ? (tyre.odometerKm == null ? '' : String(tyre.odometerKm))
         : String(tyre.installedOdometerKm),
+      startingTripKm: tyre.startingTripKm == null ? '' : String(tyre.startingTripKm),
       manualMileageKm: tyre.manualMileageKm == null ? '' : String(tyre.manualMileageKm),
+      manualTripMileageKm: tyre.manualTripMileageKm == null ? '' : String(tyre.manualTripMileageKm),
       mileageKm: tyre.mileageKm == null ? '' : String(tyre.mileageKm),
       expectedMileageKm: tyre.expectedMileageKm == null ? '' : String(tyre.expectedMileageKm),
     };
@@ -28,6 +32,13 @@ function mileageUntilNow(tyre, currentOdometer) {
   return Number.isFinite(mileage) && mileage >= 0 ? String(mileage) : '';
 }
 
+function tripMileageUntilNow(tyre, latestCumulativeTripKm) {
+  if (tyre.manualTripMileageKm !== '') return tyre.manualTripMileageKm;
+  if (tyre.startingTripKm === '' || latestCumulativeTripKm == null) return '';
+  const mileage = Number(latestCumulativeTripKm) - Number(tyre.startingTripKm);
+  return Number.isFinite(mileage) && mileage >= 0 ? String(mileage) : '';
+}
+
 function mileageInputValue(value) {
   return value.replace(/\D/g, '').slice(0, MAX_MILEAGE_DIGITS);
 }
@@ -37,10 +48,31 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [latestCumulativeTripKm, setLatestCumulativeTripKm] = useState(null);
 
   useEffect(() => {
     setTyres(tyreRows(vehicle?.tyres));
   }, [vehicle?._id, vehicle?.tyres]);
+
+  useEffect(() => {
+    if (!vehicle?._id) {
+      setLatestCumulativeTripKm(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.listTripsForVehicle(vehicle._id)
+      .then((res) => {
+        if (cancelled) return;
+        const rows = buildMonthlyTripKmRows(res.data.trips || []);
+        setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setLatestCumulativeTripKm(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicle?._id]);
 
   function updateTyre(position, field, value) {
     setTyres((current) => current.map((tyre) => (
@@ -57,7 +89,9 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
       const response = await api.updateVehicleTyres(vehicle._id, tyres.map((tyre) => ({
         ...tyre,
         installedOdometerKm: tyre.installedOdometerKm === '' ? null : Number(tyre.installedOdometerKm),
+        startingTripKm: tyre.startingTripKm === '' ? null : Number(tyre.startingTripKm),
         manualMileageKm: tyre.manualMileageKm === '' ? null : Number(tyre.manualMileageKm),
+        manualTripMileageKm: tyre.manualTripMileageKm === '' ? null : Number(tyre.manualTripMileageKm),
         expectedMileageKm: tyre.expectedMileageKm === '' ? null : Number(tyre.expectedMileageKm),
       })));
       onVehicleUpdated?.(response.data.vehicle);
@@ -73,7 +107,10 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
 
   return (
     <form className="card" style={{ marginTop: 24 }} onSubmit={saveTyres}>
-      <h3 className="section-title" style={{ marginTop: 0 }}>Tyre Details - {vehicle.vehicleNumber}</h3>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+        <h3 className="section-title" style={{ margin: 0 }}>Tyre Details - {vehicle.vehicleNumber}</h3>
+        <CumulativeTripKmBox latestCumulativeTripKm={latestCumulativeTripKm} />
+      </div>
       <p style={{ color: '#666', marginTop: -4 }}>
         Enter tyre numbers and ODO readings. Mileage is calculated using the vehicle's latest ODO and can be edited.
       </p>
@@ -90,8 +127,8 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
             <tr>
               <th scope="col">Tyre Position</th>
               <th scope="col">Tyre Numbers (1 &amp; 2)</th>
-              <th scope="col">Installed ODO (km)</th>
-              <th scope="col">Mileage upto now (km)</th>
+              <th scope="col">Installed ODO (km)/Starting Cumulative Trip KM</th>
+              <th scope="col">Mileage upto now (km)/Trip Mileage upto now</th>
               <th scope="col">Expected Mileage (km)</th>
             </tr>
           </thead>
@@ -123,40 +160,77 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
                     </label>
                   </div>
                 </td>
-                <td data-label="Installed ODO (km)">
-                  <input
-                    id={`tyre-installed-odometer-${tyre.position}`}
-                    className="tyre-details-input"
-                    aria-label={`Installed ODO for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]} (km)`}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={MAX_MILEAGE_DIGITS}
-                    value={tyre.installedOdometerKm}
-                    onChange={(event) => updateTyre(
-                      tyre.position,
-                      'installedOdometerKm',
-                      mileageInputValue(event.target.value)
-                    )}
-                  />
+                <td data-label="Installed ODO (km)/Starting Cumulative Trip KM">
+                  <div className="tyre-split">
+                    <input
+                      id={`tyre-installed-odometer-${tyre.position}`}
+                      className="tyre-details-input"
+                      aria-label={`Installed ODO for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]} (km)`}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={MAX_MILEAGE_DIGITS}
+                      value={tyre.installedOdometerKm}
+                      onChange={(event) => updateTyre(
+                        tyre.position,
+                        'installedOdometerKm',
+                        mileageInputValue(event.target.value)
+                      )}
+                    />
+                    <span aria-hidden="true">/</span>
+                    <input
+                      id={`tyre-starting-trip-${tyre.position}`}
+                      className="tyre-details-input"
+                      aria-label={`Starting Cumulative Trip KM for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]}`}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={MAX_MILEAGE_DIGITS}
+                      value={tyre.startingTripKm}
+                      onChange={(event) => updateTyre(
+                        tyre.position,
+                        'startingTripKm',
+                        mileageInputValue(event.target.value)
+                      )}
+                    />
+                  </div>
                 </td>
-                <td data-label="Mileage upto now (km)">
-                  <input
-                    id={`tyre-mileage-${tyre.position}`}
-                    className="tyre-details-input"
-                    aria-label={`Mileage upto now for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]} (km)`}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={MAX_MILEAGE_DIGITS}
-                    value={mileageUntilNow(tyre, vehicle.lastKnownOdometer)}
-                    placeholder="Calculated automatically"
-                    onChange={(event) => updateTyre(
-                      tyre.position,
-                      'manualMileageKm',
-                      mileageInputValue(event.target.value)
-                    )}
-                  />
+                <td data-label="Mileage upto now (km)/Trip Mileage upto now">
+                  <div className="tyre-split">
+                    <input
+                      id={`tyre-mileage-${tyre.position}`}
+                      className="tyre-details-input"
+                      aria-label={`Mileage upto now for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]} (km)`}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={MAX_MILEAGE_DIGITS}
+                      value={mileageUntilNow(tyre, vehicle.lastKnownOdometer)}
+                      placeholder="Calculated automatically"
+                      onChange={(event) => updateTyre(
+                        tyre.position,
+                        'manualMileageKm',
+                        mileageInputValue(event.target.value)
+                      )}
+                    />
+                    <span aria-hidden="true">/</span>
+                    <input
+                      id={`tyre-trip-mileage-${tyre.position}`}
+                      className="tyre-details-input"
+                      aria-label={`Trip Mileage upto now for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]} (km)`}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={MAX_MILEAGE_DIGITS}
+                      value={tripMileageUntilNow(tyre, latestCumulativeTripKm)}
+                      placeholder="Calculated automatically"
+                      onChange={(event) => updateTyre(
+                        tyre.position,
+                        'manualTripMileageKm',
+                        mileageInputValue(event.target.value)
+                      )}
+                    />
+                  </div>
                 </td>
                 <td data-label="Expected Mileage (km)">
                   <input

@@ -10,6 +10,7 @@ import DriversTable from '../features/customer/DriversTable';
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
 import VehicleMaintenanceSection from '../features/dashboard/VehicleMaintenanceSection';
 import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
+import useLatestTripKmByVehicle from '../features/dashboard/useLatestTripKmByVehicle';
 import DieselVerificationSection from '../features/dashboard/DieselVerificationSection';
 
 export default function CustomerDetail() {
@@ -17,6 +18,7 @@ export default function CustomerDetail() {
   const { customerId } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const latestTripKmByVehicle = useLatestTripKmByVehicle(data?.vehicles || []);
 
   useEffect(() => {
     if (!['super_admin', 'customer_admin'].includes(user?.role)) return;
@@ -42,7 +44,10 @@ export default function CustomerDetail() {
   }
 
   const customer = data?.customer;
-  const reminders = getVehicleReminderItems(data?.vehicles || [], { includeExpiryReminders: false });
+  const reminders = getVehicleReminderItems(data?.vehicles || [], {
+    includeExpiryReminders: false,
+    latestTripKmByVehicle,
+  });
 
   return (
     <Layout reminders={reminders}>

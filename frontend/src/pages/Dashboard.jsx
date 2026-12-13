@@ -3,6 +3,7 @@ import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useDashboardData } from '../features/dashboard/useDashboardData';
 import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
+import useLatestTripKmByVehicle from '../features/dashboard/useLatestTripKmByVehicle';
 import RouteKmTable from '../features/dashboard/RouteKmTable';
 import VehiclesTable from '../features/customer/VehiclesTable';
 import ShortageRateForm from '../features/dashboard/ShortageRateForm';
@@ -43,9 +44,11 @@ export default function Dashboard() {
   const canManageDashboardVehicles = user?.role === 'customer_admin'
     || (user?.role === 'super_admin' && Boolean(vehicleManagementCustomerId));
   const dashboardVehicleData = { vehicles };
+  const latestTripKmByVehicle = useLatestTripKmByVehicle(vehicles);
   const reminders = getVehicleReminderItems(vehicles, {
     includeExpiryReminders: ['vehicle_user', 'customer_admin'].includes(user?.role),
     includeMaintenanceReminders: ['super_admin', 'customer_admin', 'vehicle_user'].includes(user?.role),
+    latestTripKmByVehicle,
   });
 
   function updateDashboardVehicleData(update) {

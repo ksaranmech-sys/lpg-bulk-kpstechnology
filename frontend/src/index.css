@@ -379,6 +379,13 @@ tbody tr:hover { background: #f7fbfa; }
   font-size: 10px;
 }
 .tyre-number-field span { display: block; margin-bottom: 3px; }
+.tyre-split {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tyre-split .tyre-details-input { flex: 1 1 0; }
+.tyre-split > span { color: var(--muted); flex: 0 0 auto; }
 .tyre-details-table tbody tr:hover { background: #f7fbfa; }
 .salary-trips-table {
   width: 1500px;

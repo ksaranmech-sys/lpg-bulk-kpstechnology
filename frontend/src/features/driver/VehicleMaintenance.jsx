@@ -3,6 +3,7 @@ import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
 import VehicleTyreDetails from './VehicleTyreDetails';
 import VehicleWarrantyDetails from './VehicleWarrantyDetails';
+import CumulativeTripKmBox from './CumulativeTripKmBox';
 
 const STANDARD_COMPONENTS = [
   'Engine Oil',
@@ -233,22 +234,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
         <h3 id="vehicle-maintenance-title" className="section-title" style={{ margin: 0 }}>
           Vehicle Maintenance - {vehicle.vehicleNumber}
         </h3>
-        <div
-          aria-label="Latest cumulative trip KM"
-          style={{
-            border: '1px solid #d0d7de',
-            borderRadius: 6,
-            background: '#f8fafc',
-            padding: '6px 16px',
-            textAlign: 'center',
-            minWidth: 160,
-          }}
-        >
-          <div style={{ fontSize: 12, color: '#64748b' }}>Cumulative Trip KM</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
-            {latestCumulativeTripKm == null ? '—' : `${Math.round(latestCumulativeTripKm)} km`}
-          </div>
-        </div>
+        <CumulativeTripKmBox latestCumulativeTripKm={latestCumulativeTripKm} />
       </div>
       <p style={{ color: '#666', marginTop: -4 }}>
         Enter the odometer reading when each component was serviced and its expected service interval.

@@ -180,9 +180,15 @@ async function updateVehicleTyres(req, res) {
       installedOdometerKm: tyre.installedOdometerKm == null || tyre.installedOdometerKm === ''
         ? null
         : Number(tyre.installedOdometerKm),
+      startingTripKm: tyre.startingTripKm == null || tyre.startingTripKm === ''
+        ? null
+        : Number(tyre.startingTripKm),
       manualMileageKm: tyre.manualMileageKm == null || tyre.manualMileageKm === ''
         ? null
         : Number(tyre.manualMileageKm),
+      manualTripMileageKm: tyre.manualTripMileageKm == null || tyre.manualTripMileageKm === ''
+        ? null
+        : Number(tyre.manualTripMileageKm),
       expectedMileageKm: tyre.expectedMileageKm == null || tyre.expectedMileageKm === ''
         ? null
         : Number(tyre.expectedMileageKm),

@@ -4,6 +4,7 @@ import { getMaintenanceReminderAlerts } from './maintenanceReminderAlerts';
 export function getVehicleReminderItems(vehicles = [], {
   includeExpiryReminders = true,
   includeMaintenanceReminders = true,
+  latestTripKmByVehicle = {},
 } = {}) {
   const expiryReminders = includeExpiryReminders
     ? vehicles.flatMap((vehicle) => (
@@ -19,15 +20,18 @@ export function getVehicleReminderItems(vehicles = [], {
     ))
     : [];
   const maintenanceReminders = includeMaintenanceReminders
-    ? getMaintenanceReminderAlerts(vehicles).map((alert) => ({
-      key: `maintenance-${alert.key}`,
-      type: 'maintenance',
-      vehicleNumber: alert.vehicleNumber,
-      itemName: alert.componentName,
-      statusText: alert.overdue
-        ? `Overdue by ${Math.abs(alert.remainingKm).toLocaleString()} km`
-        : `Due in ${alert.remainingKm.toLocaleString()} km`,
-    }))
+    ? getMaintenanceReminderAlerts(vehicles, latestTripKmByVehicle).map((alert) => {
+      const unit = alert.measure === 'trip' ? ' (Trip KM)' : '';
+      return {
+        key: `maintenance-${alert.key}`,
+        type: 'maintenance',
+        vehicleNumber: alert.vehicleNumber,
+        itemName: alert.componentName,
+        statusText: alert.overdue
+          ? `Overdue by ${Math.abs(alert.remainingKm).toLocaleString()} km${unit}`
+          : `Due in ${alert.remainingKm.toLocaleString()} km${unit}`,
+      };
+    })
     : [];
 
   return [...expiryReminders, ...maintenanceReminders];

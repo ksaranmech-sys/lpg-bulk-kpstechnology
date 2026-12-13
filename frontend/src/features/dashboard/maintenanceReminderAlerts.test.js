@@ -17,9 +17,54 @@ test('alerts when remaining service kilometres are below the configured reminder
     key: 'vehicle-1-Engine Oil',
     vehicleNumber: 'KA01AB1234',
     componentName: 'Engine Oil',
+    measure: 'odo',
     remainingKm: 500,
     overdue: false,
   }]);
+});
+
+test('alerts on trip kilometres using the latest cumulative trip KM', () => {
+  const vehicle = {
+    _id: 'vehicle-1',
+    vehicleNumber: 'KA01AB1234',
+    lastKnownOdometer: null,
+    maintenanceComponents: [{
+      name: 'Tyre Rotation',
+      startingTripKm: 1000,
+      expectedKm: 5000,
+      reminderKm: 600,
+    }],
+  };
+
+  expect(getMaintenanceReminderAlerts([vehicle], { 'vehicle-1': 5500 })).toEqual([{
+    key: 'vehicle-1-Tyre Rotation-trip',
+    vehicleNumber: 'KA01AB1234',
+    componentName: 'Tyre Rotation',
+    measure: 'trip',
+    remainingKm: 500,
+    overdue: false,
+  }]);
+  expect(getMaintenanceReminderAlerts([vehicle], { 'vehicle-1': 5401 })[0]).toMatchObject({
+    measure: 'trip',
+    remainingKm: 599,
+  });
+});
+
+test('raises no trip alert when the vehicle has no trip total or no starting trip KM', () => {
+  const vehicle = {
+    _id: 'vehicle-1',
+    vehicleNumber: 'KA01AB1234',
+    maintenanceComponents: [{
+      name: 'Tyre Rotation',
+      startingTripKm: null,
+      expectedKm: 5000,
+      reminderKm: 600,
+    }],
+  };
+
+  expect(getMaintenanceReminderAlerts([vehicle], { 'vehicle-1': 9999 })).toEqual([]);
+  vehicle.maintenanceComponents[0].startingTripKm = 1000;
+  expect(getMaintenanceReminderAlerts([vehicle], {})).toEqual([]);
 });
 
 test('alerts only below the reminder threshold and keeps overdue components in the alert list', () => {
