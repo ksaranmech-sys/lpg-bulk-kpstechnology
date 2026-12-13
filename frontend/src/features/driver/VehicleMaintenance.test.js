@@ -148,29 +148,15 @@ test('cancel discards unsaved maintenance edits', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-test('vehicle change history displays recorded maintenance changes', async () => {
+test('vehicle maintenance renders the cumulative trip KM box', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  api.listVehicleHistory.mockResolvedValue({
-    data: {
-      history: [{
-        _id: 'history-1',
-        eventDate: '2026-09-10T12:00:00.000Z',
-        category: 'maintenance',
-        changedBy: { name: 'Fleet Admin' },
-        before: { maintenanceComponents: [{ name: 'Engine Oil', expectedKm: 2000 }] },
-        after: { maintenanceComponents: [{ name: 'Engine Oil', expectedKm: 2500 }] },
-      }],
-    },
-  });
   const container = document.createElement('div');
   const root = createRoot(container);
 
   await act(async () => root.render(<VehicleMaintenance vehicle={vehicle} />));
 
-  expect(container.textContent).toContain('Vehicle Change History');
-  expect(container.textContent).toContain('Vehicle maintenance');
-  expect(container.textContent).toContain('Fleet Admin');
-  expect(container.textContent).toContain('"expectedKm": 2500');
+  expect(container.textContent).not.toContain('Vehicle Change History');
+  expect(container.querySelector('[aria-label="Latest cumulative trip KM"]')).not.toBeNull();
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
