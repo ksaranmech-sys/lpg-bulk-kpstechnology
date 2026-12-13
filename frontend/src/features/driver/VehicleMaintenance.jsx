@@ -304,7 +304,6 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
                           step="1"
                           readOnly={!isEditing}
                           value={component.startingTripKm}
-                          placeholder="0"
                           onChange={(event) => updateComponent(index, 'startingTripKm', event.target.value)}
                         />
                       </div>
