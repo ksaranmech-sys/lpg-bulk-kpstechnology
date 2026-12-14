@@ -566,7 +566,7 @@ async function deleteTrip(req, res) {
 
   if (req.user.role === ROLES.CUSTOMER_ADMIN && String(trip.customer) === String(req.user.customer)) {
     if (!isTripWithinDeletionWindow(trip)) {
-      return res.status(400).json({ error: 'Only trips from the last 45 days can be deleted' });
+      return res.status(400).json({ error: 'Only trips from the last 60 days can be deleted' });
     }
     await trip.deleteOne();
     return res.json({ message: 'Trip deleted successfully' });

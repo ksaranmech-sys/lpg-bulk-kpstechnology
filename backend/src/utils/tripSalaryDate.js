@@ -28,7 +28,7 @@ function getTripSalaryDate(trip) {
   return candidates.reduce((latest, date) => (date > latest ? date : latest));
 }
 
-function isTripWithinDeletionWindow(trip, now = new Date(), windowDays = 45) {
+function isTripWithinDeletionWindow(trip, now = new Date(), windowDays = 60) {
   const salaryDate = getTripSalaryDate(trip);
   const createdDate = trip.createdAt ? new Date(trip.createdAt) : null;
   const date = salaryDate || (

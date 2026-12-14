@@ -95,10 +95,11 @@ test('closed trip month uses the closing diesel filled date', () => {
   assert.equal(tripController.getClosingDieselDate({ dieselEntries: [] }), null);
 });
 
-test('trip deletion is limited to the last 45 days', () => {
+test('trip deletion is limited to the last 60 days', () => {
   const now = new Date('2026-09-15T12:00:00.000Z');
   assert.equal(isTripWithinDeletionWindow({ turnDate: '2026-08-01T12:00:00.000Z' }, now), true);
-  assert.equal(isTripWithinDeletionWindow({ turnDate: '2026-07-31T12:00:00.000Z' }, now), false);
+  assert.equal(isTripWithinDeletionWindow({ turnDate: '2026-07-17T12:00:00.000Z' }, now), true);
+  assert.equal(isTripWithinDeletionWindow({ turnDate: '2026-07-16T12:00:00.000Z' }, now), false);
   assert.equal(isTripWithinDeletionWindow({ turnDate: '2026-09-16T12:00:00.000Z' }, now), false);
 });
 
