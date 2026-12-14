@@ -553,6 +553,17 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
   });
 });
 
+function isCompleteImportedTrip(row) {
+  return Boolean(
+    row.loadingLocation
+    && row.loadingDate
+    && row.unloadingLocation
+    && row.unloadingDate
+    && row.turnNumber != null
+    && row.turnDate
+  );
+}
+
 async function createTripsFromStatement(statement, user) {
   let workbook;
   const extension = path.extname(statement.originalName).toLowerCase();
@@ -604,14 +615,16 @@ async function createTripsFromStatement(statement, user) {
       status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE] },
     });
 
-    if (openTrips.some((trip) => trip.status === TRIP_STATUS.PENDING_CLOSE)) {
+    const completeImportedTrip = isCompleteImportedTrip(row);
+
+    if (!completeImportedTrip && openTrips.some((trip) => trip.status === TRIP_STATUS.PENDING_CLOSE)) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle has a trip awaiting close' });
       continue;
     }
 
     // An open trip only absorbs this row when it is for the same loading day (or has no loading date yet).
     const rowDay = row.loadingDate ? row.loadingDate.toISOString().slice(0, 10) : null;
-    const unfinishedTrip = openTrips.find((trip) => {
+    const unfinishedTrip = completeImportedTrip ? null : openTrips.find((trip) => {
       const tripDay = trip.loadingDate ? trip.loadingDate.toISOString().slice(0, 10) : null;
       return !tripDay || !rowDay || tripDay === rowDay;
     });
@@ -662,7 +675,8 @@ async function createTripsFromStatement(statement, user) {
       tripStatement: statement._id,
       tripStatementName: statement.originalName,
       createdBy: user.id,
-      status: TRIP_STATUS.OPEN,
+      status: completeImportedTrip ? TRIP_STATUS.CLOSED : TRIP_STATUS.OPEN,
+      ...(completeImportedTrip ? { closedAt: row.turnDate } : {}),
       ...(row.loadingLocation ? { loadingLocation: row.loadingLocation } : {}),
       ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
       ...(row.loadingWeightTons != null ? { loadingWeightTons: row.loadingWeightTons } : {}),
@@ -879,6 +893,7 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 });
 
 router.parseTripWorkbookRows = parseTripWorkbookRows;
+router.isCompleteImportedTrip = isCompleteImportedTrip;
 router.buildRouteKmWorkbook = buildRouteKmWorkbook;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
 

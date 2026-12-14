@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
-const { parseTripWorkbookRows } = require('../src/routes/metaRoutes');
+const { parseTripWorkbookRows, isCompleteImportedTrip } = require('../src/routes/metaRoutes');
 
 async function buildWorkbook(turnTime) {
   const workbook = new ExcelJS.Workbook();
@@ -30,11 +30,12 @@ test('parses dotted Indian dates and separates statement rows into trips', async
   worksheet.addRow([
     'Vehicle No.', 'Amount', 'Date', 'Loading Location', 'Date of loading',
     'Loading Weight(ton)', 'Corporation', 'State', 'Unloading Location',
-    'Unloading Weight', 'Trip KM (Two Way)', 'KM Return (Two Way)', 'Date',
+    'Unloading Weight', 'Trip KM (Two Way)', 'KM Return (Two Way)',
+    'Turn', 'Date', 'Fillion Oder Loaction', 'Turn Date', 'Turn Time', 'Date',
   ]);
-  worksheet.addRow(['KL09AY9412', 5000, '19.11.2026', 'COCHIN', '19.11.2026', 17.5, 'HPC', 'KL', 'Palghat', 17.5, 294, 294, '25.11.2026']);
-  worksheet.addRow(['KL09AY9412', 5000, '26.11.2026', 'COCHIN', '26.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, '28.11.2026']);
-  worksheet.addRow(['KL09AY9412', 5000, '29.11.2026', 'COCHIN', '29.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, '30.11.2026']);
+  worksheet.addRow(['KL09AY9412', 5000, '19.11.2026', 'COCHIN', '19.11.2026', 17.5, 'HPC', 'KL', 'Palghat', 17.5, 294, 294, 10, '20.11.2026', 'COCHIN', '26.11.2026', '06:00', '25.11.2026']);
+  worksheet.addRow(['KL09AY9412', 5000, '26.11.2026', 'COCHIN', '26.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, 12, '27.11.2026', 'COCHIN', '29.11.2026', '06:00', '28.11.2026']);
+  worksheet.addRow(['KL09AY9412', 5000, '29.11.2026', 'COCHIN', '29.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, 15, '30.11.2026', 'COCHIN', '05.11.2026', '06:00', '30.11.2026']);
 
   const rows = parseTripWorkbookRows(workbook);
   assert.equal(rows.length, 3);
@@ -44,4 +45,12 @@ test('parses dotted Indian dates and separates statement rows into trips', async
   assert.equal(rows[0].corporation, 'HPC-KL');
   assert.equal(rows[0].tripKm, 294);
   assert.equal(rows[0].returnKm, 294);
+  assert.equal(isCompleteImportedTrip({
+    loadingLocation: 'COCHIN',
+    loadingDate: new Date('2026-11-19T00:00:00.000Z'),
+    unloadingLocation: 'Palghat',
+    unloadingDate: new Date('2026-11-25T00:00:00.000Z'),
+    turnNumber: 10,
+    turnDate: new Date('2026-11-20T00:00:00.000Z'),
+  }), true);
 });
