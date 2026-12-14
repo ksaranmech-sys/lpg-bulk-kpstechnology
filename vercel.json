@@ -1,6 +1,7 @@
 {
   "version": 2,
-  "buildCommand": "npm run build",
+  "installCommand": "npm install --workspace shared --workspace frontend --legacy-peer-deps",
+  "buildCommand": "npm run build:frontend",
   "outputDirectory": "frontend/build",
   "rewrites": [
     {
