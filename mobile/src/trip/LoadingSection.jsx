@@ -7,14 +7,13 @@ import {
   toTimeInputValue,
 } from '@kps/shared';
 import { api, assetToUploadFile, errorMessage } from '../api';
-import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker, TimeField } from '../ui';
+import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, PhotoPicker } from '../ui';
 import { spacing } from '../theme';
 import { ButtonRow, LocationPicker, SummaryChips } from './common';
 
 function LoadingForm({ trip, meta, onSaved, onCancel }) {
   const [loadingLocation, setLocation] = useState(trip.loadingLocation || '');
   const [loadingDate, setDate] = useState(toDateInputValue(trip.loadingDate) || '');
-  const [loadingTime, setTime] = useState(toTimeInputValue(trip.loadingDate));
   const [loadingWeightTons, setLoadingWeightTons] = useState(trip.loadingWeightTons != null ? String(trip.loadingWeightTons) : '');
   const [cleanerExpense, setCleanerExpense] = useState(trip.loadingExpense ? String(trip.loadingExpense) : '');
   const [turn, setTurn] = useState(trip.turnExpense ? String(trip.turnExpense) : '');
@@ -39,9 +38,11 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
       setBusy(false);
       return;
     }
-    const effectiveLoadingTime = loadingTime || (
-      loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : '00:00'
-    );
+    // Time of loading is optional: keep the saved time when the date is unchanged, otherwise
+    // fall back to the entry time (same day as entry) or midnight.
+    const savedDate = toDateInputValue(trip.loadingDate);
+    const effectiveLoadingTime = (savedDate && loadingDate === savedDate && toTimeInputValue(trip.loadingDate))
+      || (loadingDate === entryMinDate ? entryMinDateTime.slice(11, 16) : '00:00');
     try {
       await api.setLoadingDetailsWithPhoto(
         trip._id,
@@ -75,7 +76,6 @@ function LoadingForm({ trip, meta, onSaved, onCancel }) {
         placeholder="Select or enter loading location"
       />
       <DateField label="Date of Loading" value={loadingDate} onChange={setDate} min={toDateInputValue(trip.entryMinDate)} />
-      <TimeField label="Time of Loading (Optional)" value={loadingTime} onChange={setTime} />
       <Field label="Loading Weight (tons) *"><NumberInput value={loadingWeightTons} onChangeText={setLoadingWeightTons} placeholder="e.g. 17.8" /></Field>
       <Field label="Loading Cleaner Expense (Rs)"><NumberInput value={cleanerExpense} onChangeText={setCleanerExpense} /></Field>
       <Field label="Turn (Rs)"><NumberInput value={turn} onChangeText={setTurn} /></Field>

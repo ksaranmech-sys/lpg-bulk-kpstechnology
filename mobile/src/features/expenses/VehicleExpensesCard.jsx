@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { formatMonthLabel, monthKey } from '@kps/shared';
-import { Card, ErrorText, Loading, Muted, Row, Select } from '../../ui';
+import { Card, ComboBox, ErrorText, Loading, Muted, Row } from '../../ui';
 import { SectionTitle } from '../../trip/common';
 import { spacing } from '../../theme';
 import DriverVehicleExpenses from './DriverVehicleExpenses';
@@ -48,13 +48,12 @@ export default function VehicleExpensesCard({ customerId, vehicles, expenses, lo
 
   return (
     <Card title="Vehicle Expenses">
-      <Select
+      <ComboBox
         label="Vehicle Number"
         value={selectedVehicleId}
         options={vehicles.map((entry) => ({ value: String(entry._id), label: entry.vehicleNumber }))}
         onChange={setSelectedVehicleId}
-        placeholder="Select vehicle"
-        dropdown
+        placeholder="Type or select vehicle"
       />
       {vehicle && <Row label={`Total ${currentYear}`} value={formatRs(currentYearTotal)} bold />}
       <ErrorText>{error}</ErrorText>

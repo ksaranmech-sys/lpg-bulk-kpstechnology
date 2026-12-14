@@ -1,18 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { formatDate } from '@kps/shared';
-import { Button, Card, Muted, NavRow } from '../../ui';
+import { AccordionCard, Button, ComboBox, Muted, NavRow } from '../../ui';
 import { spacing } from '../../theme';
 
 // Port of the web Vehicle & Driver List: one row per driver - vehicles can carry several drivers
 // (one per date range) and drivers without a vehicle are listed at the end.
+// Selecting a vehicle narrows the list to that vehicle's drivers; an empty selection shows everything.
 export default function DriversList({ customerId, data, canAdd }) {
   const router = useRouter();
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const vehicles = data?.vehicles || [];
   // Deactivated accounts stay listed (tagged) - they were the vehicle's driver for earlier dates.
   const drivers = (data?.users || []).filter((item) => item.role === 'vehicle_user');
   const vehicleIds = new Set(vehicles.map((vehicle) => String(vehicle._id)));
   const unassignedDrivers = drivers.filter((entry) => !entry.vehicle || !vehicleIds.has(String(entry.vehicle)));
+  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === selectedVehicleId);
+  const visibleVehicles = selectedVehicle ? [selectedVehicle] : vehicles;
+  const visibleUnassigned = selectedVehicle ? [] : unassignedDrivers;
   const driverLine = (driver) => {
     const dates = `${driver.joiningDate ? formatDate(driver.joiningDate) : 'Not set'}${driver.resigningDate ? ` - ${formatDate(driver.resigningDate)}` : ''}`;
     const name = `${driver.displayName || driver.name || 'Unnamed driver'}${driver.isActive === false ? ' (inactive)' : ''}`;
@@ -20,12 +25,19 @@ export default function DriversList({ customerId, data, canAdd }) {
   };
 
   return (
-    <Card
-      title="Vehicle & Driver List"
-      right={canAdd ? <Button title="Add Driver" onPress={() => router.push(`/drivers/new?customerId=${customerId}`)} style={{ minHeight: 36, paddingVertical: 6 }} /> : null}
-    >
+    <AccordionCard title="Vehicle & Driver List">
+      <ComboBox
+        label="Select Vehicle"
+        value={selectedVehicleId}
+        options={vehicles.map((vehicle) => ({ value: String(vehicle._id), label: vehicle.vehicleNumber }))}
+        onChange={setSelectedVehicleId}
+        placeholder="Type or select vehicle (blank = all)"
+      />
+      {canAdd ? (
+        <Button title="Add Driver" onPress={() => router.push(`/drivers/new?customerId=${customerId}`)} style={{ marginBottom: spacing.sm }} />
+      ) : null}
       {vehicles.length === 0 && unassignedDrivers.length === 0 ? <Muted>No vehicles or drivers found.</Muted> : null}
-      {vehicles.map((vehicle) => {
+      {visibleVehicles.map((vehicle) => {
         const vehicleDrivers = drivers
           .filter((entry) => String(entry.vehicle) === String(vehicle._id))
           .sort((a, b) => new Date(a.joiningDate || 0) - new Date(b.joiningDate || 0));
@@ -44,7 +56,7 @@ export default function DriversList({ customerId, data, canAdd }) {
           );
         });
       })}
-      {unassignedDrivers.map((driver) => {
+      {visibleUnassigned.map((driver) => {
         const driverId = driver.id || driver._id;
         return (
           <NavRow
@@ -56,6 +68,6 @@ export default function DriversList({ customerId, data, canAdd }) {
         );
       })}
       <Muted style={{ marginTop: spacing.sm }}>Tap a driver for the salary, trips, leaves, expenses and reminders.</Muted>
-    </Card>
+    </AccordionCard>
   );
 }

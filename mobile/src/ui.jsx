@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  ActivityIndicator, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -208,6 +208,93 @@ export function Select({ label, value, options, onChange, placeholder = 'Select.
           );
         })}
       </View>
+    </Field>
+  );
+}
+
+// Typeable picker, like the web ComboBoxInput: type to filter, tap a suggestion, or use the arrow to see all.
+// allowCustom keeps the typed text as the value (locations, corporations). Otherwise only a picked
+// suggestion (or text that exactly matches one) sets the value, so vehicles always map to a real record.
+export function ComboBox({ label, value, options = [], onChange, placeholder = 'Type to search...', allowCustom = false }) {
+  const items = options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option));
+  const selected = items.find((option) => option.value === value);
+  const shownValue = allowCustom ? value || '' : selected?.label || '';
+  const [query, setQuery] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const text = query ?? shownValue;
+  const needle = (query || '').trim().toLowerCase();
+  const suggestions = !open ? [] : (showAll || !needle)
+    ? items
+    : items.filter((item) => item.label.toLowerCase().includes(needle));
+
+  function handleChangeText(next) {
+    setQuery(next);
+    setShowAll(false);
+    setOpen(true);
+    if (allowCustom) {
+      onChange(next);
+      return;
+    }
+    const exact = items.find((item) => item.label.toLowerCase() === next.trim().toLowerCase());
+    onChange(exact ? exact.value : '');
+  }
+
+  function pick(item) {
+    onChange(item.value);
+    setQuery(null);
+    setOpen(false);
+    setShowAll(false);
+    Keyboard.dismiss();
+  }
+
+  function toggleAll() {
+    if (open && showAll) {
+      setOpen(false);
+      setShowAll(false);
+      Keyboard.dismiss();
+    } else {
+      setOpen(true);
+      setShowAll(true);
+    }
+  }
+
+  return (
+    <Field label={label}>
+      <View style={styles.comboRow}>
+        <TextInput
+          value={text}
+          onChangeText={handleChangeText}
+          onFocus={() => setOpen(true)}
+          onBlur={() => { setOpen(false); setQuery(null); setShowAll(false); }}
+          placeholder={placeholder}
+          placeholderTextColor="#94a3b8"
+          autoCapitalize={allowCustom ? 'words' : 'characters'}
+          accessibilityLabel={label}
+          style={[styles.input, styles.comboInput]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Show all ${label || 'options'}`}
+          accessibilityState={{ expanded: open && showAll }}
+          onPress={toggleAll}
+          hitSlop={8}
+          style={styles.comboArrow}
+        >
+          <Text style={{ color: '#647777' }}>{open && showAll ? '\u25B2' : '\u25BC'}</Text>
+        </Pressable>
+      </View>
+      {suggestions.length > 0 && (
+        <View style={styles.comboMenu}>
+          <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {suggestions.map((item) => (
+              <Pressable key={item.value} onPress={() => pick(item)} style={styles.selectOption}>
+                <Text style={{ color: colors.ink }}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
     </Field>
   );
 }
@@ -461,4 +548,23 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   navTitle: { fontSize: 15, fontWeight: '600', color: colors.ink, marginBottom: 2 },
+  comboRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs },
+  comboInput: { flex: 1 },
+  comboArrow: {
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: '#f8fafc',
+  },
+  comboMenu: {
+    marginTop: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
 });

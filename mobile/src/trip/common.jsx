@@ -1,23 +1,16 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Field, Input, Select } from '../ui';
+import { ComboBox } from '../ui';
 import { colors, spacing } from '../theme';
 
 export { confirm } from '../confirm';
 
 export const trimText = (value) => String(value || '').trim();
 
-// Web uses ComboBoxInput; drivers here can tap a suggestion chip or type a free-text value.
+// Typeable like the web ComboBoxInput: suggestions filter as you type, and any location can still be entered.
 export function LocationPicker({ label, value, onChange, options = [], placeholder }) {
   return (
-    <>
-      <Field label={label}>
-        <Input value={value} onChangeText={onChange} placeholder={placeholder} autoCapitalize="words" />
-      </Field>
-      {options.length > 0 && (
-        <Select value={value} options={options} onChange={(next) => { if (next) onChange(next); }} />
-      )}
-    </>
+    <ComboBox label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} allowCustom />
   );
 }
 

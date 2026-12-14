@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { formatDate, toDateInputValue } from '@kps/shared';
 import { api, errorMessage } from '../api';
-import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, Select, Toggle } from '../ui';
+import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, Toggle, ComboBox } from '../ui';
 import { spacing } from '../theme';
 import { ButtonRow, LocationPicker, SummaryChips, trimText } from './common';
+
+// Corporations the drivers pick from; the route table adds any others.
+const CORPORATION_SUGGESTIONS = ['IOC', 'BPC', 'HPC', 'Super Gas'];
 
 function UnloadingForm({ trip, meta, routeUnloadingOptions, onSaved, onCancel }) {
   const table = meta.routeKmTable || [];
@@ -17,6 +20,7 @@ function UnloadingForm({ trip, meta, routeUnloadingOptions, onSaved, onCancel })
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(toDateInputValue(trip.divertDate) || '');
   const [selectedCorporation, setSelectedCorporation] = useState(() => {
+    if (trip.unloadingCorporation) return trip.unloadingCorporation;
     if (!trip.unloadingLocation) return '';
     const match = table.find((row) => trimText(row?.unloadingLocation) === trimText(trip.unloadingLocation));
     return match?.corporation || '';
@@ -24,9 +28,12 @@ function UnloadingForm({ trip, meta, routeUnloadingOptions, onSaved, onCancel })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const corporations = Array.from(new Set(table.map((row) => row.corporation).filter(Boolean)));
+  const routeCorporations = Array.from(new Set(table.map((row) => row.corporation).filter(Boolean)));
+  const corporationOptions = Array.from(new Set([...CORPORATION_SUGGESTIONS, ...routeCorporations]));
+  // Only narrow the locations when the typed corporation is one the route table knows about.
+  const corporationKnown = routeCorporations.some((corp) => trimText(corp) === trimText(selectedCorporation));
   const filteredUnloadingOptions = routeUnloadingOptions.filter((loc) => (
-    !selectedCorporation || table.some((row) => (
+    !corporationKnown || table.some((row) => (
       trimText(row?.unloadingLocation) === trimText(loc) && trimText(row?.corporation) === trimText(selectedCorporation)
     ))
   ));
@@ -73,6 +80,7 @@ function UnloadingForm({ trip, meta, routeUnloadingOptions, onSaved, onCancel })
     try {
       await api.setUnloading(trip._id, {
         unloadingLocation,
+        unloadingCorporation: trimText(selectedCorporation) || null,
         unloadingWeightTons: Number(unloadingWeightTons),
         unloadingDate,
         manualKm: manualKm === '' ? undefined : Number(manualKm),
@@ -92,12 +100,13 @@ function UnloadingForm({ trip, meta, routeUnloadingOptions, onSaved, onCancel })
   return (
     <View>
       <ErrorText>{error}</ErrorText>
-      <Select
+      <ComboBox
         label="Corporation"
         value={selectedCorporation}
-        options={corporations}
-        placeholder="No corporations in the route table"
-        onChange={(next) => { setSelectedCorporation(next); setLoc(''); }}
+        options={corporationOptions}
+        onChange={setSelectedCorporation}
+        placeholder="Type or select corporation (IOC, BPC, HPC, Super Gas...)"
+        allowCustom
       />
       <LocationPicker
         label="Unloading Location"

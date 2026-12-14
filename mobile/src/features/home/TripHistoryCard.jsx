@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Muted, Select } from '../../ui';
+import { Card, ComboBox, Muted } from '../../ui';
 import DriverTripsByMonth from '../drivers/DriverTripsByMonth';
 
 // Select a vehicle to view its closed trip history.
@@ -11,13 +11,12 @@ export default function TripHistoryCard({ vehicles, setError }) {
     <>
       <Card title="Trip History">
         <Muted style={{ marginBottom: 8 }}>Total Vehicles: {vehicles.length}</Muted>
-        <Select
+        <ComboBox
           label="Select Vehicle"
           value={selectedVehicleId}
           options={vehicles.map((entry) => ({ value: String(entry._id), label: entry.vehicleNumber }))}
           onChange={setSelectedVehicleId}
-          placeholder="Select vehicle"
-          dropdown
+          placeholder="Type or select vehicle"
         />
         {!vehicle ? <Muted>Select a vehicle to view trip history.</Muted> : null}
       </Card>

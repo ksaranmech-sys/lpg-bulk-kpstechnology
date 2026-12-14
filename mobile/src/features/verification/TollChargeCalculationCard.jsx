@@ -16,7 +16,7 @@ import {
 } from '@kps/shared';
 import { api, errorMessage } from '../../api';
 import * as session from '../../session';
-import { Button, Card, ErrorText, Loading, Muted, Select } from '../../ui';
+import { Button, Card, ComboBox, ErrorText, Loading, Muted, Select } from '../../ui';
 import { colors, spacing } from '../../theme';
 
 const MONTH_COUNT = 36;
@@ -281,7 +281,7 @@ export default function TollChargeCalculationCard({ vehicles, loading: vehiclesL
         <Muted>No vehicles available for toll calculation.</Muted>
       ) : (
         <>
-          <Select
+          <ComboBox
             label="Select Vehicle"
             value={vehicleId}
             options={vehicles.map((vehicle) => ({
@@ -295,8 +295,7 @@ export default function TollChargeCalculationCard({ vehicles, loading: vehiclesL
               setMessage('');
               setError('');
             }}
-            placeholder="Select vehicle"
-            dropdown
+            placeholder="Type or select vehicle"
           />
           <Select
             label="Report Month"

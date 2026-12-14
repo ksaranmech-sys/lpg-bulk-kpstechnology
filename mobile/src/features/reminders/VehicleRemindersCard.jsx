@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Muted, Select } from '../../ui';
+import { Card, ComboBox, Muted } from '../../ui';
 import { spacing } from '../../theme';
 import ReminderEditor from './ReminderEditor';
 
@@ -9,7 +9,7 @@ export default function VehicleRemindersCard({ vehicles, onVehicleUpdated }) {
 
   return (
     <Card title="Reminder / Expiry Dates">
-      <Select
+      <ComboBox
         label="Select Vehicle"
         value={selectedVehicleId}
         options={vehicles.map((entry) => ({
@@ -17,8 +17,7 @@ export default function VehicleRemindersCard({ vehicles, onVehicleUpdated }) {
           label: `${entry.vehicleNumber}${entry.driverName ? ` | ${entry.driverName}` : ''}`,
         }))}
         onChange={setSelectedVehicleId}
-        placeholder="Select vehicle"
-        dropdown
+        placeholder="Type or select vehicle"
       />
       {vehicle
         ? <ReminderEditor vehicle={vehicle} onSaved={onVehicleUpdated} variant="days" title="" />

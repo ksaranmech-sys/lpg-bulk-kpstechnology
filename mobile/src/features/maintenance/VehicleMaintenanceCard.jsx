@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Card, ErrorText, Field, Input, Muted, Select, Button } from '../../ui';
+import { Button, Card, ComboBox, ErrorText, Field, Input, Muted } from '../../ui';
 import { api, errorMessage } from '../../api';
 import { spacing } from '../../theme';
 import VehicleTyreDetails from '../expenses/VehicleTyreDetails';
@@ -130,7 +130,7 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
   return (
     <>
       <Card title="Vehicle Maintenance">
-      <Select
+      <ComboBox
         label="Select Vehicle"
         value={selectedVehicleId}
         options={vehicles.map((entry) => ({
@@ -138,8 +138,7 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
           label: `${entry.vehicleNumber}${entry.driverName ? ` | ${entry.driverName}` : ''}`,
         }))}
         onChange={setSelectedVehicleId}
-        placeholder="Select vehicle"
-        dropdown
+        placeholder="Type or select vehicle"
       />
       {!vehicle ? <Muted>Select a vehicle to view maintenance details.</Muted> : (
         <View>

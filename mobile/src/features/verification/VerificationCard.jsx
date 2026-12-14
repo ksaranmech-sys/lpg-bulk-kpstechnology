@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { currentMonth, formatMonthLabel, monthKey } from '@kps/shared';
 import { api, errorMessage } from '../../api';
 import * as session from '../../session';
-import { Button, Card, ErrorText, Loading, Muted, Select } from '../../ui';
+import { Button, Card, ComboBox, ErrorText, Loading, Muted, Select } from '../../ui';
 import { colors, spacing } from '../../theme';
 
 const MONTH_COUNT = 36;
@@ -250,7 +250,7 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
         <Muted>No vehicles available for {config.vehicleDescription}.</Muted>
       ) : (
         <>
-          <Select
+          <ComboBox
             label="Select Vehicle"
             value={vehicleId}
             options={vehicles.map((vehicle) => ({
@@ -263,8 +263,7 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
               setMessage('');
               setError('');
             }}
-            placeholder="Select vehicle"
-            dropdown
+            placeholder="Type or select vehicle"
           />
           <Select
             label="Report Month"
