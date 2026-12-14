@@ -130,6 +130,19 @@ function parseTripDate(value) {
   if (typeof value === 'string') {
     const text = value.trim();
     if (!text) return null;
+    const dottedOrSlashed = text.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:\s+.*)?$/);
+    if (dottedOrSlashed) {
+      const day = Number(dottedOrSlashed[1]);
+      const month = Number(dottedOrSlashed[2]) - 1;
+      const year = Number(dottedOrSlashed[3]);
+      const parsed = new Date(year, month, day);
+      if (
+        parsed.getFullYear() === year
+        && parsed.getMonth() === month
+        && parsed.getDate() === day
+      ) return parsed;
+      return null;
+    }
     const parsed = new Date(text);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
@@ -204,17 +217,23 @@ function parseTripWorkbookRows(workbook) {
     const unloadTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
     const unloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Date'], 3);
     const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
+    const stateColumn = getTripHeaderColumn(header.headers, ['State'], 0);
     const unloadingLocationColumn = getTripHeaderColumn(header.headers, ['Unloading Location'], 0);
     const unloadingWeightColumn = getTripHeaderColumn(header.headers, ['Unloading Weight'], 0);
     const unloadingDateColumn = getTripHeaderColumn(header.headers, ['Date'], 4);
     const fillingOrderColumn = getTripHeaderColumn(header.headers, ['Fillion Oder Loaction', 'Filling Oder Location', 'Filling Order Location'], 0);
     const unTurnDateColumn = getTripHeaderColumn(header.headers, ['Turn Date'], 0);
     const unTurnTimeColumn = getTripHeaderColumn(header.headers, ['Turn Time'], 0);
+    const tripKmColumn = getTripHeaderColumn(header.headers, ['Trip KM (Two Way)', 'Trip KM'], 0);
+    const returnKmColumn = getTripHeaderColumn(header.headers, ['KM Return (Two Way)', 'KM Return'], 0);
 
     for (let rowNumber = header.rowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
       const row = worksheet.getRow(rowNumber);
       const vehicleNumber = String(getTripCellValue(row, vehicleColumn) || '').trim().toUpperCase();
       if (!vehicleNumber) continue;
+      const corporation = String(getTripCellValue(row, corporationColumn) || '').trim();
+      const state = String(getTripCellValue(row, stateColumn) || '').trim();
+      const unloadingCorporation = state && corporation ? `${corporation}-${state}` : corporation;
       rows.push({
         vehicleNumber,
         advanceAmount: parseTripNumber(getTripCellValue(row, advanceAmountColumn)),
@@ -234,12 +253,14 @@ function parseTripWorkbookRows(workbook) {
         rtoDate: parseTripDate(getTripCellValue(row, rtoDateColumn)),
         turnNumber: parseTripNumber(getTripCellValue(row, unloadTurnColumn)),
         turnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
-        corporation: String(getTripCellValue(row, corporationColumn) || '').trim(),
+        corporation: unloadingCorporation,
         unloadingLocation: String(getTripCellValue(row, unloadingLocationColumn) || '').trim(),
         unloadingWeightTons: parseTripNumber(getTripCellValue(row, unloadingWeightColumn)),
         unloadingDate: parseTripDate(getTripCellValue(row, unloadingDateColumn)),
         fillingOrderLocation: String(getTripCellValue(row, fillingOrderColumn) || '').trim(),
         unTurnDate: parseTripDateTime(getTripCellValue(row, unTurnDateColumn), getTripCellValue(row, unTurnTimeColumn)),
+        tripKm: parseTripNumber(getTripCellValue(row, tripKmColumn)),
+        returnKm: parseTripNumber(getTripCellValue(row, returnKmColumn)),
       });
     }
   });
@@ -651,6 +672,8 @@ async function createTripsFromStatement(statement, user) {
       ...(row.unloadingLocation ? { unloadingLocation: row.unloadingLocation } : {}),
       ...(row.unloadingWeightTons != null ? { unloadingWeightTons: row.unloadingWeightTons } : {}),
       ...(row.unloadingDate ? { unloadingDate: row.unloadingDate } : {}),
+      ...(row.tripKm != null ? { tripKmOverride: row.tripKm } : {}),
+      ...(row.returnKm != null ? { manualKmReturn: row.returnKm / 2 } : {}),
       ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
       ...(row.turnDate ? { turnDate: row.turnDate } : {}),
       ...(row.fillingOrderLocation ? { fillingOrderLocation: row.fillingOrderLocation } : {}),
@@ -670,6 +693,8 @@ async function createTripsFromStatement(statement, user) {
       if (row.unloadingLocation) unfinishedTrip.unloadingLocation = row.unloadingLocation;
       if (row.unloadingWeightTons != null) unfinishedTrip.unloadingWeightTons = row.unloadingWeightTons;
       if (row.unloadingDate) unfinishedTrip.unloadingDate = row.unloadingDate;
+      if (row.tripKm != null) unfinishedTrip.tripKmOverride = row.tripKm;
+      if (row.returnKm != null) unfinishedTrip.manualKmReturn = row.returnKm / 2;
       if (row.turnNumber != null) unfinishedTrip.turnNumber = row.turnNumber;
       if (row.turnDate) unfinishedTrip.turnDate = row.turnDate;
       if (row.fillingOrderLocation) unfinishedTrip.fillingOrderLocation = row.fillingOrderLocation;

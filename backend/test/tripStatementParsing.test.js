@@ -23,3 +23,25 @@ test('converts 12 AM to midnight', async () => {
   assert.equal(rows[0].unTurnDate.getHours(), 0);
   assert.equal(rows[0].unTurnDate.getMinutes(), 15);
 });
+
+test('parses dotted Indian dates and separates statement rows into trips', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([
+    'Vehicle No.', 'Amount', 'Date', 'Loading Location', 'Date of loading',
+    'Loading Weight(ton)', 'Corporation', 'State', 'Unloading Location',
+    'Unloading Weight', 'Trip KM (Two Way)', 'KM Return (Two Way)', 'Date',
+  ]);
+  worksheet.addRow(['KL09AY9412', 5000, '19.11.2026', 'COCHIN', '19.11.2026', 17.5, 'HPC', 'KL', 'Palghat', 17.5, 294, 294, '25.11.2026']);
+  worksheet.addRow(['KL09AY9412', 5000, '26.11.2026', 'COCHIN', '26.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, '28.11.2026']);
+  worksheet.addRow(['KL09AY9412', 5000, '29.11.2026', 'COCHIN', '29.11.2026', 17.4, 'HPC', 'KL', 'Palghat', 17.4, 294, 294, '30.11.2026']);
+
+  const rows = parseTripWorkbookRows(workbook);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].loadingDate.getDate(), 19);
+  assert.equal(rows[1].loadingDate.getDate(), 26);
+  assert.equal(rows[2].loadingDate.getDate(), 29);
+  assert.equal(rows[0].corporation, 'HPC-KL');
+  assert.equal(rows[0].tripKm, 294);
+  assert.equal(rows[0].returnKm, 294);
+});
