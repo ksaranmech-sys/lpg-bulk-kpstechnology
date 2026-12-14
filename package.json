@@ -23,6 +23,8 @@
     "seed": "npm --workspace backend run seed"
   },
   "devDependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "react-native-reanimated": "^4.5.1",
     "react-native-worklets": "^0.10.1"
   }
