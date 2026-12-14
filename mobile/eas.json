@@ -20,7 +20,8 @@
     "production": {
       "autoIncrement": true,
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "app-bundle",
+        "credentialsSource": "local"
       },
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://lpg-bulk.kpstechnology.in/api/v1"
