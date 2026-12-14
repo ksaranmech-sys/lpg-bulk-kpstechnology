@@ -5,15 +5,13 @@ import {
   formatDate,
   formatMonthLabel,
   formatTripRoute,
-  isTripDeletableWithinDays,
   tripHistoryDate,
   tripHistoryMonthKey,
 } from '@kps/shared';
 import { api, errorMessage } from '../../api';
-import { Button, Card, Loading, Muted } from '../../ui';
+import { Card, Loading, Muted } from '../../ui';
 import { SectionTitle } from '../../trip/common';
 import { colors, spacing } from '../../theme';
-import { confirm } from '../../confirm';
 
 // Closed trips grouped by the salary-calculation month, newest first.
 function groupClosedTripsBySalaryMonth(trips) {
@@ -38,25 +36,8 @@ export default function DriverTripsByMonth({ vehicle, setError, title = 'Trip Hi
   const router = useRouter();
   const [trips, setTrips] = useState([]);
   const [tripsLoading, setTripsLoading] = useState(false);
-  const [deletingTripId, setDeletingTripId] = useState('');
-
   const closedTrips = trips.filter((trip) => trip.status === 'closed');
   const closedTripGroups = groupClosedTripsBySalaryMonth(closedTrips);
-
-  async function deleteTrip(trip) {
-    if (!isTripDeletableWithinDays(trip)) return;
-    if (!(await confirm('Delete this trip history entry?'))) return;
-    setDeletingTripId(trip._id);
-    setError('');
-    try {
-      await api.deleteTrip(trip._id);
-      setTrips((current) => current.filter((entry) => entry._id !== trip._id));
-    } catch (err) {
-      setError(errorMessage(err, 'Failed to delete trip history'));
-    } finally {
-      setDeletingTripId('');
-    }
-  }
 
   useEffect(() => {
     let active = true;
@@ -98,15 +79,6 @@ export default function DriverTripsByMonth({ vehicle, setError, title = 'Trip Hi
                     </Text>
                     <Muted>{`Trip close: ${formatDate(salaryDate)}`}</Muted>
                   </Pressable>
-                  {isTripDeletableWithinDays(trip) ? (
-                    <Button
-                      title={deletingTripId === trip._id ? 'Deleting...' : 'Delete'}
-                      variant="danger"
-                      disabled={deletingTripId === trip._id}
-                      onPress={() => deleteTrip(trip)}
-                      style={{ minHeight: 36, paddingVertical: 6, paddingHorizontal: 10 }}
-                    />
-                  ) : null}
                 </View>
               ))}
             </View>

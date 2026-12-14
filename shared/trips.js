@@ -37,14 +37,6 @@ export function tripHistoryDate(trip) {
   return candidates.reduce((latest, date) => (date > latest ? date : latest));
 }
 
-export function isTripDeletableWithinDays(trip, days = 60, now = new Date()) {
-  const date = tripHistoryDate(trip);
-  const nowTime = now.getTime();
-  return !Number.isNaN(date.getTime())
-    && date.getTime() <= nowTime
-    && date.getTime() >= nowTime - days * 24 * 60 * 60 * 1000;
-}
-
 export function tripHistoryMonthKey(trip) {
   return monthKey(tripHistoryDate(trip));
 }
