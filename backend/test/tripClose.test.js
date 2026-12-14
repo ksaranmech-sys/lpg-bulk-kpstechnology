@@ -23,6 +23,16 @@ test('tripController exposes a closeTrip endpoint', () => {
   assert.equal(typeof tripController.closeTrip, 'function');
 });
 
+test('a trip with a Load Turn date is normalized to closed', () => {
+  const trip = {
+    status: 'open',
+    turnDate: new Date('2026-11-20T06:00:00.000Z'),
+  };
+  assert.equal(tripController.normalizeTurnDateTripStatus(trip), true);
+  assert.equal(trip.status, 'closed');
+  assert.equal(trip.closedAt.toISOString(), '2026-11-20T06:00:00.000Z');
+});
+
 test('trip close requires loading and unloading location and date', () => {
   assert.deepEqual(tripController.getMissingTripRouteFields({}), [
     'loading location',

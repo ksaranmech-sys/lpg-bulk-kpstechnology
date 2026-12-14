@@ -202,10 +202,16 @@ async function listTripsForVehicle(req, res) {
   if (req.query.status) filter.status = req.query.status;
 
   const trips = await Trip.find(filter).sort('-createdAt');
+  for (const trip of trips) {
+    if (normalizeTurnDateTripStatus(trip)) await trip.save();
+  }
+  const visibleTrips = req.query.status
+    ? trips.filter((trip) => trip.status === req.query.status)
+    : trips;
   // driverKm is the same per-trip KM used for driver salary, so monthly totals match salary KM.
   const routeKmTable = metaRoutes.loadRouteKmTable();
   res.json({
-    trips: trips.map((trip) => {
+    trips: visibleTrips.map((trip) => {
       const plain = typeof trip.toObject === 'function' ? trip.toObject() : trip;
       return { ...plain, driverKm: getTripCorporationKm(plain, routeKmTable) };
     }),
@@ -218,6 +224,7 @@ async function getTrip(req, res) {
     .populate('vehicle', 'vehicleNumber')
     .populate('customer', 'companyName email');
   if (!trip) return res.status(404).json({ error: 'Trip not found' });
+  if (normalizeTurnDateTripStatus(trip)) await trip.save();
   const previousTrip = await Trip.findOne({
     vehicle: trip.vehicle._id,
     createdAt: { $lt: trip.createdAt },
@@ -533,6 +540,15 @@ async function finalizeTripClose(trip, user) {
   return isFinalClose;
 }
 
+function normalizeTurnDateTripStatus(trip) {
+  if (trip.status !== TRIP_STATUS.CLOSED && trip.turnDate) {
+    trip.status = TRIP_STATUS.CLOSED;
+    trip.closedAt = getTripCloseDate(trip);
+    return true;
+  }
+  return false;
+}
+
 // POST /api/v1/trips/:tripId/close
 async function closeTrip(req, res) {
   const trip = await getOpenTripOr404(req, res);
@@ -583,4 +599,5 @@ module.exports = {
   deleteUnloadingTurnDetails,
   closeTrip,
   deleteTrip,
+  normalizeTurnDateTripStatus,
 };
