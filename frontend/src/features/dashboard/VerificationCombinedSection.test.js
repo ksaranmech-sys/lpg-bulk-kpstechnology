@@ -277,6 +277,7 @@ test('uploads a trip statement without parsing it', async () => {
       expect.any(File)
     );
     expect(container.textContent).toContain('Trip statement uploaded successfully.');
+    expect(container.textContent).toContain('Press Create trip to create trips.');
   } finally {
     await act(async () => root.unmount());
     delete window.IS_REACT_ACT_ENVIRONMENT;

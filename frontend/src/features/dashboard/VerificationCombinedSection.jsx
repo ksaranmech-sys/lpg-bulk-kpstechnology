@@ -352,11 +352,8 @@ export default function VerificationCombinedSection({ vehicles, loading, user })
     setTripUploadError('');
     setTripUploadMessage('');
     try {
-      const response = await api.uploadTripStatement({ vehicleId, month }, file);
-      const createdCount = response.data?.created?.length || 0;
-      setTripUploadMessage(createdCount
-        ? `Trip statement uploaded. ${createdCount} trip${createdCount === 1 ? '' : 's'} created from the new file.`
-        : 'Trip statement uploaded successfully.');
+      await api.uploadTripStatement({ vehicleId, month }, file);
+      setTripUploadMessage('Trip statement uploaded successfully. Press Create trip to create trips.');
       setTripUploadFile(null);
       const fileInput = document.getElementById('trip-statement-upload');
       if (fileInput) fileInput.value = '';

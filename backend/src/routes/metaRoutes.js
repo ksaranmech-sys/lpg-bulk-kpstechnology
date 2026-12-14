@@ -504,16 +504,9 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
     fileHash,
     uploadedBy: req.user.id,
   });
-  const tripResult = await createTripsFromStatement(upload, req.user);
-  if (tripResult.error) {
-    await TripStatement.deleteOne({ _id: upload._id });
-    return res.status(tripResult.error.status).json({ error: tripResult.error.message });
-  }
   return res.status(201).json({
     type: 'trip',
     upload: { _id: upload._id, originalName: upload.originalName },
-    created: tripResult.created,
-    skipped: tripResult.skipped,
   });
 });
 
