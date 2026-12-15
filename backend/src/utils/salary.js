@@ -253,6 +253,17 @@ function getSalaryMonthBounds(month) {
   };
 }
 
+// Trip instants are compared against IST month edges so a Load Turn on the 1st (IST) lands in that month on any server timezone.
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function getSalaryMonthInstantBounds(month) {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return {
+    start: new Date(Date.UTC(year, monthNumber - 1, 1) - IST_OFFSET_MS),
+    end: new Date(Date.UTC(year, monthNumber, 1) - IST_OFFSET_MS),
+  };
+}
+
 // A month's salary is calculable from the 5th of the FOLLOWING month - trips that straddle the
 // month boundary close during the first days of the next month, so the grace period gives every
 // advance/expense a chance to be entered before settlement.
@@ -507,9 +518,10 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
   // A vehicle can carry several drivers over time (one per date range) - only trips that fall
   // inside this driver's own joining/resigning window belong on their sheet. A trip that crosses
   // an assignment boundary also belongs to each driver who completed a KM leg during their window.
+  const tripMonth = getSalaryMonthInstantBounds(month);
   const monthTrips = trips.filter((trip) => (
     isSalaryTripReady(trip)
-    && isTripInSalaryMonth(trip, monthStart, monthEndExclusive)
+    && isTripInSalaryMonth(trip, tripMonth.start, tripMonth.end)
     && (
       isDriverAssignedOn(driver, getTripSalaryDate(trip))
       || getDriverKmShare(trip, driver, routeKmTable) > 0
@@ -623,6 +635,7 @@ module.exports = {
   sumTripDieselLitres,
   sumTripExpenses,
   getSalaryMonthBounds,
+  getSalaryMonthInstantBounds,
   getSalaryMonthAvailability,
   getLatestCalculableSalaryMonth,
   getProvisionalSalaryMonth,

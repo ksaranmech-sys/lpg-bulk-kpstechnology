@@ -894,6 +894,15 @@ test('salary month follows the Load Turn date, ignoring loading, unloading and u
   assert.equal(customerController.isTripInSalaryMonth(unTurnNextMonth, sepStart, sepEnd), false);
 });
 
+test('salary month uses the IST calendar, so a Load Turn at IST midnight on the 1st belongs to the new month', () => {
+  // 1/12/2026 00:00 IST is 30/11/2026 18:30 UTC.
+  const trip = { loadingDate: new Date('2026-11-26T00:00:00+05:30'), unloadingDate: new Date('2026-11-30T00:00:00+05:30'), turnDate: new Date('2026-12-01T00:00:00+05:30'), dieselEntries: [] };
+  const { start: novStart, end: novEnd } = customerController.getSalaryMonthInstantBounds('2026-11');
+  const { start: decStart, end: decEnd } = customerController.getSalaryMonthInstantBounds('2026-12');
+  assert.equal(customerController.isTripInSalaryMonth(trip, novStart, novEnd), false);
+  assert.equal(customerController.isTripInSalaryMonth(trip, decStart, decEnd), true);
+});
+
 test('Corporation KM excludes routes below 200 KM when less than 200KM charges are enabled', () => {
   const trips = [
     { loadingLocation: 'Short', unloadingLocation: 'Route', fillingOrderLocation: 'Short' },
