@@ -6,8 +6,9 @@ import { Button, Card, DateField, ErrorText, Muted } from '../../ui';
 import { colors, spacing } from '../../theme';
 import { ReminderDaySummary, ReminderSummary, reminderDayStatus } from './ReminderSummary';
 
-// Port of VehicleReminderEditor (variant="status", driver dashboard) and DriverReminderEditor
-// (variant="days", admin driver page). Saves { documentReminders: { key: { expiryDate } } }.
+// variant="status" mirrors web VehicleReminderEditor; variant="days" mirrors the admin driver page.
+// An empty title renders the body without its own Card so callers can supply the container.
+// Saves { documentReminders: { key: { expiryDate } } }.
 export default function ReminderEditor({ vehicle, onSaved, variant = 'status', title = 'Reminder / Expiry Dates' }) {
   const [reminderDates, setReminderDates] = useState({});
   const [dirty, setDirty] = useState(false);
@@ -24,7 +25,7 @@ export default function ReminderEditor({ vehicle, onSaved, variant = 'status', t
       ])
     ));
     setDirty(false);
-  }, [vehicle?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vehicle]);
 
   async function save() {
     if (!vehicle) return;
@@ -50,8 +51,8 @@ export default function ReminderEditor({ vehicle, onSaved, variant = 'status', t
   if (!vehicle) return null;
   const statusFor = variant === 'days' ? reminderDayStatus : reminderStatusText;
 
-  return (
-    <Card title={title}>
+  const body = (
+    <>
       {variant === 'days'
         ? <ReminderDaySummary reminders={vehicle.documentReminders} />
         : <ReminderSummary reminders={vehicle.documentReminders} />}
@@ -87,8 +88,10 @@ export default function ReminderEditor({ vehicle, onSaved, variant = 'status', t
       {dirty && (
         <Button title="Save Reminder Dates" onPress={save} loading={saving} style={{ marginTop: spacing.md }} />
       )}
-    </Card>
+    </>
   );
+
+  return title ? <Card title={title}>{body}</Card> : <View>{body}</View>;
 }
 
 const styles = StyleSheet.create({

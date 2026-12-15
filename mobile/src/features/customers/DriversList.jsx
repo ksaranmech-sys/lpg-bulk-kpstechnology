@@ -7,7 +7,7 @@ import { spacing } from '../../theme';
 // Port of the web Vehicle & Driver List: one row per driver - vehicles can carry several drivers
 // (one per date range) and drivers without a vehicle are listed at the end.
 // Selecting a vehicle narrows the list to that vehicle's drivers; an empty selection shows everything.
-export default function DriversList({ customerId, data, canAdd }) {
+export default function DriversList({ customerId, data, canAdd, embedded = false }) {
   const router = useRouter();
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const vehicles = data?.vehicles || [];
@@ -24,8 +24,8 @@ export default function DriversList({ customerId, data, canAdd }) {
     return `${name} | ${driver.mobileNumber || 'No phone'}\n${driver.username} | Joining Date: ${dates}`;
   };
 
-  return (
-    <AccordionCard title="Vehicle & Driver List">
+  const body = (
+    <>
       <ComboBox
         label="Select Vehicle"
         value={selectedVehicleId}
@@ -68,6 +68,9 @@ export default function DriversList({ customerId, data, canAdd }) {
         );
       })}
       <Muted style={{ marginTop: spacing.sm }}>Tap a driver for the salary, trips, leaves, expenses and reminders.</Muted>
-    </AccordionCard>
+    </>
   );
+
+  if (embedded) return body;
+  return <AccordionCard title="Vehicle & Driver List">{body}</AccordionCard>;
 }

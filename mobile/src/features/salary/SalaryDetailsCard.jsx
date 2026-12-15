@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, Text } from 'react-native';
 import { currentMonth, formatDate, formatMonthLabel, latestCalculableMonth } from '@kps/shared';
 import { api } from '../../api';
-import { Button, Card, Loading, Muted, Row, Select } from '../../ui';
+import { Button, Card, ComboBox, Loading, Muted, Row, Select } from '../../ui';
 import { spacing } from '../../theme';
 import { calculableMonthOptions, leavesTakenInMonth } from './months';
 
@@ -15,6 +15,10 @@ export default function SalaryDetailsCard({ customerId, customerData, driverUser
   const [salariesLoading, setSalariesLoading] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const visibleDrivers = selectedVehicleId
+    ? driverUsers.filter((driver) => String(driver.vehicle || '') === selectedVehicleId)
+    : driverUsers;
 
   useEffect(() => {
     let active = true;
@@ -53,7 +57,19 @@ export default function SalaryDetailsCard({ customerId, customerData, driverUser
               : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
           </Muted>
           {driverUsers.length === 0 ? <Muted>No drivers found.</Muted> : null}
-          {salariesLoading ? <Loading text="Loading salary details..." /> : driverUsers.map((driver) => {
+          {customerData?.vehicles?.length > 0 ? (
+            <ComboBox
+              label="Select Vehicle"
+              value={selectedVehicleId}
+              options={customerData.vehicles.map((vehicle) => ({ value: String(vehicle._id), label: vehicle.vehicleNumber }))}
+              onChange={setSelectedVehicleId}
+              placeholder="Type or select vehicle (blank = all)"
+            />
+          ) : null}
+          {!salariesLoading && driverUsers.length > 0 && visibleDrivers.length === 0 ? (
+            <Muted>No drivers for the selected vehicle.</Muted>
+          ) : null}
+          {salariesLoading ? <Loading text="Loading salary details..." /> : visibleDrivers.map((driver) => {
         const driverId = driver.id || driver._id;
         const salary = driverSalaries[driverId];
         const vehicleNumber = customerData?.vehicles?.find((vehicle) => String(vehicle._id) === String(driver.vehicle))?.vehicleNumber || 'Unassigned';

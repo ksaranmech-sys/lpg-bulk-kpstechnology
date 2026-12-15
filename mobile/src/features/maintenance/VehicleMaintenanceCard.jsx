@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../api';
 import { spacing } from '../../theme';
 import VehicleTyreDetails from '../expenses/VehicleTyreDetails';
 import VehicleWarrantyDetails from './VehicleWarrantyDetails';
+import { CumulativeTripKmBox, useVehicleMonthlyTripRows } from './TripKm';
 
 const compactInputStyle = { paddingHorizontal: spacing.sm, paddingVertical: 6, fontSize: 14, minHeight: 36 };
 
@@ -17,34 +18,56 @@ const STANDARD_COMPONENTS = [
   'Tyre Powder',
 ];
 
+function toText(value) {
+  return value == null ? '' : String(value);
+}
+
+function componentRow(name, component, isStandard) {
+  return {
+    name,
+    startingOdometerKm: toText(component.startingOdometerKm),
+    startingTripKm: toText(component.startingTripKm),
+    expectedKm: toText(component.expectedKm),
+    reminderKm: toText(component.reminderKm),
+    isStandard,
+  };
+}
+
 function maintenanceRows(components = []) {
   const byName = new Map(components.map((component) => [String(component.name || '').trim().toLowerCase(), component]));
   byName.delete('battery');
   const standardRows = STANDARD_COMPONENTS.map((name) => {
     const component = byName.get(name.toLowerCase()) || {};
     byName.delete(name.toLowerCase());
-    return {
-      name,
-      startingOdometerKm: component.startingOdometerKm == null ? '' : String(component.startingOdometerKm),
-      expectedKm: component.expectedKm == null ? '' : String(component.expectedKm),
-      reminderKm: component.reminderKm == null ? '' : String(component.reminderKm),
-      isStandard: true,
-    };
+    return componentRow(name, component, true);
   });
-  const customRows = [...byName.values()].map((component) => ({
-    name: String(component.name || '').trim(),
-    startingOdometerKm: component.startingOdometerKm == null ? '' : String(component.startingOdometerKm),
-    expectedKm: component.expectedKm == null ? '' : String(component.expectedKm),
-    reminderKm: component.reminderKm == null ? '' : String(component.reminderKm),
-    isStandard: false,
-  }));
+  const customRows = [...byName.values()].map((component) => componentRow(String(component.name || '').trim(), component, false));
   return [...standardRows, ...customRows];
 }
 
+function numberOrNull(value) {
+  return value === '' ? null : Number(value);
+}
+
 function usedKm(component, currentOdometer) {
-  if (!component.startingOdometerKm || currentOdometer == null) return '';
-  const value = Number(currentOdometer) - Number(component.startingOdometerKm);
-  return Number.isFinite(value) && value >= 0 ? String(value) : '';
+  if (component.startingOdometerKm === '' || currentOdometer == null) return null;
+  const usage = Number(currentOdometer) - Number(component.startingOdometerKm);
+  return Number.isFinite(usage) && usage >= 0 ? usage : null;
+}
+
+// Trip KM till now needs a starting trip KM value; until one is entered it shows the placeholder.
+function tripKmTillNow(component, latestCumulativeTripKm) {
+  if (latestCumulativeTripKm == null || component.startingTripKm === '') return null;
+  const usage = Number(latestCumulativeTripKm) - Number(component.startingTripKm);
+  return Number.isFinite(usage) && usage >= 0 ? usage : null;
+}
+
+function digitsOnly(value) {
+  return value.replace(/\D/g, '');
+}
+
+function displayKm(value) {
+  return value == null ? '' : String(Math.round(value));
 }
 
 export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
@@ -56,6 +79,15 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const { latestCumulativeTripKm } = useVehicleMonthlyTripRows(vehicle?._id);
+
+  useEffect(() => {
+    setSelectedVehicleId((currentId) => (
+      vehicles.some((entry) => String(entry._id) === String(currentId))
+        ? currentId
+        : String(vehicles[0]?._id || '')
+    ));
+  }, [vehicles]);
 
   useEffect(() => {
     setComponents(maintenanceRows(vehicle?.maintenanceComponents));
@@ -92,6 +124,7 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
     setComponents((current) => [...current, {
       name,
       startingOdometerKm: '',
+      startingTripKm: '',
       expectedKm: '',
       reminderKm: '',
       isStandard: false,
@@ -113,13 +146,14 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
     try {
       const response = await api.updateVehicleMaintenance(vehicle._id, components.map((component) => ({
         name: component.name.trim(),
-        startingOdometerKm: component.startingOdometerKm === '' ? null : Number(component.startingOdometerKm),
-        expectedKm: component.expectedKm === '' ? null : Number(component.expectedKm),
-        reminderKm: component.reminderKm === '' ? null : Number(component.reminderKm),
+        startingOdometerKm: numberOrNull(component.startingOdometerKm),
+        startingTripKm: numberOrNull(component.startingTripKm),
+        expectedKm: numberOrNull(component.expectedKm),
+        reminderKm: numberOrNull(component.reminderKm),
       })));
-      onVehicleUpdated(response.data.vehicle);
+      onVehicleUpdated?.(response.data.vehicle);
       setEditing(false);
-      setMessage('Vehicle maintenance saved.');
+      setMessage('Vehicle maintenance reminders saved.');
     } catch (err) {
       setError(errorMessage(err, 'Failed to save vehicle maintenance.'));
     } finally {
@@ -142,8 +176,9 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
       />
       {!vehicle ? <Muted>Select a vehicle to view maintenance details.</Muted> : (
         <View>
+          <CumulativeTripKmBox latestCumulativeTripKm={latestCumulativeTripKm} />
           <Muted style={{ marginBottom: spacing.md }}>
-            Till now KM is calculated from the latest odometer reading.
+            Till now KM is calculated from the latest odometer reading and the latest cumulative trip KM.
           </Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {components.map((component, index) => (
@@ -170,13 +205,32 @@ export default function VehicleMaintenanceCard({ vehicles, onVehicleUpdated }) {
                       value={component.startingOdometerKm}
                       editable={editing}
                       keyboardType="number-pad"
-                      onChangeText={(value) => updateComponent(index, 'startingOdometerKm', value.replace(/\D/g, ''))}
+                      onChangeText={(value) => updateComponent(index, 'startingOdometerKm', digitsOnly(value))}
                       style={compactInputStyle}
                     />
                   </Field>
-                  <Field label="Till now KM" style={styles.rowField}>
+                  <Field label="Starting Trip KM" style={styles.rowField}>
                     <Input
-                      value={usedKm(component, vehicle.lastKnownOdometer)}
+                      value={component.startingTripKm}
+                      editable={editing}
+                      keyboardType="number-pad"
+                      onChangeText={(value) => updateComponent(index, 'startingTripKm', digitsOnly(value))}
+                      style={compactInputStyle}
+                    />
+                  </Field>
+                </View>
+                <View style={styles.fieldRow}>
+                  <Field label="Till now KM (ODO)" style={styles.rowField}>
+                    <Input
+                      value={displayKm(usedKm(component, vehicle.lastKnownOdometer))}
+                      editable={false}
+                      placeholder="Calculated automatically"
+                      style={compactInputStyle}
+                    />
+                  </Field>
+                  <Field label="Till now Trip KM" style={styles.rowField}>
+                    <Input
+                      value={displayKm(tripKmTillNow(component, latestCumulativeTripKm))}
                       editable={false}
                       placeholder="Calculated automatically"
                       style={compactInputStyle}

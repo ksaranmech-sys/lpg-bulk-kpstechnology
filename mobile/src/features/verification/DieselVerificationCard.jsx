@@ -6,24 +6,27 @@ import {
   formatVerificationKilometres,
   formatVerificationLitres,
   formatVerificationMileage,
-  getDieselVerificationDateRange,
 } from '@kps/shared';
 import { api } from '../../api';
 import VerificationCard from './VerificationCard';
 
 const config = {
   title: 'Diesel Verification & DEF',
+  statementName: 'diesel',
   vehicleDescription: 'diesel verification',
   description: 'Upload the monthly Diesel / DEF statement and compare it with trip records for the selected salary month.',
   comparisonDescription: 'Diesel statement quantities are matched to each trip from the previous Load Turn through the day before this trip’s Load Turn.',
-  endpoint: 'diesel-verifications',
+  downloadPath: '/diesel-verifications',
   listUploads: api.listDieselVerifications,
   createUpload: api.createDieselVerification,
   downloadUpload: api.downloadDieselVerificationFile,
   deleteUpload: api.deleteDieselVerification,
-  getDateRange: getDieselVerificationDateRange,
   buildRows: buildDieselVerificationRows,
+  hasRecords: (upload) => Array.isArray(upload.dieselRecords) && Array.isArray(upload.defRecords),
+  recordsError: 'One or more diesel statements do not contain transaction records.',
   formatDate: formatVerificationDate,
+  calculateLabel: 'Calculate Diesel Verification',
+  calculateError: 'Failed to calculate diesel verification.',
   uploadSuccess: 'Monthly fuel statement uploaded.',
   loadError: 'Failed to load diesel verification data.',
   uploadError: 'Failed to upload diesel statement.',
@@ -38,10 +41,10 @@ const config = {
     { key: 'unloadingDate', label: 'Unloading', width: 96, value: (row) => formatVerificationDate(row.unloadingDate) },
     { key: 'tripKm', label: 'Odometer KM', width: 100, value: (row) => formatVerificationKilometres(row.tripKm) },
     { key: 'mileageKmPerLitre', label: 'Mileage', width: 82, value: (row) => formatVerificationMileage(row.mileageKmPerLitre) },
-    { key: 'dieselForTrip', label: 'Diesel (Trip)', width: 96, value: (row) => formatVerificationLitres(row.dieselForTrip) },
-    { key: 'tripDiesel', label: 'Diesel (Filled)', width: 100, value: (row) => formatVerificationLitres(row.tripDiesel) },
-    { key: 'dieselFromDocument', label: 'Diesel (Document)', width: 118, value: (row) => formatVerificationLitres(row.dieselFromDocument) },
-    { key: 'defAmountFromDocument', label: 'DEF (Document)', width: 112, value: (row) => formatVerificationAmount(row.defAmountFromDocument) },
+    { key: 'dieselForTrip', label: 'Diesel (Trip)', width: 96, value: (row) => formatVerificationLitres(row.dieselForTrip), total: { field: 'dieselForTrip', format: formatVerificationLitres } },
+    { key: 'tripDiesel', label: 'Diesel (Filled)', width: 100, value: (row) => formatVerificationLitres(row.tripDiesel), total: { field: 'tripDiesel', format: formatVerificationLitres } },
+    { key: 'dieselFromDocument', label: 'Diesel (Document)', width: 118, value: (row) => formatVerificationLitres(row.dieselFromDocument), total: { field: 'dieselFromDocument', format: formatVerificationLitres } },
+    { key: 'defAmountFromDocument', label: 'DEF (Document)', width: 112, value: (row) => formatVerificationAmount(row.defAmountFromDocument), total: { field: 'defAmountFromDocument', format: formatVerificationAmount } },
   ],
 };
 

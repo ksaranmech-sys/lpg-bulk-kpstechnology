@@ -4,10 +4,9 @@ import { ROLES } from '@kps/shared';
 import { api, errorMessage } from '../../api';
 import { AccordionCard, ErrorText, Loading, Screen } from '../../ui';
 import { showReminderPopup } from '../reminders/ReminderSummary';
-import DriversList from '../customers/DriversList';
 import TripHistoryCard from './TripHistoryCard';
+import VehicleDriverLeaveSection from './VehicleDriverLeaveSection';
 import VehicleExpensesCard from '../expenses/VehicleExpensesCard';
-import LeavesCard from '../leaves/LeavesCard';
 import SalaryDetailsCard from '../salary/SalaryDetailsCard';
 import MonthlyIncomeCard from './MonthlyIncomeCard';
 import VehicleRemindersCard from '../reminders/VehicleRemindersCard';
@@ -85,18 +84,18 @@ export default function CustomerAdminHome({ user }) {
       <ErrorText>{error}</ErrorText>
       <MonthlyIncomeCard customerId={customerId} />
       <SalaryDetailsCard customerId={customerId} customerData={customerData} driverUsers={driverUsers} leaves={leaves} />
-      <DriversList customerId={customerId} data={customerData || { vehicles, users: [] }} canAdd />
       <TripHistoryCard vehicles={listVehicles} setError={setError} />
-      <LeavesCard
+      <VehicleDriverLeaveSection
+        customerId={customerId}
+        customerData={customerData}
+        vehicles={listVehicles}
+        driverUsers={driverUsers}
         leaves={leaves}
         setLeaves={setLeaves}
         leavesLoading={leavesLoading}
         leaveError={leaveError}
         setLeaveError={setLeaveError}
-        drivers={driverUsers}
-        isDriver={false}
       />
-
       <VehicleExpensesCard
         customerId={customerId}
         vehicles={listVehicles}

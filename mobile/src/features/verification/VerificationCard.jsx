@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { currentMonth, formatMonthLabel, monthKey } from '@kps/shared';
+import { currentMonth, formatMonthLabel, monthKey, previousMonth } from '@kps/shared';
 import { api, errorMessage } from '../../api';
 import * as session from '../../session';
 import { Button, Card, ComboBox, ErrorText, Loading, Muted, Select } from '../../ui';
 import { colors, spacing } from '../../theme';
 
 const MONTH_COUNT = 36;
+const REFRESH_INTERVAL_MS = 30000;
 const FILE_TYPES = [
   'application/pdf',
   'application/vnd.ms-excel',
@@ -33,8 +34,23 @@ function fileType(name, mimeType) {
   return 'application/octet-stream';
 }
 
-function totalTableWidth(columns) {
-  return columns.reduce((total, column) => total + column.width, 0);
+function uploadsKey(uploads) {
+  return uploads.map((upload) => String(upload._id)).sort().join(',');
+}
+
+function sumOf(rows, field) {
+  return rows.reduce((total, row) => total + (Number(row[field]) || 0), 0);
+}
+
+async function fetchUploads(config, vehicleId, month) {
+  const [current, previous] = await Promise.all([
+    config.listUploads({ vehicleId, month }),
+    config.listUploads({ vehicleId, month: previousMonth(new Date(`${month}-01T00:00:00`)) }),
+  ]);
+  return {
+    uploads: current.data.uploads || [],
+    previousUploads: previous.data.uploads || [],
+  };
 }
 
 export default function VerificationCard({ vehicles, loading: vehiclesLoading, config }) {
@@ -43,20 +59,30 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
   const [month, setMonth] = useState(currentMonth());
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
-  const [comparisonUploads, setComparisonUploads] = useState([]);
-  const [trips, setTrips] = useState([]);
-  const [dataLoading, setDataLoading] = useState(false);
+  const [previousUploads, setPreviousUploads] = useState([]);
+  const [selectedUploadId, setSelectedUploadId] = useState('');
+  const [calculation, setCalculation] = useState(null);
+  const [loadingUploads, setLoadingUploads] = useState(false);
+  const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadingId, setDownloadingId] = useState('');
   const [deletingId, setDeletingId] = useState('');
-  const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const reloadRef = useRef(null);
 
-  const vehicleId = selectedVehicleId && vehicles.some((vehicle) => String(vehicle._id) === selectedVehicleId)
-    ? selectedVehicleId
+  const vehicleId = vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
+    ? String(selectedVehicleId)
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === vehicleId);
+  const vehicleNumber = selectedVehicle?.vehicleNumber || '';
+  const driverMobile = selectedVehicle?.driverMobile || '';
+
+  const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
+  const calculationUploads = useMemo(() => [...previousUploads, ...uploads], [previousUploads, uploads]);
+  const currentKey = uploadsKey(calculationUploads);
+  const rows = calculation && calculation.key === currentKey ? calculation.rows : null;
+  const busy = Boolean(saving || calculating || downloadingId || deletingId);
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
@@ -67,68 +93,55 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
   }, [vehicles]);
 
   useEffect(() => {
+    setFile(null);
+    setCalculation(null);
+    setUploads([]);
+    setPreviousUploads([]);
+    setSelectedUploadId('');
+    setError('');
+    setMessage('');
+  }, [vehicleId, month]);
+
+  useEffect(() => {
     if (!vehicleId || !month) {
-      setUploads([]);
-      setComparisonUploads([]);
-      setTrips([]);
-      setDataLoading(false);
+      reloadRef.current = null;
       return undefined;
     }
 
     let active = true;
-    setDataLoading(true);
-    setError('');
-    setUploads([]);
-    setComparisonUploads([]);
-    setTrips([]);
+    let requestInFlight = false;
 
-    async function loadData() {
+    async function reload(initialLoad) {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      if (initialLoad) setLoadingUploads(true);
       try {
-        const [uploadResponse, tripResponse] = await Promise.all([
-          config.listUploads({ vehicleId, month }),
-          api.listTripsForVehicle(vehicleId),
-        ]);
-        const monthUploads = uploadResponse.data.uploads || [];
-        const nextTrips = tripResponse.data.trips || [];
-        const dateRange = config.getDateRange(
-          nextTrips,
-          month,
-          monthUploads,
-          selectedVehicle?.vehicleNumber || '',
-          selectedVehicle?.driverMobile || ''
-        );
-        let nextComparisonUploads = monthUploads;
-        if (dateRange) {
-          const comparisonResponse = await config.listUploads({ vehicleId, ...dateRange });
-          const uploadsById = new Map(
-            [...monthUploads, ...(comparisonResponse.data.uploads || [])]
-              .map((upload) => [upload._id, upload])
-          );
-          nextComparisonUploads = [...uploadsById.values()];
-        }
-        if (active) {
-          setUploads(monthUploads);
-          setComparisonUploads(nextComparisonUploads);
-          setTrips(nextTrips);
-        }
+        const data = await fetchUploads(config, vehicleId, month);
+        if (!active) return;
+        setUploads(data.uploads);
+        setPreviousUploads(data.previousUploads);
+        setSelectedUploadId((current) => (
+          data.uploads.some((upload) => String(upload._id) === String(current))
+            ? current
+            : String(data.uploads[0]?._id || '')
+        ));
       } catch (requestError) {
-        if (active) setError(errorMessage(requestError, config.loadError));
+        if (active && initialLoad) setError(errorMessage(requestError, config.loadError));
       } finally {
-        if (active) setDataLoading(false);
+        requestInFlight = false;
+        if (active && initialLoad) setLoadingUploads(false);
       }
     }
 
-    loadData();
-    return () => { active = false; };
-  }, [config, month, refreshKey, selectedVehicle?.driverMobile, selectedVehicle?.vehicleNumber, vehicleId]);
-
-  const rows = useMemo(() => config.buildRows(
-    trips,
-    month,
-    comparisonUploads,
-    selectedVehicle?.vehicleNumber || '',
-    selectedVehicle?.driverMobile || ''
-  ), [comparisonUploads, config, month, selectedVehicle?.driverMobile, selectedVehicle?.vehicleNumber, trips]);
+    reloadRef.current = () => reload(false);
+    reload(true);
+    const intervalId = setInterval(() => reload(false), REFRESH_INTERVAL_MS);
+    return () => {
+      active = false;
+      clearInterval(intervalId);
+      reloadRef.current = null;
+    };
+  }, [config, month, vehicleId]);
 
   async function pickStatement() {
     setError('');
@@ -144,14 +157,14 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
         ? asset.file
         : {
           uri: asset.uri,
-          name: asset.name || 'monthly-statement',
+          name: asset.name || `${config.statementName}-statement`,
           type: fileType(asset.name, asset.mimeType),
         };
       if (!uploadFile) throw new Error('The selected statement could not be opened.');
       setFile(uploadFile);
       setMessage('');
     } catch (pickerError) {
-      setError(errorMessage(pickerError, 'Failed to select a statement file'));
+      setError(errorMessage(pickerError, `Failed to select a ${config.statementName} statement.`));
     }
   }
 
@@ -161,14 +174,46 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
     setError('');
     setMessage('');
     try {
-      await config.createUpload({ vehicleId, month }, file);
+      const response = await config.createUpload({ vehicleId, month }, file);
+      const created = response.data?.upload;
       setFile(null);
+      setCalculation(null);
+      if (created?._id) setSelectedUploadId(String(created._id));
       setMessage(config.uploadSuccess);
-      setRefreshKey((current) => current + 1);
+      await reloadRef.current?.();
     } catch (uploadError) {
       setError(errorMessage(uploadError, config.uploadError));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function calculate() {
+    if (!vehicleId || uploads.length === 0) return;
+    if (calculationUploads.some((upload) => !config.hasRecords(upload))) {
+      setError(config.recordsError);
+      return;
+    }
+    const keyAtStart = currentKey;
+    setCalculating(true);
+    setError('');
+    setMessage('');
+    setCalculation(null);
+    try {
+      const tripResponse = await api.listTripsForVehicle(vehicleId);
+      const calculatedRows = config.buildRows(
+        tripResponse.data.trips || [],
+        month,
+        calculationUploads,
+        vehicleNumber,
+        driverMobile
+      );
+      setCalculation({ key: keyAtStart, rows: calculatedRows });
+      if (config.calculateSuccess) setMessage(config.calculateSuccess);
+    } catch (calculationError) {
+      setError(errorMessage(calculationError, config.calculateError));
+    } finally {
+      setCalculating(false);
     }
   }
 
@@ -192,15 +237,15 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
       if (!FileSystem.cacheDirectory) throw new Error('File downloads are unavailable on this device.');
       const { token } = await session.getSession();
       if (!token) throw new Error('Your session has expired. Sign in again to download this statement.');
-      const safeName = String(upload.originalName || 'statement').replace(/[\\/:*?"<>|]/g, '_');
+      const safeName = String(upload.originalName || `${config.statementName}-statement`).replace(/[\\/:*?"<>|]/g, '_');
       const localUri = `${FileSystem.cacheDirectory}${upload._id}-${safeName}`;
       const response = await FileSystem.downloadAsync(
-        api.http.getUri({ url: `/${config.endpoint}/${upload._id}/file` }),
+        api.http.getUri({ url: `${config.downloadPath}/${upload._id}/file` }),
         localUri,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (response.status < 200 || response.status >= 300) {
-        throw new Error('Failed to download the statement file.');
+        throw new Error(config.downloadError);
       }
       if (!await Sharing.isAvailableAsync()) throw new Error('File sharing is unavailable on this device.');
       await Sharing.shareAsync(response.uri, {
@@ -220,9 +265,10 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
     setMessage('');
     try {
       await config.deleteUpload(upload._id);
-      setUploads((current) => current.filter((entry) => entry._id !== upload._id));
-      setComparisonUploads((current) => current.filter((entry) => entry._id !== upload._id));
+      setCalculation(null);
+      setUploads((current) => current.filter((entry) => String(entry._id) !== String(upload._id)));
       setMessage(config.deleteSuccess);
+      await reloadRef.current?.();
     } catch (deleteError) {
       setError(errorMessage(deleteError, config.deleteError));
     } finally {
@@ -232,7 +278,7 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
 
   function confirmDelete(upload) {
     Alert.alert(
-      'Delete statement?',
+      `Delete ${config.statementName} statement?`,
       `Delete "${upload.originalName}"? This cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -241,7 +287,7 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
     );
   }
 
-  const tableWidth = totalTableWidth(config.columns);
+  const tableWidth = config.columns.reduce((total, column) => total + column.width, 0);
 
   return (
     <Card title={config.title}>
@@ -257,12 +303,7 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
               value: String(vehicle._id),
               label: `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`,
             }))}
-            onChange={(value) => {
-              setSelectedVehicleId(value);
-              setFile(null);
-              setMessage('');
-              setError('');
-            }}
+            onChange={(value) => setSelectedVehicleId(value)}
             placeholder="Type or select vehicle"
           />
           <Select
@@ -270,17 +311,13 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
             value={month}
             options={months.map((key) => ({ value: key, label: formatMonthLabel(key) }))}
             onChange={(value) => {
-              if (!value) return;
-              setMonth(value);
-              setFile(null);
-              setMessage('');
-              setError('');
+              if (value) setMonth(value);
             }}
             placeholder="Select month"
             dropdown
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md }}>
-            <Button title="Choose Statement" variant="secondary" onPress={pickStatement} disabled={saving} />
+            <Button title={`Choose ${config.statementName} statement`} variant="secondary" onPress={pickStatement} disabled={busy} />
             {file ? (
               <>
                 <Muted style={{ flexBasis: '100%' }}>{file.name}</Muted>
@@ -291,50 +328,73 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
               title="Upload Statement"
               onPress={uploadStatement}
               loading={saving}
-              disabled={!file || dataLoading}
+              disabled={!file || busy || loadingUploads}
             />
           </View>
           <ErrorText>{error}</ErrorText>
           {message ? <Muted style={{ color: colors.success, marginBottom: spacing.sm }}>{message}</Muted> : null}
 
           <Text style={{ color: colors.ink, fontWeight: '700', marginBottom: spacing.sm }}>
-            Customer statements — {month}
+            Saved {config.statementName} statements — {formatMonthLabel(month)}
           </Text>
-          {uploads.length === 0 ? (
+          {loadingUploads ? <Loading text="Loading saved statements..." /> : uploads.length === 0 ? (
             <Muted style={{ marginBottom: spacing.md }}>
-              No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.
+              No saved {config.statementName} statements for {vehicleNumber || 'this vehicle'} in this month.
             </Muted>
-          ) : uploads.map((upload) => (
-            <View key={upload._id} style={{ paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.border }}>
-              <Muted style={{ marginBottom: spacing.xs }}>
-                {upload.originalName} · {config.formatDate(upload.createdAt)}
-              </Muted>
-              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          ) : (
+            <>
+              <Select
+                label="Select saved statement"
+                value={selectedUploadId}
+                options={uploads.map((upload) => ({
+                  value: String(upload._id),
+                  label: `${upload.originalName} · ${config.formatDate(upload.createdAt)}`,
+                }))}
+                onChange={(value) => {
+                  setSelectedUploadId(value);
+                  setMessage('');
+                  setError('');
+                }}
+                placeholder="Select a saved statement"
+                dropdown
+              />
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>
                 <Button
-                  title={downloadingId === upload._id ? 'Downloading...' : 'Download'}
+                  title={downloadingId ? 'Downloading...' : 'Download Saved File'}
                   variant="secondary"
-                  onPress={() => downloadUpload(upload)}
-                  disabled={Boolean(downloadingId || deletingId)}
+                  onPress={() => downloadUpload(selectedUpload)}
+                  disabled={!selectedUpload || busy}
                   style={{ flex: 1, minHeight: 38, paddingVertical: 8 }}
                   textStyle={{ fontSize: 13 }}
                 />
                 <Button
-                  title={deletingId === upload._id ? 'Deleting...' : 'Delete'}
+                  title={deletingId ? 'Deleting...' : 'Delete Saved File'}
                   variant="secondary"
-                  onPress={() => confirmDelete(upload)}
-                  disabled={Boolean(downloadingId || deletingId)}
+                  onPress={() => confirmDelete(selectedUpload)}
+                  disabled={!selectedUpload || busy}
                   style={{ flex: 1, minHeight: 38, paddingVertical: 8 }}
                   textStyle={{ fontSize: 13 }}
                 />
               </View>
-            </View>
-          ))}
+            </>
+          )}
+          <Button
+            title={calculating ? 'Calculating...' : config.calculateLabel}
+            onPress={calculate}
+            loading={calculating}
+            disabled={uploads.length === 0 || loadingUploads || busy}
+            style={{ marginBottom: spacing.md }}
+          />
 
-          <Text style={{ color: colors.ink, fontWeight: '700', marginTop: spacing.lg, marginBottom: spacing.xs }}>
-            Trip comparison — {selectedVehicle?.vehicleNumber}
+          <Text style={{ color: colors.ink, fontWeight: '700', marginTop: spacing.sm, marginBottom: spacing.xs }}>
+            Trip comparison — {vehicleNumber}
           </Text>
           <Muted style={{ marginBottom: spacing.sm }}>{config.comparisonDescription}</Muted>
-          {dataLoading ? <Loading text="Loading trips and statements..." /> : rows.length === 0 ? (
+          {calculating ? <Loading text="Calculating..." /> : !selectedUpload ? (
+            <Muted>Upload or select a {config.statementName} statement to calculate this comparison.</Muted>
+          ) : !rows ? (
+            <Muted>Calculate the {config.statementName} verification to use all saved statements.</Muted>
+          ) : rows.length === 0 ? (
             <Muted>No trips found for this vehicle in {formatMonthLabel(month)}.</Muted>
           ) : (
             <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator>
@@ -350,11 +410,20 @@ export default function VerificationCard({ vehicles, loading: vehiclesLoading, c
                   <View key={row.id} style={{ flexDirection: 'row', backgroundColor: index % 2 ? '#f7fafc' : '#fff' }}>
                     {config.columns.map((column) => (
                       <View key={column.key} style={{ width: column.width, minHeight: 40, justifyContent: 'center', padding: 8, borderTopWidth: 1, borderColor: colors.border }}>
-                        <Text style={{ color: colors.ink, fontSize: 11 }}>{column.value(row, index + 1)}</Text>
+                        <Text style={{ color: colors.ink, fontSize: 11 }}>{column.value(row, index)}</Text>
                       </View>
                     ))}
                   </View>
                 ))}
+                <View style={{ flexDirection: 'row', backgroundColor: '#e8f1eb' }}>
+                  {config.columns.map((column, index) => (
+                    <View key={column.key} style={{ width: column.width, minHeight: 40, justifyContent: 'center', padding: 8, borderTopWidth: 1, borderColor: colors.border }}>
+                      <Text style={{ color: colors.ink, fontSize: 11, fontWeight: '700' }}>
+                        {index === 0 ? 'Total' : column.total ? column.total.format(sumOf(rows, column.total.field)) : ''}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               </View>
             </ScrollView>
           )}

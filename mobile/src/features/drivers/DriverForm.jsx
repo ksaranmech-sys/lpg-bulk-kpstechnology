@@ -10,7 +10,7 @@ import {
   USERNAME_RULE_HINT,
   usernameInput,
 } from '@kps/shared';
-import { Button, Checkbox, DateField, ErrorText, Field, Input, NumberInput, Select } from '../../ui';
+import { Button, Checkbox, ComboBox, DateField, ErrorText, Field, Input, NumberInput, Select } from '../../ui';
 import { ButtonRow } from '../../trip/common';
 import { spacing } from '../../theme';
 
@@ -99,12 +99,12 @@ export default function DriverForm({ form, setForm, vehicles, mode, error, savin
           placeholder={isEdit ? 'Leave blank to keep current password' : undefined}
         />
       </Field>
-      <Select
+      <ComboBox
         label={isEdit ? 'Assigned Vehicle' : 'Link to Vehicle (optional)'}
         value={form.vehicleId}
         onChange={set('vehicleId')}
         options={(vehicles || []).map((vehicle) => ({ value: String(vehicle._id), label: vehicle.vehicleNumber }))}
-        placeholder="No vehicles"
+        placeholder="Type or select vehicle (none = unlinked)"
       />
       <Field label="Basic Salary"><NumberInput value={form.basicSalary} onChangeText={set('basicSalary')} /></Field>
       <Field label="KM Charges"><NumberInput value={form.kmCharges} onChangeText={set('kmCharges')} /></Field>
