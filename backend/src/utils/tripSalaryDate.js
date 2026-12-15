@@ -14,6 +14,10 @@ function getTripClosedDate(trip) {
 }
 
 function getTripSalaryDate(trip) {
+  // A completed Load Turn decides the salary month on its own.
+  const loadTurnDate = trip.turnDate ? new Date(trip.turnDate) : null;
+  if (loadTurnDate && !Number.isNaN(loadTurnDate.getTime())) return loadTurnDate;
+
   const candidates = [
     getTripClosedDate(trip),
     trip.loadingDate,

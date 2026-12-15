@@ -24,6 +24,9 @@ function tripClosedDate(trip) {
 
 // Keep trip history month assignment aligned with backend getTripSalaryDate.
 export function tripHistoryDate(trip) {
+  const loadTurnDate = validDate(trip.turnDate);
+  if (loadTurnDate) return loadTurnDate;
+
   const candidates = [
     tripClosedDate(trip),
     trip.loadingDate,
