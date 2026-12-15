@@ -24,6 +24,25 @@ test('converts 12 AM to midnight', async () => {
   assert.equal(rows[0].unTurnDate.getMinutes(), 15);
 });
 
+test('parses the three Other Expenses groups from a trip row', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  const headers = ['Vehicle No.', 'Turn Date', 'Turn Time'];
+  for (let i = 0; i < 27; i += 1) headers.push(`Col${i}`);
+  headers.push('Category', 'Amount(Rs)', 'Date', 'Category', 'Amount(Rs)', 'Date', 'Category', 'Amount(Rs)', 'Date');
+  worksheet.addRow(headers);
+  const values = ['TN01AB1234', '2026-11-26', '06:00'];
+  for (let i = 0; i < 27; i += 1) values.push('');
+  values.push('puntcure', 1000, '26.11.2026', 'firegun', 100, '26.11.2026', '', '', '');
+  worksheet.addRow(values);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.deepEqual(row.otherExpenses.map((e) => e.description), ['puntcure', 'firegun', '']);
+  assert.deepEqual(row.otherExpenses.map((e) => e.amount), [1000, 100, null]);
+  assert.equal(row.otherExpenses[0].date.getDate(), 26);
+  assert.equal(row.otherExpenses[0].date.getMonth(), 10);
+});
+
 test('parses dotted Indian dates and separates statement rows into trips', async () => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Trip');

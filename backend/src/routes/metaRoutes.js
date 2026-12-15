@@ -214,6 +214,15 @@ function parseTripWorkbookRows(workbook) {
     const dieselDateColumn = getTripHeaderColumn(header.headers, ['Date'], 1);
     const rtoAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 1);
     const rtoDateColumn = getTripHeaderColumn(header.headers, ['Date'], 2);
+    // Three Category / Amount(Rs) / Date groups; each Date sits in the column right after its Amount.
+    const otherExpenseColumns = [0, 1, 2].map((occurrence) => {
+      const amountColumn = getTripHeaderColumn(header.headers, ['Amount(Rs)'], occurrence);
+      return {
+        categoryColumn: getTripHeaderColumn(header.headers, ['Category'], occurrence),
+        amountColumn,
+        dateColumn: amountColumn ? amountColumn + 1 : null,
+      };
+    });
     const unloadTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
     const unloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Date'], 3);
     const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
@@ -251,6 +260,11 @@ function parseTripWorkbookRows(workbook) {
         dieselDate: parseTripDate(getTripCellValue(row, dieselDateColumn)),
         rtoAmount: parseTripNumber(getTripCellValue(row, rtoAmountColumn)),
         rtoDate: parseTripDate(getTripCellValue(row, rtoDateColumn)),
+        otherExpenses: otherExpenseColumns.map(({ categoryColumn, amountColumn, dateColumn }) => ({
+          description: String(getTripCellValue(row, categoryColumn) || '').trim(),
+          amount: parseTripNumber(getTripCellValue(row, amountColumn)),
+          date: parseTripDate(getTripCellValue(row, dateColumn)),
+        })),
         turnNumber: parseTripNumber(getTripCellValue(row, unloadTurnColumn)),
         turnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
         corporation: unloadingCorporation,
@@ -546,6 +560,16 @@ router.post('/trip-statements/:statementId/create-trips', requireRole(ROLES.SUPE
   });
 });
 
+function buildImportedOtherExpenses(row) {
+  return row.otherExpenses
+    .filter((entry) => entry.amount != null && entry.amount >= 0)
+    .map((entry) => ({
+      description: entry.description,
+      amount: entry.amount,
+      date: entry.date || row.loadingDate || new Date(),
+    }));
+}
+
 function isCompleteImportedTrip(row) {
   return Boolean(
     row.loadingLocation
@@ -597,8 +621,20 @@ async function createTripsFromStatement(statement, user) {
       vehicle: vehicle._id,
       $or: [{ tripStatement: statement._id }, { importedTripStatements: statement._id }],
       ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
-    }).select('_id');
+    });
     if (existingTrip) {
+      // Trips imported before Other Expenses were read get them on re-upload; entries already present are not duplicated.
+      const missingExpenses = buildImportedOtherExpenses(row).filter((entry) => !existingTrip.otherExpenses.some((saved) => (
+        saved.description === entry.description
+        && saved.amount === entry.amount
+        && new Date(saved.date).getTime() === entry.date.getTime()
+      )));
+      if (missingExpenses.length) {
+        existingTrip.otherExpenses.push(...missingExpenses);
+        await existingTrip.save();
+        created.push({ vehicleNumber: row.vehicleNumber, tripId: String(existingTrip._id), action: 'updated' });
+        continue;
+      }
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Trip already created for this statement' });
       continue;
     }
@@ -662,6 +698,8 @@ async function createTripsFromStatement(statement, user) {
       });
     }
 
+    const otherExpenses = buildImportedOtherExpenses(row);
+
     const tripData = {
       customer: vehicle.customer,
       vehicle: vehicle._id,
@@ -688,6 +726,7 @@ async function createTripsFromStatement(statement, user) {
       ...(driverAdvances.length ? { driverAdvances } : {}),
       ...(dieselEntries.length ? { dieselEntries } : {}),
       ...(rtoEntries.length ? { rtoEntries } : {}),
+      ...(otherExpenses.length ? { otherExpenses } : {}),
     };
 
     if (unfinishedTrip?.status === TRIP_STATUS.OPEN) {
@@ -712,6 +751,7 @@ async function createTripsFromStatement(statement, user) {
       if (driverAdvances.length) unfinishedTrip.driverAdvances.push(...driverAdvances);
       if (dieselEntries.length) unfinishedTrip.dieselEntries.push(...dieselEntries);
       if (rtoEntries.length) unfinishedTrip.rtoEntries.push(...rtoEntries);
+      if (otherExpenses.length) unfinishedTrip.otherExpenses.push(...otherExpenses);
       await unfinishedTrip.save();
       created.push({ vehicleNumber: row.vehicleNumber, tripId: String(unfinishedTrip._id), action: 'updated' });
       continue;
