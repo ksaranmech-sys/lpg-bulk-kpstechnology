@@ -48,14 +48,16 @@ test('Load Turn accepts date and time in 15-minute slots and saves the timestamp
   expect(returnKmField.querySelector('input').readOnly).toBe(true);
   expect(container.textContent).not.toContain('Manual KM Return');
 
-  const dateInput = container.querySelector('input[type="datetime-local"]');
+  const dateInput = container.querySelector('input[type="date"]');
+  const timeInput = container.querySelector('input[type="time"]');
   expect(dateInput).not.toBeNull();
-  expect(dateInput.step).toBe('900');
+  expect(timeInput.step).toBe('60');
   await act(async () => {
     const turnNumberField = Array.from(container.querySelectorAll('.field'))
       .find((field) => field.querySelector('label')?.textContent === 'Turn Number');
     changeInputValue(turnNumberField.querySelector('input'), '2');
-    changeInputValue(dateInput, '2026-04-15T14:30');
+    changeInputValue(dateInput, '2026-04-15');
+    changeInputValue(timeInput, '14:30');
   });
   await act(async () => container.querySelector('form').dispatchEvent(
     new Event('submit', { bubbles: true, cancelable: true })
@@ -150,11 +152,13 @@ test('requires a manual return KM when the Load Turn route has no table default'
   const turnNumberInput = Array.from(form.querySelectorAll('.field'))
     .find((field) => field.querySelector('label')?.textContent === 'Turn Number')
     .querySelector('input');
-  const turnDateInput = form.querySelector('input[type="datetime-local"]');
+  const turnDateInput = form.querySelector('input[type="date"]');
+  const turnTimeInput = form.querySelector('input[type="time"]');
   await act(async () => {
     changeInputValue(manualKmInput, '525');
     changeInputValue(turnNumberInput, '3');
-    changeInputValue(turnDateInput, '2026-04-15T14:30');
+    changeInputValue(turnDateInput, '2026-04-15');
+    changeInputValue(turnTimeInput, '14:30');
   });
   await act(async () => form.dispatchEvent(
     new Event('submit', { bubbles: true, cancelable: true })

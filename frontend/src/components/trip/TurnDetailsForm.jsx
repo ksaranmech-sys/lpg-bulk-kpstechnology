@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toDateTimeLocalInputValue } from '@kps/shared';
+import { toDateInputValue, toTimeInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 import { getTurnReturnKmOneWay } from './tripKm';
@@ -8,7 +8,8 @@ import { getTurnReturnKmOneWay } from './tripKm';
 export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
   const navigate = useNavigate();
   const [turnNumber, setTurnNumber] = useState(trip.turnNumber != null ? String(trip.turnNumber) : '');
-  const [turnDate, setTurnDate] = useState(toDateTimeLocalInputValue(trip.turnDate));
+  const [turnDay, setTurnDay] = useState(toDateInputValue(trip.turnDate) || '');
+  const [turnTime, setTurnTime] = useState(toTimeInputValue(trip.turnDate));
   const [fillingOrderLocation, setFillingOrderLocation] = useState(trip.fillingOrderLocation || '');
   const [manualKmReturn, setManualKmReturn] = useState(
     trip.manualKmReturn != null ? String(trip.manualKmReturn) : ''
@@ -43,11 +44,16 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
         return;
       }
     }
+    const turnDateTime = new Date(`${turnDay}T${turnTime}`);
+    if (Number.isNaN(turnDateTime.getTime())) {
+      setError('Enter a valid Turn date and 24-hour time.');
+      return;
+    }
     setError('');
     try {
       await api.setTurnDetails(tripId, {
         turnNumber: Number(turnNumber),
-        turnDate: new Date(turnDate).toISOString(),
+        turnDate: turnDateTime.toISOString(),
         fillingOrderLocation: fillingOrderLocation || undefined,
         ...(returnKmVisible && defaultReturnKm == null
           ? { manualKmReturn: Number(manualKmReturn) }
@@ -64,7 +70,7 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
     <form className="card" onSubmit={submit}>
       <h3 className="section-title">Load Turn</h3>
       {error && <div className="error-text">{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${returnKmVisible ? 4 : 3}, minmax(0, 1fr)) auto`, gap: 14, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${returnKmVisible ? 5 : 4}, minmax(0, 1fr)) auto`, gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}>
           <label>Filling Order Location</label>
           <ComboBoxInput
@@ -105,13 +111,24 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
           <input type="number" min="0" step="1" value={turnNumber} onChange={(e) => setTurnNumber(e.target.value)} required />
         </div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Turn Date &amp; Time</label>
+          <label htmlFor="turn-date">Turn Date</label>
           <input
-            type="datetime-local"
-            step="900"
-            value={turnDate}
-            onChange={(e) => setTurnDate(e.target.value)}
-            min={turnDateFloor ? toDateTimeLocalInputValue(turnDateFloor) : undefined}
+            id="turn-date"
+            type="date"
+            value={turnDay}
+            onChange={(e) => setTurnDay(e.target.value)}
+            min={turnDateFloor ? toDateInputValue(turnDateFloor) : undefined}
+            required
+          />
+        </div>
+        <div className="field" style={{ margin: 0 }}>
+          <label htmlFor="turn-time">Turn Time (24 hr)</label>
+          <input
+            id="turn-time"
+            type="time"
+            step="60"
+            value={turnTime}
+            onChange={(e) => setTurnTime(e.target.value)}
             required
           />
         </div>
