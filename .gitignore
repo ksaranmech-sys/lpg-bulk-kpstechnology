@@ -25,3 +25,7 @@ logs/
 # Android signing
 *.jks
 upload_certificate.pem
+
+credentials.json
+*.jks
+*.keystore
