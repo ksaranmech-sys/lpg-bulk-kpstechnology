@@ -52,7 +52,7 @@ export function formatDateTime(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Invalid Date';
-  return `${formatDateLong(date)}, ${date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+  return `${formatDateLong(date)}, ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
 }
 
 // 'YYYY-MM-DD' for <input type="date"> using the local calendar day.

@@ -14,14 +14,12 @@ async function buildWorkbook(turnTime) {
 test('parses a PM turn time without throwing', async () => {
   const rows = parseTripWorkbookRows(await buildWorkbook('10:30 PM'));
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].turnDate.getHours(), 22);
-  assert.equal(rows[0].turnDate.getMinutes(), 30);
+  assert.equal(rows[0].turnDate.toISOString(), '2025-01-10T17:00:00.000Z');
 });
 
-test('converts 12 AM to midnight', async () => {
+test('converts 12 AM to midnight IST', async () => {
   const rows = parseTripWorkbookRows(await buildWorkbook('12:15 am'));
-  assert.equal(rows[0].turnDate.getHours(), 0);
-  assert.equal(rows[0].turnDate.getMinutes(), 15);
+  assert.equal(rows[0].turnDate.toISOString(), '2025-01-09T18:45:00.000Z');
 });
 
 test('parses the three Other Expenses groups from a trip row', async () => {
@@ -56,9 +54,7 @@ test('maps the Load Turn group to turnDate and the Unload Turn date to unTurnDat
   assert.equal(row.turnNumber, 10);
   assert.equal(row.unTurnDate.getDate(), 14);
   assert.equal(row.unTurnDate.getMonth(), 11);
-  assert.equal(row.turnDate.getDate(), 15);
-  assert.equal(row.turnDate.getHours(), 6);
-  assert.equal(row.turnDate.getMinutes(), 0);
+  assert.equal(row.turnDate.toISOString(), '2026-12-15T00:30:00.000Z');
 });
 
 test('parses dotted Indian dates and separates statement rows into trips', async () => {

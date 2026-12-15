@@ -149,26 +149,33 @@ function parseTripDate(value) {
   return null;
 }
 
+const TRIP_IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
 function parseTripDateTime(dateValue, timeValue) {
   const date = parseTripDate(dateValue);
   if (!date) return null;
+  let hours = 0;
+  let minutes = 0;
+  let seconds = 0;
   if (timeValue instanceof Date) {
-    // Excel time-only cells are read as UTC times; the date part is local midnight, so set the time locally.
-    date.setHours(timeValue.getUTCHours(), timeValue.getUTCMinutes(), timeValue.getUTCSeconds(), 0);
-    return date;
+    // Excel time-only cells are read as UTC times, so their UTC fields are the wall-clock time.
+    hours = timeValue.getUTCHours();
+    minutes = timeValue.getUTCMinutes();
+    seconds = timeValue.getUTCSeconds();
+  } else {
+    const time = String(timeValue == null ? '' : timeValue).trim();
+    const match = time.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+    if (match) {
+      hours = Number(match[1]);
+      minutes = Number(match[2]);
+      seconds = Number(match[3] || 0);
+      const meridiem = match[4]?.toUpperCase();
+      if (meridiem === 'PM' && hours < 12) hours += 12;
+      if (meridiem === 'AM' && hours === 12) hours = 0;
+    }
   }
-  const time = String(timeValue == null ? '' : timeValue).trim();
-  const match = time.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
-  if (match) {
-    let hours = Number(match[1]);
-    const minutes = Number(match[2]);
-    const seconds = Number(match[3] || 0);
-    const meridiem = match[4]?.toUpperCase();
-    if (meridiem === 'PM' && hours < 12) hours += 12;
-    if (meridiem === 'AM' && hours === 12) hours = 0;
-    date.setHours(hours, minutes, seconds, 0);
-  }
-  return date;
+  // The sheet's wall-clock time is IST, so store it as an IST instant regardless of the server timezone.
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes, seconds) - TRIP_IST_OFFSET_MS);
 }
 
 function findTripHeaderRow(worksheet) {
