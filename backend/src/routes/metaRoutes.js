@@ -153,7 +153,8 @@ function parseTripDateTime(dateValue, timeValue) {
   const date = parseTripDate(dateValue);
   if (!date) return null;
   if (timeValue instanceof Date) {
-    date.setUTCHours(timeValue.getUTCHours(), timeValue.getUTCMinutes(), timeValue.getUTCSeconds(), 0);
+    // Excel time-only cells are read as UTC times; the date part is local midnight, so set the time locally.
+    date.setHours(timeValue.getUTCHours(), timeValue.getUTCMinutes(), timeValue.getUTCSeconds(), 0);
     return date;
   }
   const time = String(timeValue == null ? '' : timeValue).trim();
@@ -223,7 +224,11 @@ function parseTripWorkbookRows(workbook) {
         dateColumn: amountColumn ? amountColumn + 1 : null,
       };
     });
-    const unloadTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
+    // The sheet has two "Turn" columns: the first is the loading turn expense, the second is the turn number.
+    const firstTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
+    const secondTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 1);
+    const turnExpenseColumn = secondTurnColumn ? firstTurnColumn : null;
+    const unloadTurnColumn = secondTurnColumn || firstTurnColumn;
     const unloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Date'], 3);
     const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
     const stateColumn = getTripHeaderColumn(header.headers, ['State'], 0);
@@ -265,14 +270,16 @@ function parseTripWorkbookRows(workbook) {
           amount: parseTripNumber(getTripCellValue(row, amountColumn)),
           date: parseTripDate(getTripCellValue(row, dateColumn)),
         })),
+        turnExpense: parseTripNumber(getTripCellValue(row, turnExpenseColumn)),
         turnNumber: parseTripNumber(getTripCellValue(row, unloadTurnColumn)),
-        turnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
+        // "Load Turn" group (Turn Date + Turn Time) is the load turn; the "Unload Turn" Date is the unload turn.
+        turnDate: parseTripDateTime(getTripCellValue(row, unTurnDateColumn), getTripCellValue(row, unTurnTimeColumn)),
         corporation: unloadingCorporation,
         unloadingLocation: String(getTripCellValue(row, unloadingLocationColumn) || '').trim(),
         unloadingWeightTons: parseTripNumber(getTripCellValue(row, unloadingWeightColumn)),
         unloadingDate: parseTripDate(getTripCellValue(row, unloadingDateColumn)),
         fillingOrderLocation: String(getTripCellValue(row, fillingOrderColumn) || '').trim(),
-        unTurnDate: parseTripDateTime(getTripCellValue(row, unTurnDateColumn), getTripCellValue(row, unTurnTimeColumn)),
+        unTurnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
         tripKm: parseTripNumber(getTripCellValue(row, tripKmColumn)),
         returnKm: parseTripNumber(getTripCellValue(row, returnKmColumn)),
       });
@@ -623,14 +630,20 @@ async function createTripsFromStatement(statement, user) {
       ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}),
     });
     if (existingTrip) {
-      // Trips imported before Other Expenses were read get them on re-upload; entries already present are not duplicated.
+      // Re-importing a statement refreshes turn fields and adds Other Expenses the trip doesn't have yet (no duplicates).
+      existingTrip.set({
+        ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
+        ...(row.turnExpense != null ? { turnExpense: row.turnExpense } : {}),
+        ...(row.turnDate ? { turnDate: row.turnDate } : {}),
+        ...(row.unTurnDate ? { unTurnDate: row.unTurnDate } : {}),
+      });
       const missingExpenses = buildImportedOtherExpenses(row).filter((entry) => !existingTrip.otherExpenses.some((saved) => (
         saved.description === entry.description
         && saved.amount === entry.amount
         && new Date(saved.date).getTime() === entry.date.getTime()
       )));
-      if (missingExpenses.length) {
-        existingTrip.otherExpenses.push(...missingExpenses);
+      if (missingExpenses.length) existingTrip.otherExpenses.push(...missingExpenses);
+      if (existingTrip.isModified()) {
         await existingTrip.save();
         created.push({ vehicleNumber: row.vehicleNumber, tripId: String(existingTrip._id), action: 'updated' });
         continue;
@@ -720,6 +733,7 @@ async function createTripsFromStatement(statement, user) {
       ...(row.tripKm != null ? { tripKmOverride: row.tripKm } : {}),
       ...(row.returnKm != null ? { manualKmReturn: row.returnKm / 2 } : {}),
       ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
+      ...(row.turnExpense != null ? { turnExpense: row.turnExpense } : {}),
       ...(row.turnDate ? { turnDate: row.turnDate } : {}),
       ...(row.fillingOrderLocation ? { fillingOrderLocation: row.fillingOrderLocation } : {}),
       ...(row.unTurnDate ? { unTurnDate: row.unTurnDate } : {}),
@@ -742,6 +756,7 @@ async function createTripsFromStatement(statement, user) {
       if (row.tripKm != null) unfinishedTrip.tripKmOverride = row.tripKm;
       if (row.returnKm != null) unfinishedTrip.manualKmReturn = row.returnKm / 2;
       if (row.turnNumber != null) unfinishedTrip.turnNumber = row.turnNumber;
+      if (row.turnExpense != null) unfinishedTrip.turnExpense = row.turnExpense;
       if (row.turnDate) unfinishedTrip.turnDate = row.turnDate;
       if (row.fillingOrderLocation) unfinishedTrip.fillingOrderLocation = row.fillingOrderLocation;
       if (row.unTurnDate) unfinishedTrip.unTurnDate = row.unTurnDate;

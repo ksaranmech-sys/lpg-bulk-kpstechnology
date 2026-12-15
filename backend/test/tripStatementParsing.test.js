@@ -14,14 +14,14 @@ async function buildWorkbook(turnTime) {
 test('parses a PM turn time without throwing', async () => {
   const rows = parseTripWorkbookRows(await buildWorkbook('10:30 PM'));
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].unTurnDate.getHours(), 22);
-  assert.equal(rows[0].unTurnDate.getMinutes(), 30);
+  assert.equal(rows[0].turnDate.getHours(), 22);
+  assert.equal(rows[0].turnDate.getMinutes(), 30);
 });
 
 test('converts 12 AM to midnight', async () => {
   const rows = parseTripWorkbookRows(await buildWorkbook('12:15 am'));
-  assert.equal(rows[0].unTurnDate.getHours(), 0);
-  assert.equal(rows[0].unTurnDate.getMinutes(), 15);
+  assert.equal(rows[0].turnDate.getHours(), 0);
+  assert.equal(rows[0].turnDate.getMinutes(), 15);
 });
 
 test('parses the three Other Expenses groups from a trip row', async () => {
@@ -41,6 +41,24 @@ test('parses the three Other Expenses groups from a trip row', async () => {
   assert.deepEqual(row.otherExpenses.map((e) => e.amount), [1000, 100, null]);
   assert.equal(row.otherExpenses[0].date.getDate(), 26);
   assert.equal(row.otherExpenses[0].date.getMonth(), 10);
+});
+
+test('maps the Load Turn group to turnDate and the Unload Turn date to unTurnDate', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([
+    'Vehicle No.', 'Date', 'Date of loading', 'Cleaner', 'Turn', 'Turn', 'Date', 'Date', 'Date', 'Turn Date', 'Turn Time',
+  ]);
+  worksheet.addRow(['KA01AH6269', '13.12.2026', new Date(2026, 11, 13), 100, 100, 10, '13.12.2026', '13.12.2026', '14.12.2026', new Date(2026, 11, 15), new Date(Date.UTC(1900, 0, 5, 6, 0))]);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.turnExpense, 100);
+  assert.equal(row.turnNumber, 10);
+  assert.equal(row.unTurnDate.getDate(), 14);
+  assert.equal(row.unTurnDate.getMonth(), 11);
+  assert.equal(row.turnDate.getDate(), 15);
+  assert.equal(row.turnDate.getHours(), 6);
+  assert.equal(row.turnDate.getMinutes(), 0);
 });
 
 test('parses dotted Indian dates and separates statement rows into trips', async () => {
