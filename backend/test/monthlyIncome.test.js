@@ -392,8 +392,8 @@ test('monthly income includes trips from every route state represented in the KM
     'state-trip-2',
   ]);
   assert.equal(period.totals.trips, 3);
-  // only KA has a rate table, so only its trip is priced
-  assert.equal(period.totals.pricedTrips, 1);
+  // every state has a rate table, so each trip is priced
+  assert.equal(period.totals.pricedTrips, 3);
   assert.equal(result.totals.trips, 3);
 });
 
@@ -425,7 +425,8 @@ test('monthly income uses the unloading location corporation when it differs fro
     ['KL', 'IOC-KL', ['IOC-KL']],
   ]);
   assert.deepEqual(states.map((state) => state.rows.length), [1, 1]);
-  assert.equal(states.find((state) => state.state === 'KL').rows[0].tripIncome, null); // no KL rate table
+  assert.equal(states.find((state) => state.state === 'KL').rows[0].tripIncome,
+    Math.round(18 * rate('kl-18mt', 'km-151-200') * 100) / 100);
   assert.equal(states.find((state) => state.state === 'KA').rows[0].tripIncome,
     Math.round(18 * rate('ka-18mt', 'km-151-200') * 100) / 100);
 });

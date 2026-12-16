@@ -168,12 +168,11 @@ const RATE_TABLE_BASE_REVISIONS = [
   { month: '2029-09', rate: 0.035 },
 ];
 
-// Only these states have rate tables (18MT and 21MT); other states have no rate table.
-const RATE_TABLE_ACTIVE_STATE_CODES = ['TN', 'KA'];
+// Every state has a 18MT and 21MT table so trips and uploaded rate sheets can be priced for it;
+// only the listed states are shown on the super admin Rate/KM/Ton page.
+const RATE_TABLE_LISTED_STATE_CODES = ['TN', 'KA'];
 
-const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES
-  .filter((state) => RATE_TABLE_ACTIVE_STATE_CODES.includes(state.stateCode))
-  .map((state) => ({
+const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES.map((state) => ({
   id: `${state.stateCode.toLowerCase()}-${tonnage}mt`,
   title: `Rate/KM/Ton - ${state.stateCode} (${tonnage}MT)`,
   stateCode: state.stateCode,
@@ -185,6 +184,8 @@ const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES
   baseRevisions: RATE_TABLE_BASE_REVISIONS,
   rows: rateTableRows(RATE_TABLE_BASES[tonnage][state.stateCode] || []),
 })));
+
+const RATE_TABLES_LISTED = RATE_TABLES.filter((table) => RATE_TABLE_LISTED_STATE_CODES.includes(table.stateCode));
 
 // Trip income: loads from these locations use the "451 Mangalore base" rate for trips over 450 km.
 const MANGALORE_BASE_LOADING_LOCATIONS = ['Total, Mangalore', 'AEGIS, Mangalore', 'MRPL, Mangalore'];
@@ -230,7 +231,7 @@ module.exports = {
   DIESEL_PRICE_MONTHLY_DEFAULTS,
   DIESEL_PRICE_MONTHLY_MANUAL_DEFAULTS,
   RATE_TABLES,
-  RATE_TABLE_STATES,
+  RATE_TABLES_LISTED,
   RATE_TABLE_BASE_REVISIONS,
   MANGALORE_BASE_LOADING_LOCATIONS,
   RATE_TABLE_WEIGHT_LIMIT_18MT,

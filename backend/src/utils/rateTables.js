@@ -24,7 +24,7 @@
 const settings = require('./settings');
 const dieselPrices = require('./dieselPrices');
 const rateRevisions = require('./rateRevisions');
-const { RATE_TABLES } = require('../config/constants');
+const { RATE_TABLES, RATE_TABLES_LISTED } = require('../config/constants');
 
 const PRICE_1_PAISE_THRESHOLD = 0.01;
 // Absorbs binary floating-point noise so a change of exactly one paise (e.g. 0.63 / 63) still counts.
@@ -318,7 +318,7 @@ function getCustomerRateTable(tableId, { customerId, now = new Date() } = {}) {
 }
 
 function listRateTables({ now } = {}) {
-  return RATE_TABLES.map((config) => getRateTable(config.id, { now }));
+  return RATE_TABLES_LISTED.map((config) => getRateTable(config.id, { now }));
 }
 
 // Value of a row for a month: the month's cell when it exists, Base before the table starts, and

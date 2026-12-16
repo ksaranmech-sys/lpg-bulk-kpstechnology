@@ -51,12 +51,12 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(tripIncome.selectRateTableConfig('BPC', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('HPC', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('KA', 18)?.id, 'ka-18mt');
-  // states without a rate table have no configured table
-  assert.equal(tripIncome.selectRateTableConfig('IOC-KL', 18), null);
-  assert.equal(tripIncome.selectRateTableConfig('HPC-AP', 18), null);
-  assert.equal(tripIncome.selectRateTableConfig('IOC-PY', 18), null);
-  assert.equal(tripIncome.selectRateTableConfig('IOC-TS', 18), null);
-  assert.equal(tripIncome.selectRateTableConfig('IOC-MH', 18), null);
+  // states with a rate table: KL, AP, PY and TS are priced from uploads; unknown states have none
+  assert.equal(tripIncome.selectRateTableConfig('IOC-KL', 18)?.id, 'kl-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('HPC-AP', 18)?.id, 'ap-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('IOC-PY', 18)?.id, 'py-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('IOC-TS', 18)?.id, 'ts-18mt');
+  assert.equal(tripIncome.selectRateTableConfig('IOC-MH', 18)?.id, 'mh-18mt');
   assert.equal(tripIncome.selectRateTableConfig('IOC-XX', 18), null);
   assert.equal(tripIncome.corporationStateCode('BPC-TN'), 'TN');
   assert.equal(tripIncome.corporationStateCode('IOC'), 'TN');

@@ -8,13 +8,10 @@ const mongoose = require('mongoose');
 const RateRevision = require('../models/RateRevision');
 const dieselPrices = require('./dieselPrices');
 const { getSpreadsheetFormat, loadSpreadsheetWorkbook } = require('./spreadsheet');
-const { RATE_TABLES, RATE_TABLE_STATES } = require('../config/constants');
+const { RATE_TABLES } = require('../config/constants');
 
 const MAX_REPORTED_ERRORS = 20;
 const HEADER_SEARCH_ROWS = 10;
-// Columns for states without an active rate table (e.g. "AP 18MT") are skipped, not rejected.
-const INACTIVE_STATE_HEADER = /^([a-z]{2})[\s-]*(18|21)\s*mt$/i;
-const knownStateCodes = new Set(RATE_TABLE_STATES.map((state) => state.stateCode));
 
 // customerId (string) -> applied revisions in the order they take effect.
 let appliedRevisionsByCustomer = new Map();
@@ -86,8 +83,6 @@ function parseRateSheet(workbook) {
   sheetRow.eachCell({ includeEmpty: false }, (cell, column) => {
     const text = String(cellText(cell) ?? '').trim();
     if (column === 1 || !text || columns.some((entry) => entry.column === column)) return;
-    const inactiveState = text.match(INACTIVE_STATE_HEADER);
-    if (inactiveState && knownStateCodes.has(inactiveState[1].toUpperCase())) return;
     errors.push(`Column ${column}: unknown rate table "${text}"`);
   });
   const seenTables = new Set();

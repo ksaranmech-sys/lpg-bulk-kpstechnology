@@ -24,14 +24,16 @@ test('parses a wide rate sheet into table and row entries, skipping blank cells'
   ]);
 });
 
-test('skips columns for states without a rate table and still imports TN and KA', async () => {
+test('imports uploaded columns for every state, including KL, for pricing', async () => {
   const workbook = await workbookFrom([
-    ['KM', 'TN 18MT', 'AP 18MT', 'BR 21MT', 'KA 21MT'],
+    ['KM', 'TN 18MT', 'AP 18MT', 'KL 21MT', 'KA 21MT'],
     ['0~50', 610.5, 590, 700, 620],
   ]);
   const { entries } = parseRateSheet(workbook);
   assert.deepEqual(entries, [
     { tableId: 'tn-18mt', rowKey: 'km-0-50', value: 610.5 },
+    { tableId: 'ap-18mt', rowKey: 'km-0-50', value: 590 },
+    { tableId: 'kl-21mt', rowKey: 'km-0-50', value: 700 },
     { tableId: 'ka-21mt', rowKey: 'km-0-50', value: 620 },
   ]);
 });

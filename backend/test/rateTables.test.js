@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const rateTables = require('../src/utils/rateTables');
-const { RATE_TABLES } = require('../src/config/constants');
+const { RATE_TABLES, RATE_TABLES_LISTED } = require('../src/config/constants');
 
 const now = new Date('2025-12-15T06:00:00Z'); // Sep-25 .. Dec-25 columns
 const TN = rateTables.findConfig('tn-18mt');
@@ -22,10 +22,11 @@ test('a table with no Base values stays empty (a blank Base is not treated as 0)
   });
 });
 
-test('only TN and KA tables are configured (18MT and 21MT), all Sep-25; 18MT runs 3.2 km/L, 21MT 3.0 km/L; TN and KA 18MT keep their bases', () => {
-  assert.deepEqual(RATE_TABLES.map((t) => t.id), ['tn-18mt', 'ka-18mt', 'tn-21mt', 'ka-21mt']);
+test('only TN and KA tables are listed (18MT and 21MT), all Sep-25; 18MT runs 3.2 km/L, 21MT 3.0 km/L; TN and KA 18MT keep their bases', () => {
+  assert.deepEqual(RATE_TABLES_LISTED.map((t) => t.id), ['tn-18mt', 'ka-18mt', 'tn-21mt', 'ka-21mt']);
+  assert.ok(RATE_TABLES.some((t) => t.id === 'kl-21mt'), 'every state is priced from uploads');
   assert.equal(new Set(RATE_TABLES.map((t) => t.id)).size, RATE_TABLES.length);
-  RATE_TABLES.forEach((t) => {
+  RATE_TABLES_LISTED.forEach((t) => {
     assert.deepEqual([t.startMonth, t.kmPerLitre], ['2025-09', t.tonnage === 21 ? 3.0 : 3.2], t.id);
     assert.ok([18, 21].includes(t.tonnage), t.id);
     assert.equal(t.title, `Rate/KM/Ton - ${t.stateCode} (${t.tonnage}MT)`);
@@ -435,7 +436,7 @@ test('recalculateAllRateTables clears every manual month value in every table, k
 
   const after = await rateTables.recalculateAllRateTables({ now });
   assert.equal(clear.mock.callCount(), 1);
-  assert.equal(after.length, RATE_TABLES.length);
+  assert.equal(after.length, RATE_TABLES_LISTED.length);
   after.forEach((table) => {
     table.rows.forEach((row) => {
       Object.values(row.values).forEach((cell) => assert.notEqual(cell.overridden, true, `${table.id} ${row.key}`));
