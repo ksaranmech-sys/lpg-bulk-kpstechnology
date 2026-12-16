@@ -38,6 +38,34 @@ export function Card({ title, children, style, right }) {
   );
 }
 
+export function ExpandToggle({ expanded, onToggle, label }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
+      accessibilityState={{ expanded }}
+      onPress={onToggle}
+      hitSlop={8}
+    >
+      <Text style={{ color: '#176f50', fontSize: 18, fontWeight: '700' }}>{expanded ? '\u25B2' : '\u25BC'}</Text>
+    </Pressable>
+  );
+}
+
+// Card whose body is only rendered while expanded (collapsed by default).
+export function CollapsibleCard({ title, children, style }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Card
+      title={title}
+      style={style}
+      right={<ExpandToggle expanded={expanded} onToggle={() => setExpanded((current) => !current)} label={title} />}
+    >
+      {expanded ? children : null}
+    </Card>
+  );
+}
+
 export function AccordionCard({ title, children, style }) {
   const [expanded, setExpanded] = useState(false);
   return (

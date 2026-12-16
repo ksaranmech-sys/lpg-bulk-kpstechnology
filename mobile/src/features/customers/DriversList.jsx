@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { formatDate } from '@kps/shared';
-import { AccordionCard, Button, ComboBox, Muted, NavRow } from '../../ui';
+import { currentMonth, formatDate } from '@kps/shared';
+import { AccordionCard, Button, ComboBox, Muted, NavRow, Select } from '../../ui';
 import { spacing } from '../../theme';
+import { MONTH_NUMBER_OPTIONS, driverWorkedInMonth, yearOptions } from '../salary/months';
 
 // Port of the web Vehicle & Driver List: one row per driver - vehicles can carry several drivers
 // (one per date range) and drivers without a vehicle are listed at the end.
 // Selecting a vehicle narrows the list to that vehicle's drivers; an empty selection shows everything.
+// The Month/Year selectors show only the drivers working in that month (web uses a month input).
 export default function DriversList({ customerId, data, canAdd, embedded = false }) {
   const router = useRouter();
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [activeMonth, setActiveMonth] = useState(currentMonth);
+  const [activeYear, activeMonthNumber] = activeMonth.split('-');
   const vehicles = data?.vehicles || [];
   // Deactivated accounts stay listed (tagged) - they were the vehicle's driver for earlier dates.
-  const drivers = (data?.users || []).filter((item) => item.role === 'vehicle_user');
+  const drivers = (data?.users || []).filter((item) => item.role === 'vehicle_user' && driverWorkedInMonth(item, activeMonth));
   const vehicleIds = new Set(vehicles.map((vehicle) => String(vehicle._id)));
   const unassignedDrivers = drivers.filter((entry) => !entry.vehicle || !vehicleIds.has(String(entry.vehicle)));
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === selectedVehicleId);
@@ -33,6 +38,28 @@ export default function DriversList({ customerId, data, canAdd, embedded = false
         onChange={setSelectedVehicleId}
         placeholder="Type or select vehicle (blank = all)"
       />
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Select
+            label="Month"
+            value={activeMonthNumber}
+            options={MONTH_NUMBER_OPTIONS}
+            onChange={(month) => { if (month) setActiveMonth(`${activeYear}-${month}`); }}
+            placeholder="Select month"
+            dropdown
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Select
+            label="Year"
+            value={activeYear}
+            options={yearOptions()}
+            onChange={(year) => { if (year) setActiveMonth(`${year}-${activeMonthNumber}`); }}
+            placeholder="Select year"
+            dropdown
+          />
+        </View>
+      </View>
       {canAdd ? (
         <Button title="Add Driver" onPress={() => router.push(`/drivers/new?customerId=${customerId}`)} style={{ marginBottom: spacing.sm }} />
       ) : null}

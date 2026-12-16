@@ -3,7 +3,7 @@
     "name": "LPG Fleet Driver",
     "slug": "lpg-fleet-driver",
     "scheme": "lpgfleet",
-    "version": "1.0.4",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "in.kpstechnology.lpgfleet",
-      "versionCode": 29,
+      "versionCode": 30,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",

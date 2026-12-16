@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { formatMonthLabel, monthKey } from '@kps/shared';
-import { Card, ComboBox, ErrorText, Loading, Muted, Row } from '../../ui';
+import { CollapsibleCard, ComboBox, ErrorText, Loading, Muted, Row } from '../../ui';
 import { SectionTitle } from '../../trip/common';
 import { spacing } from '../../theme';
 import DriverVehicleExpenses from './DriverVehicleExpenses';
@@ -47,7 +47,7 @@ export default function VehicleExpensesCard({ customerId, vehicles, expenses, lo
   const currentYearTotal = years.find((entry) => entry.year === currentYear)?.total || 0;
 
   return (
-    <Card title="Vehicle Expenses">
+    <CollapsibleCard title="Vehicle Expenses">
       <ComboBox
         label="Vehicle Number"
         value={selectedVehicleId}
@@ -80,6 +80,6 @@ export default function VehicleExpensesCard({ customerId, vehicles, expenses, lo
           <DriverVehicleExpenses customerId={customerId} vehicle={vehicle} setError={setManageExpenseError} />
         </View>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

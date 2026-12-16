@@ -10,6 +10,30 @@ export function calculableMonthOptions(count = 12) {
   });
 }
 
+export const MONTH_NUMBER_OPTIONS = Object.freeze([
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+].map((label, index) => ({ value: String(index + 1).padStart(2, '0'), label })));
+
+// Years from the current year back to `fromYear` (newest first).
+export function yearOptions(fromYear = 2020) {
+  const currentYear = Number(currentMonth().split('-')[0]);
+  return Array.from({ length: currentYear - fromYear + 1 }, (_, index) => {
+    const year = String(currentYear - index);
+    return { value: year, label: year };
+  });
+}
+
+// Same rule as the web DriverList: a driver is listed for a month when their joining/resigning dates overlap it.
+export function driverWorkedInMonth(driver, month) {
+  const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+  const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+  const joiningDate = driver.joiningDate ? new Date(driver.joiningDate) : null;
+  const resigningDate = driver.resigningDate ? new Date(driver.resigningDate) : null;
+  if ((joiningDate && Number.isNaN(joiningDate.getTime())) || (resigningDate && Number.isNaN(resigningDate.getTime()))) return false;
+  return (!joiningDate || joiningDate <= monthEnd) && (!resigningDate || resigningDate >= monthStart);
+}
+
 // Same arithmetic as the web SalarySection: days of the driver's leaves that fall inside `month`.
 export function leavesTakenInMonth(leaves, driverId, month) {
   return (leaves || []).reduce((totalDays, leave) => {

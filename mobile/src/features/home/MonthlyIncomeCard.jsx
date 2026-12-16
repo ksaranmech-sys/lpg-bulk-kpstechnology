@@ -4,7 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { currentMonth, formatDateLong, formatMonthLabel, monthKey } from '@kps/shared';
 import { api, errorMessage } from '../../api';
-import { Button, Card, ErrorText, Loading, Muted, Select } from '../../ui';
+import { Button, CollapsibleCard, ErrorText, Loading, Muted, Select } from '../../ui';
 import { spacing } from '../../theme';
 import { buildMonthlyIncomeHtml } from './monthlyIncomePdf';
 
@@ -238,7 +238,7 @@ export default function MonthlyIncomeCard({ customerId }) {
   }
 
   return (
-    <Card title={`Monthly Income (${formatMonthLabel(month)})`}>
+    <CollapsibleCard title={`Monthly Income (${formatMonthLabel(month)})`}>
       <Select
         label="Income Month"
         value={month}
@@ -274,6 +274,6 @@ export default function MonthlyIncomeCard({ customerId }) {
         </Pressable>
       )}
       {!loading && showTable && income?.groups?.length > 0 ? <MonthlyIncomeTables income={income} month={month} /> : null}
-    </Card>
+    </CollapsibleCard>
   );
 }

@@ -11,6 +11,8 @@ import SalaryDetailsCard from '../salary/SalaryDetailsCard';
 import MonthlyIncomeCard from './MonthlyIncomeCard';
 import VehicleRemindersCard from '../reminders/VehicleRemindersCard';
 import VehicleMaintenanceCard from '../maintenance/VehicleMaintenanceCard';
+import SampleFileCard from '../verification/SampleFileCard';
+import TripStatementUploadCard from '../verification/TripStatementUploadCard';
 import DieselVerificationCard from '../verification/DieselVerificationCard';
 import AdvanceVerificationCard from '../verification/AdvanceVerificationCard';
 import TollChargeCalculationCard from '../verification/TollChargeCalculationCard';
@@ -108,6 +110,8 @@ export default function CustomerAdminHome({ user }) {
         <VehicleMaintenanceCard vehicles={listVehicles} onVehicleUpdated={updateVehicle} />
       </AccordionCard>
       <AccordionCard title="Diesel, DEF, Advance & Toll Verification">
+        <SampleFileCard />
+        <TripStatementUploadCard vehicles={listVehicles} loading={loading} />
         <DieselVerificationCard vehicles={listVehicles} loading={loading} />
         <AdvanceVerificationCard vehicles={listVehicles} loading={loading} />
         <TollChargeCalculationCard vehicles={listVehicles} loading={loading} />
