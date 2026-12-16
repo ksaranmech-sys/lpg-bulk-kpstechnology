@@ -23,6 +23,7 @@
 // recalculates (new Base + Price Escalation x multiplier) and later months use the new Base.
 const settings = require('./settings');
 const dieselPrices = require('./dieselPrices');
+const rateRevisions = require('./rateRevisions');
 const { RATE_TABLES } = require('../config/constants');
 
 const PRICE_1_PAISE_THRESHOLD = 0.01;
@@ -191,7 +192,7 @@ function computeRateTable(config, { dieselCells = {}, bases, cells, now = new Da
     months.forEach((month) => {
       const override = rowOverrides[month];
       const revision = revisionByMonth[month];
-      if (revision) {
+      if (revision && previousValue != null) {
         const fuel = averageKm * revision.dieselPrice / litreDivisor;
         const increment = (previousValue - fuel) * revision.rate;
         currentBase = roundTo(previousValue + increment, 4);
@@ -208,7 +209,9 @@ function computeRateTable(config, { dieselCells = {}, bases, cells, now = new Da
       const recalculate = Boolean(revision) || (price1Paise[month] !== null
         && Math.abs(price1Paise[month]) >= PRICE_1_PAISE_THRESHOLD - FLOAT_TOLERANCE
         && escalation[month] !== null);
-      const calculated = recalculate ? roundTo(currentBase + (escalation[month] ?? 0) * multiplier, 4) : previousValue;
+      const calculated = recalculate && currentBase != null
+        ? roundTo(currentBase + (escalation[month] ?? 0) * multiplier, 4)
+        : previousValue;
       // A manually entered cell wins over the formula and is what later months carry forward.
       const value = override !== undefined ? override : calculated;
       values[month] = {
@@ -287,6 +290,33 @@ function getRateTable(tableId, { now } = {}) {
   });
 }
 
+// A customer's own rate table, used for trip income: only the rates from that customer's applied
+// Rate Management uploads. Nothing is calculated from diesel prices or the super admin bases, so a
+// customer with no upload for a row has no rate for it (value null).
+function getCustomerRateTable(tableId, { customerId, now = new Date() } = {}) {
+  const config = findConfig(tableId);
+  if (!config) return null;
+  const months = dieselPrices.monthRange(config.startMonth, dieselPrices.currentMonthKey(now));
+  const rateTable = {
+    id: config.id,
+    title: config.title,
+    startMonth: config.startMonth,
+    dieselState: config.dieselState,
+    months,
+    rows: config.rows.map((row) => ({
+      key: row.key,
+      label: row.label,
+      kind: Number.isFinite(row.low) ? 'band' : 'flat',
+      low: Number.isFinite(row.low) ? row.low : null,
+      high: Number.isFinite(row.high) ? row.high : null,
+      base: null,
+      revisions: {},
+      values: Object.fromEntries(months.map((month) => [month, { value: null, carried: false, overridden: false, calculated: null }])),
+    })),
+  };
+  return rateRevisions.applyRevisionsToTable(rateTable, rateRevisions.appliedRevisionsFor(customerId));
+}
+
 function listRateTables({ now } = {}) {
   return RATE_TABLES.map((config) => getRateTable(config.id, { now }));
 }
@@ -338,6 +368,7 @@ module.exports = {
   applyCellEdits,
   computeRateTable,
   getRateTable,
+  getCustomerRateTable,
   listRateTables,
   rateValueForMonth,
   saveRateTableBases,

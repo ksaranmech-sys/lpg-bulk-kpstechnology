@@ -62,14 +62,20 @@ export default function VehiclesTable({
     setVehicleDrafts(Object.fromEntries(
       data.vehicles
         .filter((vehicle) => selectedVehicles.includes(vehicle._id))
-        .map((vehicle) => [vehicle._id, { vehicleNumber: vehicle.vehicleNumber || '', corporation: vehicle.corporation || '' }])
+        .map((vehicle) => [vehicle._id, {
+          vehicleNumber: vehicle.vehicleNumber || '',
+          corporation: vehicle.corporation || '',
+          engineNumber: vehicle.engineNumber || '',
+          chassisNumber: vehicle.chassisNumber || '',
+        }])
     ));
     setVehicleBulkEditMode(true);
   }
 
   async function saveSelectedVehicles() {
     if (!selectedVehicles.length) return;
-    const missingCorporation = selectedVehicles.find((vehicleId) => !vehicleDrafts[vehicleId]?.corporation);
+    const isSuperAdmin = user?.role === 'super_admin';
+    const missingCorporation = isSuperAdmin && selectedVehicles.find((vehicleId) => !vehicleDrafts[vehicleId]?.corporation);
     if (missingCorporation) {
       setVehicleEditError('Select a corporation for every selected vehicle.');
       return;
@@ -79,7 +85,11 @@ export default function VehiclesTable({
     try {
       const updatedVehicles = await Promise.all(selectedVehicles.map(async (vehicleId) => {
         const draft = vehicleDrafts[vehicleId];
-        const res = await api.updateVehicle(vehicleId, { vehicleNumber: draft.vehicleNumber, corporation: draft.corporation });
+        // Customer admins may only maintain engine and chassis numbers.
+        const payload = isSuperAdmin
+          ? { vehicleNumber: draft.vehicleNumber, corporation: draft.corporation, engineNumber: draft.engineNumber, chassisNumber: draft.chassisNumber }
+          : { engineNumber: draft.engineNumber, chassisNumber: draft.chassisNumber };
+        const res = await api.updateVehicle(vehicleId, payload);
         return res.data.vehicle;
       }));
       const updatedById = Object.fromEntries(updatedVehicles.map((vehicle) => [vehicle._id, vehicle]));
@@ -206,22 +216,42 @@ export default function VehiclesTable({
               )}
               {vehicleBulkEditMode && selectedVehicles.includes(vehicle._id) ? (
                 <div style={{ display: 'flex', flex: 1, gap: 8, flexWrap: 'wrap' }}>
+                  {user?.role === 'super_admin' && (
+                    <>
+                      <input
+                        value={vehicleDrafts[vehicle._id]?.vehicleNumber || ''}
+                        onChange={(e) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], vehicleNumber: e.target.value.toUpperCase() } }))}
+                        placeholder="Vehicle number"
+                        pattern="[A-Za-z]{2}.*"
+                        title="Vehicle number must start with 2 letters"
+                        required
+                        style={{ flex: 2, minWidth: 160 }}
+                      />
+                      <div style={{ flex: 1, minWidth: 160 }}>
+                        <CorporationSelect
+                          value={vehicleDrafts[vehicle._id]?.corporation}
+                          onChange={(corporation) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], corporation } }))}
+                          ariaLabel={`Corporation for ${vehicle.vehicleNumber}`}
+                        />
+                      </div>
+                    </>
+                  )}
                   <input
-                    value={vehicleDrafts[vehicle._id]?.vehicleNumber || ''}
-                    onChange={(e) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], vehicleNumber: e.target.value.toUpperCase() } }))}
-                    placeholder="Vehicle number"
-                    pattern="[A-Za-z]{2}.*"
-                    title="Vehicle number must start with 2 letters"
-                    required
-                    style={{ flex: 2, minWidth: 160 }}
+                    value={vehicleDrafts[vehicle._id]?.engineNumber || ''}
+                    onChange={(e) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], engineNumber: e.target.value.toUpperCase() } }))}
+                    placeholder="Engine No. (optional)"
+                    maxLength={50}
+                    aria-label={`Engine number for ${vehicle.vehicleNumber}`}
+                    style={{ flex: 1, minWidth: 160 }}
                   />
-                  <div style={{ flex: 1, minWidth: 160 }}>
-                    <CorporationSelect
-                      value={vehicleDrafts[vehicle._id]?.corporation}
-                      onChange={(corporation) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], corporation } }))}
-                      ariaLabel={`Corporation for ${vehicle.vehicleNumber}`}
-                    />
-                  </div>
+                  <input
+                    value={vehicleDrafts[vehicle._id]?.chassisNumber || ''}
+                    onChange={(e) => setVehicleDrafts((current) => ({ ...current, [vehicle._id]: { ...current[vehicle._id], chassisNumber: e.target.value.toUpperCase() } }))}
+                    placeholder="Chassis No. (optional)"
+                    maxLength={50}
+                    aria-label={`Chassis number for ${vehicle.vehicleNumber}`}
+                    style={{ flex: 1, minWidth: 160 }}
+                  />
                 </div>
               ) : (
                 <div style={{ flex: 1, color: 'inherit' }}>
@@ -244,7 +274,7 @@ export default function VehiclesTable({
       {vehicleEditError && <div className="error-text" style={{ marginTop: 12 }}>{vehicleEditError}</div>}
       {managementEnabled && ['super_admin', 'customer_admin'].includes(user?.role) && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-          {user?.role === 'super_admin' && (
+          {['super_admin', 'customer_admin'].includes(user?.role) && (
             <button type="button" className="btn secondary" disabled={!selectedVehicles.length} onClick={editSelectedVehicles}>
               Edit selected
             </button>
@@ -252,7 +282,7 @@ export default function VehiclesTable({
           <button type="button" className="btn danger" disabled={!selectedVehicles.length || vehicleBulkSaving} onClick={deleteSelectedVehicles}>
             Delete selected
           </button>
-          {user?.role === 'super_admin' && (
+          {['super_admin', 'customer_admin'].includes(user?.role) && (
             <button type="button" className="btn" disabled={!vehicleBulkEditMode || vehicleBulkSaving} onClick={saveSelectedVehicles}>
               {vehicleBulkSaving ? 'Saving...' : 'Save changes'}
             </button>

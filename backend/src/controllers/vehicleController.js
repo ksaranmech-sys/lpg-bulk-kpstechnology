@@ -127,11 +127,18 @@ async function getVehicle(req, res) {
 
 async function updateVehicle(req, res) {
   const { vehicleId } = req.params;
-  const { vehicleNumber, customerId, isActive, corporation } = req.body || {};
+  const { vehicleNumber, customerId, isActive, corporation, engineNumber, chassisNumber } = req.body || {};
 
   const vehicle = await Vehicle.findById(vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
   const before = captureVehicleSnapshot(vehicle, ['vehicleNumber', 'corporation', 'isActive', 'customer']);
+
+  for (const [field, value] of [['engineNumber', engineNumber], ['chassisNumber', chassisNumber]]) {
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== 'string') return res.status(400).json({ error: `${field} must be text` });
+    if (String(value || '').trim().length > 50) return res.status(400).json({ error: `${field} must be 50 characters or fewer` });
+    vehicle[field] = String(value || '').trim().toUpperCase();
+  }
 
   if (corporation !== undefined) {
     if (!VEHICLE_CORPORATIONS.includes(corporation)) {

@@ -51,11 +51,13 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(tripIncome.selectRateTableConfig('BPC', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('HPC', 18)?.id, 'tn-18mt');
   assert.equal(tripIncome.selectRateTableConfig('KA', 18)?.id, 'ka-18mt');
-  assert.equal(tripIncome.selectRateTableConfig('IOC-KL', 18)?.id, 'kl-18mt');
-  assert.equal(tripIncome.selectRateTableConfig('HPC-AP', 18)?.id, 'ap-18mt');
-  assert.equal(tripIncome.selectRateTableConfig('IOC-PY', 18)?.id, 'py-18mt');
-  assert.equal(tripIncome.selectRateTableConfig('IOC-TS', 18)?.id, 'ts-18mt');
+  // states without a rate table have no configured table
+  assert.equal(tripIncome.selectRateTableConfig('IOC-KL', 18), null);
+  assert.equal(tripIncome.selectRateTableConfig('HPC-AP', 18), null);
+  assert.equal(tripIncome.selectRateTableConfig('IOC-PY', 18), null);
+  assert.equal(tripIncome.selectRateTableConfig('IOC-TS', 18), null);
   assert.equal(tripIncome.selectRateTableConfig('IOC-MH', 18), null);
+  assert.equal(tripIncome.selectRateTableConfig('IOC-XX', 18), null);
   assert.equal(tripIncome.corporationStateCode('BPC-TN'), 'TN');
   assert.equal(tripIncome.corporationStateCode('IOC'), 'TN');
   assert.equal(tripIncome.corporationStateCode('BPC'), 'TN');
@@ -77,18 +79,17 @@ test('tonnage class and rate table selection follow weight and KM-table corporat
   assert.equal(majority.rateTable?.id, 'tn-18mt');
   assert.equal(majority.totalIncome, Math.round(18 * expectedRate('tn-18mt', 'km-151-200', '2026-10') * 100) / 100);
   assert.ok(majority.errors.some((e) => /uses the IOC-TN rate/.test(e)));
-  // an even split cannot be guessed, so use the PY rate table as fallback
+  // an even split cannot be guessed, so no rate table is used
   const tied = [...twoCorps, { loadingLocation: 'IPPL, Chennai', corporation: 'IOC-KA', unloadingLocation: 'Hassan', km: 900 }];
   assert.deepEqual(tripIncome.resolveCorporation(tied, 'IPPL, Chennai', 'Nowhere'), { corporation: null, source: 'ambiguous', candidates: ['IOC-TN', 'IOC-KA'] });
   const ambiguous = tripIncome.computeTripIncome({ loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Nowhere', manualKm: 100, loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: '2026-10-02T03:00:00Z' }, tied, opts);
   assert.equal(ambiguous.totalKm, 200);
-  assert.equal(ambiguous.rateTable.id, 'py-18mt');
-  assert.equal(ambiguous.totalIncome, Math.round(18 * expectedRate('py-18mt', 'km-151-200', '2026-10') * 100) / 100);
+  assert.equal(ambiguous.rateTable, null);
+  assert.equal(ambiguous.totalIncome, null);
   assert.ok(ambiguous.errors.some((e) => /serves IOC-TN and IOC-KA equally/.test(e)));
-  assert.ok(ambiguous.errors.some((e) => /Using the PY 18MT rate table as fallback/.test(e)));
 });
 
-test('ambiguous Mangalore routes use the PY Mangalore base rate', () => {
+test('ambiguous Mangalore routes with no identifiable corporation have no rate table', () => {
   const corporations = ['BPC-AP', 'BPC-KA', 'HPC-KA', 'HPC-KL', 'HPC-TN', 'IOC-KA', 'IOC-KL', 'IOC-TN'];
   const mangaloreRoutes = corporations.map((corporation, index) => ({
     loadingLocation: 'MRPL, Mangalore',
@@ -106,11 +107,9 @@ test('ambiguous Mangalore routes use the PY Mangalore base rate', () => {
   }, mangaloreRoutes, opts);
 
   assert.equal(result.corporation, null);
-  assert.equal(result.rateTable.id, 'py-18mt');
-  assert.equal(result.legs[0].km, 720);
-  assert.equal(result.legs[0].rateLabel, '451 Mangalore base');
-  assert.equal(result.legs[0].rate, expectedRate('py-18mt', 'mangalore-451', '2026-10'));
-  assert.equal(result.totalIncome, Math.round(17.85 * 720 * result.legs[0].rate * 100) / 100);
+  assert.equal(result.rateTable, null);
+  assert.equal(result.totalIncome, null);
+  assert.ok(result.errors.some((e) => /could not be determined|equally/.test(e)));
 });
 
 test('leg KM comes from the KM table, else manual one-way KM x 2', () => {
@@ -261,7 +260,7 @@ test('months before the rate table starts use Base values', () => {
   assert.equal(result.legs[0].income, 8908.58);
 });
 
-test('missing weight and KM report what is needed, unknown states use PY fallback, and weights above 18 t use 21MT', () => {
+test('missing weight and KM report what is needed, states without a table have no rate, and weights above 18 t use 21MT', () => {
   const noWeight = tripIncome.computeTripIncome({ loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Salem', loadingDate: '2026-10-02T03:00:00Z' }, routeKmTable, opts);
   assert.equal(noWeight.totalKm, 720);
   assert.equal(noWeight.totalIncome, null);
@@ -288,13 +287,13 @@ test('missing weight and KM report what is needed, unknown states use PY fallbac
   assert.equal(heavy.totalIncome, Math.round(20 * 720 * expectedRate('tn-21mt', 'normal-451', '2026-10') * 100) / 100);
   assert.deepEqual(heavy.errors, []);
 
-  // a state with no table at all
+  // a state with no table at all (XX is not a listed state)
   const noState = tripIncome.computeTripIncome({ loadingLocation: 'Goa Plant', unloadingLocation: 'Margao', loadingWeightTons: 20, unloadingWeightTons: 20, loadingDate: '2026-10-02T03:00:00Z' }, [
-    { loadingLocation: 'Goa Plant', corporation: 'IOC-GA', unloadingLocation: 'Margao', km: 60 },
+    { loadingLocation: 'Goa Plant', corporation: 'IOC-XX', unloadingLocation: 'Margao', km: 60 },
   ], opts);
-  assert.equal(noState.rateTable.id, 'py-21mt');
-  assert.equal(noState.totalIncome, Math.round(20 * expectedRate('py-21mt', 'km-51-100', '2026-10') * 100) / 100);
-  assert.ok(noState.errors.some((e) => /using the PY table as fallback/.test(e)));
+  assert.equal(noState.rateTable, null);
+  assert.equal(noState.totalIncome, null);
+  assert.ok(noState.errors.some((e) => /No 21MT Rate\/KM\/Ton table is configured for IOC-XX/.test(e)));
 
   const empty = tripIncome.computeTripIncome({}, routeKmTable, opts);
   assert.deepEqual(empty.legs, []);

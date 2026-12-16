@@ -21,6 +21,7 @@ const tollChargeCalculationRoutes = require('./routes/tollChargeCalculationRoute
 const verificationArchiveRoutes = require('./routes/verificationArchiveRoutes');
 const dieselPriceRoutes = require('./routes/dieselPriceRoutes');
 const rateTableRoutes = require('./routes/rateTableRoutes');
+const rateManagementRoutes = require('./routes/rateManagementRoutes');
 
 const app = express();
 const uploadsPath = path.resolve(__dirname, '../', config.storage.uploadDir);
@@ -66,6 +67,7 @@ app.use('/api/v1/toll-charge-calculations', tollChargeCalculationRoutes);
 app.use('/api/v1/verification-archives', verificationArchiveRoutes);
 app.use('/api/v1/diesel-prices', dieselPriceRoutes);
 app.use('/api/v1/rate-tables', rateTableRoutes);
+app.use('/api/v1/rate-management', rateManagementRoutes);
 
 // Serve the React application from the same origin as the API.
 app.use(express.static(frontendBuildPath));

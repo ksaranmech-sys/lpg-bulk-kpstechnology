@@ -180,13 +180,12 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange, taxLabel =
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
 function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange, taxLabel }) {
   const { rows, totals } = group;
-  const routeNote = group.corporations?.length ? ` (${group.corporations.join(', ')} routes)` : '';
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
   return (
     <details className="income-group" style={{ marginTop: 12 }} data-testid={`income-group-${vehicleCorporation}-${routeCorporation}`}>
       <summary>
         <h6 style={{ margin: 0, fontSize: 13 }}>
-          {group.state}{routeNote}
+          {group.state}
           <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
         </h6>
       </summary>
@@ -754,7 +753,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       <p className="no-print" style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
         Income for all vehicles unloaded in {formatMonthLabel(month)}{month === currentMonth() ? ' (live through today)' : ''}, split by the vehicle&apos;s corporation (IOC, BPC, HPC, ...)
         - IOC and HPC in two periods (1-15 and 16-month end), the rest once - and then by the route&apos;s state from the
-        KM table (TN, KA, TS, PY, ...) - a trip counts in the
+        KM table (TN, KA) - a trip counts in the
         month of its Unloading date; a diverted trip&apos;s new unloading counts in the month of its Divert date.
         {' '}Cut-off follows the vehicle&apos;s corporation: {cutoffText(income?.cutoffDays)}.
         {' '}The current month and the two most recent completed months are available above; older months are under archived income.

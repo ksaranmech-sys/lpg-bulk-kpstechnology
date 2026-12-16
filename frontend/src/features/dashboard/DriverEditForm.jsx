@@ -44,6 +44,16 @@ export default function DriverEditForm({ driverEditForm, setDriverEditForm, vehi
       </div>
       <div className="grid-2">
         <div className="field">
+          <label>Engine No. (optional)</label>
+          <input maxLength={50} value={driverEditForm.engineNumber || ''} onChange={(e) => setDriverEditForm({ ...driverEditForm, engineNumber: e.target.value })} />
+        </div>
+        <div className="field">
+          <label>Chassis No. (optional)</label>
+          <input maxLength={50} value={driverEditForm.chassisNumber || ''} onChange={(e) => setDriverEditForm({ ...driverEditForm, chassisNumber: e.target.value })} />
+        </div>
+      </div>
+      <div className="grid-2">
+        <div className="field">
           <label>Basic Salary</label>
           <input type="number" min="0" step="0.01" value={driverEditForm.basicSalary} onChange={(e) => setDriverEditForm({ ...driverEditForm, basicSalary: e.target.value })} required />
         </div>

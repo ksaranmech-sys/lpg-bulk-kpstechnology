@@ -86,7 +86,7 @@ const RATE_TABLE_ROW_DEFS = [
 ];
 
 function rateTableRows(bases) {
-  return RATE_TABLE_ROW_DEFS.map((row, index) => ({ ...row, base: bases[index] }));
+  return RATE_TABLE_ROW_DEFS.map((row, index) => ({ ...row, base: bases[index] ?? null }));
 }
 
 // Rate tables exist per state and tonnage class. `stateCode` is matched against the suffix of the
@@ -100,6 +100,33 @@ const RATE_TABLE_STATES = [
   { stateCode: 'KL', dieselState: 'Kerala' },
   { stateCode: 'PY', dieselState: 'Pondicherry' },
   { stateCode: 'TS', dieselState: 'Telangana' },
+  // No Base values yet: these tables stay empty until a Rate Management Excel upload sets them.
+  { stateCode: 'AR', dieselState: 'Arunachal Pradesh' },
+  { stateCode: 'AS', dieselState: 'Assam' },
+  { stateCode: 'BR', dieselState: 'Bihar' },
+  { stateCode: 'CG', dieselState: 'Chhattisgarh' },
+  { stateCode: 'GA', dieselState: 'Goa' },
+  { stateCode: 'GJ', dieselState: 'Gujarat' },
+  { stateCode: 'HR', dieselState: 'Haryana' },
+  { stateCode: 'HP', dieselState: 'Himachal Pradesh' },
+  { stateCode: 'JH', dieselState: 'Jharkhand' },
+  { stateCode: 'MP', dieselState: 'Madhya Pradesh' },
+  { stateCode: 'MH', dieselState: 'Maharashtra' },
+  { stateCode: 'MN', dieselState: 'Manipur' },
+  { stateCode: 'ML', dieselState: 'Meghalaya' },
+  { stateCode: 'MZ', dieselState: 'Mizoram' },
+  { stateCode: 'NL', dieselState: 'Nagaland' },
+  { stateCode: 'OD', dieselState: 'Odisha' },
+  { stateCode: 'PB', dieselState: 'Punjab' },
+  { stateCode: 'RJ', dieselState: 'Rajasthan' },
+  { stateCode: 'SK', dieselState: 'Sikkim' },
+  { stateCode: 'UP', dieselState: 'Uttar Pradesh' },
+  { stateCode: 'UK', dieselState: 'Uttarakhand' },
+  { stateCode: 'WB', dieselState: 'West Bengal' },
+  { stateCode: 'CH', dieselState: 'Chandigarh' },
+  { stateCode: 'DL', dieselState: 'Delhi' },
+  { stateCode: 'LA', dieselState: 'Ladakh' },
+  { stateCode: 'LD', dieselState: 'Lakshadweep' },
 ];
 // Price Escalation is measured against the state's Average Diesel Price of this month (Dec-24, the
 // first column of the diesel table, pre-filled with DIESEL_PRICE_ROWS[].baseDieselPrice).
@@ -141,7 +168,12 @@ const RATE_TABLE_BASE_REVISIONS = [
   { month: '2029-09', rate: 0.035 },
 ];
 
-const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES.map((state) => ({
+// Only these states have rate tables (18MT and 21MT); other states have no rate table.
+const RATE_TABLE_ACTIVE_STATE_CODES = ['TN', 'KA'];
+
+const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES
+  .filter((state) => RATE_TABLE_ACTIVE_STATE_CODES.includes(state.stateCode))
+  .map((state) => ({
   id: `${state.stateCode.toLowerCase()}-${tonnage}mt`,
   title: `Rate/KM/Ton - ${state.stateCode} (${tonnage}MT)`,
   stateCode: state.stateCode,
@@ -151,7 +183,7 @@ const RATE_TABLES = [18, 21].flatMap((tonnage) => RATE_TABLE_STATES.map((state) 
   kmPerLitre: RATE_TABLE_KM_PER_LITRE[tonnage],
   tonnage,
   baseRevisions: RATE_TABLE_BASE_REVISIONS,
-  rows: rateTableRows(RATE_TABLE_BASES[tonnage][state.stateCode]),
+  rows: rateTableRows(RATE_TABLE_BASES[tonnage][state.stateCode] || []),
 })));
 
 // Trip income: loads from these locations use the "451 Mangalore base" rate for trips over 450 km.

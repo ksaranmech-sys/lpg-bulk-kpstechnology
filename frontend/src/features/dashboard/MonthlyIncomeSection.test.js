@@ -169,7 +169,7 @@ test('shows last month by default, split by vehicle corporation then route corpo
   expect(bpc).not.toBeNull();
   expect(ka).not.toBeNull();
   expect(tn).not.toBeNull();
-  expect(ka.querySelector('h6').textContent).toContain('KA (IOC-KA routes)');
+  expect(ka.querySelector('h6').textContent).toMatch(/^KA\s*-/);
   expect(bpc.textContent).toContain('03/10/2026'); // BPC cut-off pulls an October unloading into September
   // IOC has two periods -> an IOC month total; the page also has a grand total
   expect(corporations[1].textContent).toContain('Total IOC - September 2026');
@@ -283,8 +283,8 @@ test('renders IOC-KA and IOC-KL as separate route-corporation components', async
   const kl = container.querySelector('[data-testid="income-group-IOC-first-half-IOC-KL"]');
   expect(ka).not.toBeNull();
   expect(kl).not.toBeNull();
-  expect(ka.querySelector('h6').textContent).toContain('KA (IOC-KA routes)');
-  expect(kl.querySelector('h6').textContent).toContain('KL (IOC-KL routes)');
+  expect(ka.querySelector('h6').textContent).toMatch(/^KA\s*-/);
+  expect(kl.querySelector('h6').textContent).toMatch(/^KL\s*-/);
   expect(ka.textContent).toContain('₹Total IOC-KA');
   expect(kl.textContent).toContain('₹Total IOC-KL');
   expect(ka.querySelector('tbody a').getAttribute('href')).toBe('/trips/ka-trip');

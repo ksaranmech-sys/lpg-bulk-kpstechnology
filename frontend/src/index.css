@@ -302,6 +302,73 @@ tbody tr:hover { background: #f7fbfa; }
 .salary-archive-link:hover { color: #1d4ed8; }
 .salary-archive-footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 14px; margin-top: 18px; border-top: 1px solid var(--border); }
 
+/* Verification uploads: sample files on top, then Rate Management and Trip Statement Upload side by side. */
+.verification-samples,
+.verification-uploads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.verification-samples > *,
+.verification-uploads > * { min-width: 0; }
+.verification-samples > :only-child { grid-column: 1 / -1; }
+.verification-samples .verification-card { min-height: 0; }
+.verification-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  min-height: 240px;
+  padding: 24px;
+  border: 1px solid #89d3cf;
+  border-radius: var(--radius);
+  background: #f8fbfb;
+  box-sizing: border-box;
+}
+.verification-card--success { color: #257044; }
+.verification-card-title { margin: 0; font-weight: 700; color: var(--ink); }
+.verification-file-input { width: 100%; box-sizing: border-box; }
+.verification-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.verification-field-flush { margin-bottom: 0; }
+.verification-pending { display: flex; flex-direction: column; gap: 8px; color: #257044; }
+.verification-status-success { color: #257044; }
+.verification-empty { margin: 0; color: var(--muted); }
+.verification-list-block { display: flex; flex-direction: column; gap: 8px; color: #257044; }
+.verification-error-list { margin: 0; padding-left: 18px; color: var(--danger); max-height: 160px; overflow-y: auto; }
+
+.archive-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.archive-link:hover { color: #1d4ed8; }
+.archive-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.archive-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); }
+.archive-item > span { min-width: 0; overflow-wrap: anywhere; }
+.archive-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.archive-download { padding: 4px 12px; font-size: 12px; }
+.archive-delete { flex-shrink: 0; padding: 4px 12px; font-size: 12px; }
+
+.statement-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+.statement-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); align-items: center; gap: 8px; }
+.statement-row .btn { min-width: 92px; height: 40px; padding: 6px 10px; line-height: 1.2; white-space: nowrap; text-align: center; }
+.statement-name { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.statement-month-group { display: flex; flex-direction: column; gap: 8px; }
+.statement-month-group > strong { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .verification-samples,
+  .verification-uploads { grid-template-columns: minmax(0, 1fr); }
+  .statement-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 .salary-trips-scroll,
 .verification-comparison-scroll {
   width: 100%;

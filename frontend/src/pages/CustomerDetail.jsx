@@ -12,6 +12,7 @@ import VehicleMaintenanceSection from '../features/dashboard/VehicleMaintenanceS
 import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
 import useLatestTripKmByVehicle from '../features/dashboard/useLatestTripKmByVehicle';
 import DieselVerificationSection from '../features/dashboard/DieselVerificationSection';
+import RateManagement from '../features/dashboard/RateManagement';
 
 export default function CustomerDetail() {
   const { user } = useAuth();
@@ -86,6 +87,9 @@ export default function CustomerDetail() {
         }))}
       />
       <DieselVerificationSection vehicles={data?.vehicles || []} loading={!data} />
+      <div style={{ marginTop: 16 }}>
+        <RateManagement user={user} customerId={customerId} />
+      </div>
     </Layout>
   );
 }

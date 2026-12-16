@@ -54,6 +54,9 @@ jest.mock('../features/dashboard/VehicleReminderMaintenanceSection', () => () =>
 ));
 jest.mock('../features/dashboard/DieselVerificationSection', () => () => <div>Diesel Verification</div>);
 jest.mock('../features/dashboard/AdvanceVerificationSection', () => () => <div>Advance Verification</div>);
+jest.mock('../features/dashboard/SampleRateTripManagement', () => () => (
+  <div data-dashboard-section="sample-rate-trip">Sample / Rate & Trip Management</div>
+));
 jest.mock('../features/dashboard/VerificationCombinedSection', () => () => (
   <div data-dashboard-section="verification">Diesel, DEF &amp; Advance Verification</div>
 ));
@@ -145,6 +148,7 @@ test('orders customer admin dashboard sections as requested', async () => {
     'vehicle-driver-leave',
     'vehicle-expenses',
     'vehicle-reminders-maintenance',
+    'sample-rate-trip',
     'verification',
   ]);
   expect(sections.indexOf('trip-history')).toBeLessThan(sections.indexOf('vehicle-driver-leave'));

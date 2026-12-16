@@ -12,11 +12,19 @@ function rowByKey(table, key) {
   return table.rows.find((row) => row.key === key);
 }
 
-test('twelve tables are configured (six states x 18MT / 21MT), all Sep-25; 18MT runs 3.2 km/L, 21MT 3.0 km/L; TN and KA 18MT keep their bases', () => {
-  assert.deepEqual(RATE_TABLES.map((t) => t.id), [
-    'tn-18mt', 'ka-18mt', 'ap-18mt', 'kl-18mt', 'py-18mt', 'ts-18mt',
-    'tn-21mt', 'ka-21mt', 'ap-21mt', 'kl-21mt', 'py-21mt', 'ts-21mt',
-  ]);
+test('a table with no Base values stays empty (a blank Base is not treated as 0)', () => {
+  const blank = { ...TN, rows: TN.rows.map((row) => ({ ...row, base: null })) };
+  const table = rateTables.computeRateTable(blank, { now: new Date('2026-01-15T00:00:00Z') });
+  assert.ok(table.rows.length > 0);
+  table.rows.filter((row) => row.kind !== 'price').forEach((row) => {
+    assert.equal(row.base, null, row.key);
+    Object.values(row.values).forEach((cell) => assert.equal(cell.value, null, row.key));
+  });
+});
+
+test('only TN and KA tables are configured (18MT and 21MT), all Sep-25; 18MT runs 3.2 km/L, 21MT 3.0 km/L; TN and KA 18MT keep their bases', () => {
+  assert.deepEqual(RATE_TABLES.map((t) => t.id), ['tn-18mt', 'ka-18mt', 'tn-21mt', 'ka-21mt']);
+  assert.equal(new Set(RATE_TABLES.map((t) => t.id)).size, RATE_TABLES.length);
   RATE_TABLES.forEach((t) => {
     assert.deepEqual([t.startMonth, t.kmPerLitre], ['2025-09', t.tonnage === 21 ? 3.0 : 3.2], t.id);
     assert.ok([18, 21].includes(t.tonnage), t.id);
@@ -46,27 +54,10 @@ test('twelve tables are configured (six states x 18MT / 21MT), all Sep-25; 18MT 
   assert.equal(rateTables.findConfig('nope'), null);
 });
 
-test('AP, KL, PY and TS tables use their state diesel column with the Dec-24 diesel as reference and the agreed bases', () => {
-  const bases = (id) => rateTables.findConfig(id).rows.map((row) => row.base);
-  const meta = (id) => { const t = rateTables.findConfig(id); return [t.dieselState, t.baseDieselMonth]; };
-  assert.deepEqual(meta('ap-18mt'), ['Andhra Pradesh', '2024-12']);
-  assert.deepEqual(bases('ap-18mt'), [590.2854, 682.9283, 910.178, 1015.7877, 1114.3141, 1229.6147, 1347.0379, 1498.0855, 1705.9119, 3.6196, 3.6196]);
-  assert.deepEqual(meta('kl-18mt'), ['Kerala', '2024-12']);
-  assert.deepEqual(bases('kl-18mt'), [601.8373, 757.0615, 876.9278, 1047.9342, 1185.0142, 1345.3321, 1544.647, 1684.1075, 1814.6669, 3.7148, 3.7813]);
-  assert.deepEqual(meta('py-18mt'), ['Pondicherry', '2024-12']);
-  assert.deepEqual(bases('py-18mt'), [597.2566, 723.5159, 849.7752, 976.0344, 1102.2937, 1128.553, 1307.7125, 1422.8499, 1630.8807, 3.3887, 3.4552]);
-  assert.deepEqual(meta('ts-18mt'), ['Telangana', '2024-12']);
-  assert.deepEqual(bases('ts-18mt'), [591.7889, 690.2851, 914.4628, 1000.03, 1071.3447, 1147.1897, 1229.1878, 1475.0557, 1651.5726, 3.5901, 3.5901]);
-});
-
 test('21MT tables carry the agreed bases and divide diesel changes by 3.0 x 21', () => {
   const bases = (id) => rateTables.findConfig(id).rows.map((row) => row.base);
   assert.deepEqual(bases('tn-21mt'), [565.4635, 709.5435, 834.5169, 981.6259, 1072.5958, 1268.4966, 1334.8247, 1379.8988, 1557.6911, 3.3423, 3.4089]);
   assert.deepEqual(bases('ka-21mt'), [616.4855, 719.1994, 860.3903, 982.3428, 1159.9858, 1295.1566, 1403.8906, 1504.5566, 1614.381, 3.3547, 3.4212]);
-  assert.deepEqual(bases('ap-21mt'), [569.4083, 653.6035, 861.76, 961.642, 1052.6625, 1159.1016, 1269.4887, 1407.1977, 1597.8497, 3.3697, 3.3697]);
-  assert.deepEqual(bases('kl-21mt'), [582.805, 723.7365, 839.1508, 990.8377, 1116.6943, 1262.8597, 1445.0928, 1571.4723, 1691.2014, 3.4618, 3.5281]);
-  assert.deepEqual(bases('py-21mt'), [549.9667, 664.9567, 779.9467, 904.8225, 1029.6983, 1134.8025, 1220.135, 1318.0584, 1529.2016, 3.1221, 3.1886]);
-  assert.deepEqual(bases('ts-21mt'), [566.0891, 661.7278, 858.6775, 944.2867, 1009.2057, 1081.5852, 1156.964, 1379.9428, 1540.0929, 3.2971, 3.2971]);
 
   // Same diesel series: a +6.93 rise over the Dec-24 reference -> escalation 0.12 at 18 t (/ 57.6), 0.11 at 21 t (/ 63)
   const dieselCells = { '2024-12': { value: 92.39 }, '2025-09': { value: 92.39 }, '2025-10': { value: 99.32 } };
@@ -454,4 +445,11 @@ test('recalculateAllRateTables clears every manual month value in every table, k
   assert.equal(rowByKey(tn, 'km-51-100').values['2025-09'].value, 766.9976); // calculated again
   assert.equal(rowByKey(tn, 'km-0-50').base, 600); // Base edit kept
   assert.deepEqual(storedCells, {});
+});
+
+test('a customer with no uploaded rate file has no rate, not the super admin values', () => {
+  const table = rateTables.getCustomerRateTable('tn-18mt', { customerId: '000000000000000000000001', now: new Date('2026-01-15') });
+  const values = table.rows.flatMap((row) => Object.values(row.values)).map((cell) => cell.value);
+  assert.ok(values.length > 0);
+  assert.ok(values.every((value) => value === null));
 });

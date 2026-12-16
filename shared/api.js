@@ -138,6 +138,15 @@ export function createEndpoints(api) {
     // Clears every manual month value in every table (Base edits kept); returns the recalculated list.
     recalculateRateTables: () => api.post('/rate-tables/recalculate'),
 
+    // ---- Rate Management: per customer. Excel upload, then Update Rate or Delete ----
+    // customerId: the customer whose file this is (customer admins are always their own customer).
+    getRateRevisions: (customerId) => api.get('/rate-management', { params: { customerId } }),
+    uploadRateSheet: (file, customerId) => api.post('/rate-management/upload', buildFormData({ customerId }, file, 'file'), multipart),
+    applyRateRevision: (revisionId, effectiveMonth, customerId) => api.post(`/rate-management/${revisionId}/apply`, { effectiveMonth, customerId }),
+    deleteAppliedRateRevision: (revisionId, customerId) => api.delete(`/rate-management/applied/${revisionId}`, { params: { customerId } }),
+    deleteRateRevision: (revisionId, customerId) => api.delete(`/rate-management/${revisionId}`, { params: { customerId } }),
+    downloadRateRevision: (revisionId, customerId) => api.get(`/rate-management/${revisionId}/download`, { params: { customerId }, responseType: 'blob' }),
+
     // ---- Vehicles ----
     listVehicles: (customerId) => api.get('/vehicles', { params: customerId ? { customerId } : {} }),
     getVehicle: (vehicleId) => api.get(`/vehicles/${vehicleId}`),

@@ -28,6 +28,9 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     name: { type: String, trim: true },
     mobileNumber: { type: String, trim: true },
+    // Optional vehicle identifiers, maintained by the customer admin for the driver's vehicle.
+    engineNumber: { type: String, trim: true, uppercase: true, maxlength: 50, default: '' },
+    chassisNumber: { type: String, trim: true, uppercase: true, maxlength: 50, default: '' },
     joiningDate: { type: Date, default: null },
     resigningDate: { type: Date, default: null },
     basicSalary: { type: Number, min: 0, default: 0 },
@@ -97,6 +100,8 @@ userSchema.methods.toSafeJSON = function () {
     name: this.name,
     displayName: this.getDisplayName(),
     mobileNumber: this.mobileNumber,
+    engineNumber: this.engineNumber || '',
+    chassisNumber: this.chassisNumber || '',
     joiningDate: this.joiningDate,
     resigningDate: this.resigningDate,
     basicSalary: this.basicSalary,

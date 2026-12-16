@@ -64,6 +64,7 @@ export const {
   uploadTripStatement, listTripStatements, downloadTripStatement, deleteTripStatement, createTripsFromTripStatement,
   getDieselPriceTable, updateDieselPriceTable, syncDieselPriceTable,
   listRateTables, getRateTable, updateRateTableBases, updateRateTableCells, recalculateRateTables,
+  getRateRevisions, uploadRateSheet, applyRateRevision, deleteRateRevision, deleteAppliedRateRevision, downloadRateRevision,
   listVehicles, getVehicle, updateVehicle, updateVehicleTyres, updateVehicleMaintenance, updateVehicleWarranties, deleteVehicle, updateVehicleReminderDates, listVehicleHistory, sendVehicleReminder,
   listTripsForVehicle, createTrip, getTrip, deleteTrip,
   addAdvance, updateAdvance, deleteAdvance,

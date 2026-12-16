@@ -91,7 +91,7 @@ async function createVehicleUser(req, res) {
 // PATCH /api/v1/customers/:customerId/users/:userId  (customer_admin updates vehicle_user)
 async function updateVehicleUser(req, res) {
   const { customerId, userId } = req.params;
-  const { name, mobileNumber, joiningDate, resigningDate, username, password, vehicleId, basicSalary, kmCharges, minKmCharges, temporaryDriver, isActive } = req.body;
+  const { name, mobileNumber, joiningDate, resigningDate, username, password, vehicleId, basicSalary, kmCharges, minKmCharges, temporaryDriver, isActive, engineNumber, chassisNumber } = req.body;
 
   const user = await User.findOne({ _id: userId, customer: customerId, role: ROLES.VEHICLE_USER });
   if (!user) return res.status(404).json({ error: 'Driver user not found' });
@@ -133,6 +133,12 @@ async function updateVehicleUser(req, res) {
   if (basicSalary !== undefined) user.basicSalary = basicSalary;
   if (kmCharges !== undefined) user.kmCharges = kmCharges;
   if (minKmCharges !== undefined) user.minKmCharges = minKmCharges;
+  for (const [field, value] of [['engineNumber', engineNumber], ['chassisNumber', chassisNumber]]) {
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== 'string') return res.status(400).json({ error: `${field} must be text` });
+    if (String(value || '').trim().length > 50) return res.status(400).json({ error: `${field} must be 50 characters or fewer` });
+    user[field] = String(value || '').trim().toUpperCase();
+  }
   if (parsedTemporaryDriver.value) user.temporaryDriver = parsedTemporaryDriver.value;
   if (username) {
     const normalized = username.trim().toLowerCase();

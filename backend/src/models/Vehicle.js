@@ -52,6 +52,8 @@ const vehicleSchema = new mongoose.Schema(
     vehicleNumber: { type: String, required: true, trim: true, uppercase: true },
     // Contracting corporation; null for vehicles added before the field existed.
     corporation: { type: String, enum: [...VEHICLE_CORPORATIONS, null], default: null },
+    engineNumber: { type: String, trim: true, uppercase: true, maxlength: 50, default: '' },
+    chassisNumber: { type: String, trim: true, uppercase: true, maxlength: 50, default: '' },
     isActive: { type: Boolean, default: true },
     // Running odometer cache, updated whenever a new diesel entry is recorded,
     // so the UI can show "last known KM" without recomputing from trip history.

@@ -22,10 +22,12 @@ import MobileAppCard from '../features/dashboard/MobileAppCard';
 import VehicleExpensesCombinedSection from '../features/dashboard/VehicleExpensesCombinedSection';
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
 import VerificationCombinedSection from '../features/dashboard/VerificationCombinedSection';
+import SampleRateTripManagement from '../features/dashboard/SampleRateTripManagement';
 import DashboardDisclosure from '../features/dashboard/DashboardDisclosure';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [rateRefreshKey, setRateRefreshKey] = React.useState(0);
   const {
     vehicles, setVehicles, loading,
     selectedCustomerId, setSelectedCustomerId,
@@ -63,8 +65,6 @@ export default function Dashboard() {
           <MobileAppCard />
           <RouteKmTable user={user} />
           <ShortageRateForm user={user} />
-          <DieselPriceTable user={user} />
-          <RateTables user={user} />
           <CustomerList user={user} customers={customers} setCustomers={setCustomers} />
           <DashboardDisclosure title="Vehicle Management" className="card" ariaLabel="Vehicle management" style={{ order: -2 }}>
             <VehiclesTable
@@ -173,7 +173,7 @@ export default function Dashboard() {
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 7 : 9999 }}>
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 7 : 9998 }}>
           <VehicleReminderMaintenanceSection
             vehicles={vehicles}
             loading={loading}
@@ -185,9 +185,24 @@ export default function Dashboard() {
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 9998 }}>
-          <VerificationCombinedSection vehicles={vehicles} loading={loading} user={user} />
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 10000 }}>
+          <SampleRateTripManagement vehicles={vehicles} loading={loading} user={user} onRateApplied={() => setRateRefreshKey((key) => key + 1)} />
         </div>
+      )}
+      {['super_admin', 'customer_admin'].includes(user?.role) && (
+        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 9 : 9999 }}>
+          <VerificationCombinedSection vehicles={vehicles} loading={loading} />
+        </div>
+      )}
+      {user?.role === 'super_admin' && (
+        <>
+          <div style={{ order: 10000.5 }}>
+            <DieselPriceTable user={user} />
+          </div>
+          <div style={{ order: 10001 }}>
+            <RateTables user={user} refreshKey={rateRefreshKey} />
+          </div>
+        </>
       )}
     </Layout>
   );

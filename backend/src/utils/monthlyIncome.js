@@ -1,6 +1,6 @@
 // Monthly Income shown to admins: every unloading of a customer's trips that happened in a month,
-// split first by the vehicle's corporation (IOC, BPC, HPC, ...) and then by the full route
-// corporation from the KM table (IOC-TN, BPC-KA, ...) or its saved manual fallback. A trip's
+// split first by the billing corporation (IOC, BPC, HPC, ...: the route's company, else the vehicle's)
+// and then by the full route corporation from the KM table (IOC-TN, BPC-KA, ...) or its saved manual fallback. A trip's
 // Load leg belongs to the month of its Unloading date; a diverted trip's Divert leg belongs to
 // the month of its Divert (new unloading) date, so the two legs may be billed in different
 // months. Each row carries that leg's income:
@@ -10,14 +10,14 @@
 // An admin may override a leg's income KM; Trip Income is recalculated with that distance.
 // Shortage is weight loss above 40 kg times the configured Rs/Kg rate, reported only on the Load
 // leg to avoid double-counting diverted trips.
-// The month cut-off depends on the vehicle's corporation (Vehicle.corporation): IOC / HPC bill
+// The month cut-off depends on the billing corporation (the route's company, else Vehicle.corporation): IOC / HPC bill
 // the calendar month, while BPC's month runs to the 5th of the next month (an unloading on
 // 1-5 Oct belongs to September). Legs whose income cannot be calculated yet (no weight / KM) are
 // listed with null figures and left out of the totals.
 const Trip = require('../models/Trip');
 const { computeTripIncome, corporationStateCode } = require('./tripIncome');
 const dieselPrices = require('./dieselPrices');
-const { MONTHLY_INCOME_CUTOFF_DAY, MONTHLY_INCOME_HALF_MONTH_CORPORATIONS, MONTHLY_INCOME_HALF_MONTH_DAY } = require('../config/constants');
+const { MONTHLY_INCOME_CUTOFF_DAY, MONTHLY_INCOME_HALF_MONTH_CORPORATIONS, MONTHLY_INCOME_HALF_MONTH_DAY, VEHICLE_CORPORATIONS } = require('../config/constants');
 
 const TDS_RATE = 0.02;
 const PROPRIETOR_TDS_RATE = 0.01;
@@ -163,8 +163,16 @@ function periodsFor(vehicleCorporation, month) {
 // One row per unloading of the trip: the Load leg (dated by Unloading date) and, for a diverted
 // trip, the Divert leg (dated by Divert date). Legs without their unloading date are not yet
 // billable and are skipped.
+// The trip's billing corporation is the company in its route corporation (IOC-KL -> IOC, BPC-MN -> BPC),
+// so a trip on a BPC route is billed under BPC even if its vehicle is tagged IOC. Falls back to the
+// vehicle's corporation when the route is unknown.
+function billingCorporationOf(routeCorporation, vehicleCorporation) {
+  const company = String(routeCorporation || '').split('-')[0].trim().toUpperCase();
+  return VEHICLE_CORPORATIONS.find((corporation) => corporation.toUpperCase() === company) || vehicleCorporation || null;
+}
+
 function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId, tax) {
-  const vehicleCorporation = trip.vehicle?.corporation || null;
+  const vehicleCorporation = billingCorporationOf(income.corporation, trip.vehicle?.corporation);
   const base = {
     tripId: String(trip._id),
     vehicleNumber: trip.vehicle?.vehicleNumber || '',

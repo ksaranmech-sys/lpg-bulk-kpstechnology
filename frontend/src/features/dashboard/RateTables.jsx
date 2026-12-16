@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api/api';
 import RateTable from './RateTable';
+import DashboardDisclosure from './DashboardDisclosure';
 
 // Number of manually entered month cells across the given tables.
 function countManualCells(tables) {
@@ -12,7 +13,7 @@ function countManualCells(tables) {
 // Super admin: one Rate/KM/Ton card per configured table (every state x tonnage class), in the
 // server's order, so adding a table on the backend shows it here without a frontend change.
 // "Recalculate all" clears every manually entered month value in every table (Base edits kept).
-export default function RateTables({ user }) {
+export default function RateTables({ user, refreshKey = 0 }) {
   const [tables, setTables] = useState([]);
   const [error, setError] = useState('');
   const [recalculating, setRecalculating] = useState(false);
@@ -30,7 +31,7 @@ export default function RateTables({ user }) {
       .then((res) => { if (!cancelled) setTables(res.data.rateTables || []); })
       .catch((err) => { if (!cancelled) setError(err.response?.data?.error || 'Failed to load rate tables'); });
     return () => { cancelled = true; };
-  }, [isSuperAdmin]);
+  }, [isSuperAdmin, refreshKey]);
 
   async function recalculateAll() {
     if (!window.confirm(`Recalculate all Rate/KM/Ton tables? This clears ${manualCells} manually entered month value(s) across every table so each cell shows the figure calculated from the diesel prices. Base values are kept.`)) return;
@@ -51,7 +52,7 @@ export default function RateTables({ user }) {
   if (error) return <div className="card" style={{ marginTop: 24 }}><p className="error-text">{error}</p></div>;
   if (!tables.length) return null;
   return (
-    <>
+    <DashboardDisclosure title="Rate/KM/Ton Tables" className="card" style={{ marginTop: 24 }} testId="rate-tables-card">
       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }} data-testid="rate-tables-toolbar">
         {notice && (
           <span className={notice.failed ? 'error-text' : ''} style={{ margin: 0, fontSize: 13, color: notice.failed ? undefined : '#047857' }} role="status">
@@ -71,6 +72,6 @@ export default function RateTables({ user }) {
       {tables.map((table) => (
         <RateTable key={table.id} user={user} tableId={table.id} title={table.title} initialTable={table} />
       ))}
-    </>
+    </DashboardDisclosure>
   );
 }

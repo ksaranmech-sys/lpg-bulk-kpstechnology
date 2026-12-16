@@ -4,11 +4,13 @@ const connectDB = require('./config/db');
 const { removeExpiredFleetData, startRetentionScheduler } = require('./utils/tripRetention');
 const { ensureSeed } = require('./utils/seed');
 const { initSettings } = require('./utils/settings');
+const { loadAppliedRevisions } = require('./utils/rateRevisions');
 const { startDieselPriceScheduler } = require('./utils/dieselPrices');
 
 // Runs after every successful DB (re)connect.
 async function onConnected() {
   await initSettings();
+  await loadAppliedRevisions();
   if (config.autoSeed) await ensureSeed();
   const removed = await removeExpiredFleetData();
   if (Object.values(removed).some((count) => count > 0)) {

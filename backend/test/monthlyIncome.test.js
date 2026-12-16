@@ -10,6 +10,9 @@ const routeKmTable = [
   { loadingLocation: 'Mysore, TOP', corporation: 'IOC-KA', unloadingLocation: 'Mysore', km: 60 },
   { loadingLocation: 'Total, Mangalore', corporation: 'IOC-KA', unloadingLocation: 'Shimoga', km: 628 },
   { loadingLocation: 'IPPL, Chennai', corporation: 'IOC-TN', unloadingLocation: 'Chengalpattu', km: 120 },
+  { loadingLocation: 'Vellore Depot', corporation: 'BPC-TN', unloadingLocation: 'Chengalpattu', km: 120 },
+  { loadingLocation: 'Madurai Depot', corporation: 'HPC-TN', unloadingLocation: 'Chengalpattu', km: 120 },
+  { loadingLocation: 'Bangalore Depot', corporation: 'BPC-KA', unloadingLocation: 'Hassan', km: 150 },
 ];
 
 function fakeRateTable(id) {
@@ -62,13 +65,13 @@ test('billing month follows the vehicle corporation cut-off: IOC / HPC calendar 
 
   const bpcTrips = [
     // BPC vehicle unloaded 3 Oct -> September; the same date on an IOC vehicle -> October
-    { _id: 'p', vehicle: { vehicleNumber: 'TN02CC0001', corporation: 'BPC' }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-10-02T03:00:00Z'), unloadingDate: oct3 },
+    { _id: 'p', vehicle: { vehicleNumber: 'TN02CC0001', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Vellore Depot', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-10-02T03:00:00Z'), unloadingDate: oct3 },
     { _id: 'q', vehicle: { vehicleNumber: 'TN02CC0002', corporation: 'IOC' }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-10-02T03:00:00Z'), unloadingDate: oct3 },
     // BPC vehicle unloaded 3 Sep -> belongs to August, not September
-    { _id: 'r', vehicle: { vehicleNumber: 'TN02CC0001', corporation: 'BPC' }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-02T03:00:00Z'), unloadingDate: new Date('2026-09-03T09:00:00Z') },
+    { _id: 'r', vehicle: { vehicleNumber: 'TN02CC0001', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Vellore Depot', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-02T03:00:00Z'), unloadingDate: new Date('2026-09-03T09:00:00Z') },
     // BPC diverted: first unloading 30 Sep (September), divert 4 Oct (still September for BPC)
     {
-      _id: 's', vehicle: { vehicleNumber: 'TN02CC0003', corporation: 'BPC' }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18,
+      _id: 's', vehicle: { vehicleNumber: 'TN02CC0003', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Vellore Depot', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18,
       isDiverted: true, divertUnloadingLocation: 'Salem', manualKmDivert: 100,
       loadingDate: new Date('2026-09-29T03:00:00Z'), unloadingDate: new Date('2026-09-30T09:00:00Z'), divertDate: new Date('2026-10-04T09:00:00Z'),
     },
@@ -113,7 +116,7 @@ test('billing month follows the vehicle corporation cut-off: IOC / HPC calendar 
   const mixed = [
     { _id: 'm1', vehicle: { vehicleNumber: 'V1', corporation: 'IOC' }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-02T03:00:00Z'), unloadingDate: new Date('2026-09-03T09:00:00Z') },
     { _id: 'm2', vehicle: { vehicleNumber: 'V1', corporation: 'IOC' }, status: 'closed', loadingLocation: 'Mysore, TOP', unloadingLocation: 'Mysore', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-04T03:00:00Z'), unloadingDate: new Date('2026-09-05T09:00:00Z') },
-    { _id: 'm3', vehicle: { vehicleNumber: 'V2', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Mysore, TOP', unloadingLocation: 'Mysore', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-06T03:00:00Z'), unloadingDate: new Date('2026-09-07T09:00:00Z') },
+    { _id: 'm3', vehicle: { vehicleNumber: 'V2', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Bangalore Depot', unloadingLocation: 'Hassan', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-06T03:00:00Z'), unloadingDate: new Date('2026-09-07T09:00:00Z') },
   ];
   const split = monthlyIncome.buildMonthlyIncome(mixed, '2026-09', routeKmTable, opts);
   assert.deepEqual(split.groups.map((g) => [g.vehicleCorporation, g.periods.map((p) => [p.key, p.states.map((s) => [s.state, s.rows.map((r) => r.tripId)])])]), [
@@ -134,7 +137,8 @@ test('IOC and HPC months are billed in two halves (1-15, 16-end); BPC and others
   assert.deepEqual(monthlyIncome.periodsFor('BPC', '2026-12').map((p) => [p.label, p.from, p.to]), [['6 - 5 (next month)', '2026-12-06', '2027-01-05']]);
   assert.deepEqual(monthlyIncome.periodsFor('Total Gas', '2026-09').map((p) => [p.key, p.label]), [['month', '1 - 30']]);
 
-  const trip = (id, corporation, unloadingDate) => ({ _id: id, vehicle: { vehicleNumber: 'V-' + id, corporation }, status: 'closed', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-01T03:00:00Z'), unloadingDate: new Date(unloadingDate) });
+  const loadingFor = { IOC: 'IPPL, Chennai', HPC: 'Madurai Depot', BPC: 'Vellore Depot' };
+  const trip = (id, corporation, unloadingDate) => ({ _id: id, vehicle: { vehicleNumber: 'V-' + id, corporation }, status: 'closed', loadingLocation: loadingFor[corporation], unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-09-01T03:00:00Z'), unloadingDate: new Date(unloadingDate) });
   const result = monthlyIncome.buildMonthlyIncome([
     trip('a1', 'IOC', '2026-09-03T09:00:00Z'), trip('a2', 'IOC', '2026-09-15T09:00:00Z'), trip('a3', 'IOC', '2026-09-16T09:00:00Z'), trip('a4', 'IOC', '2026-09-30T09:00:00Z'),
     trip('h1', 'HPC', '2026-09-20T09:00:00Z'),
@@ -301,13 +305,16 @@ test('month helpers: default is the previous month; future months are rejected',
   assert.equal(end.toISOString(), '2026-09-30T18:30:00.000Z');
 });
 
-test('unloadings are split by vehicle corporation, then by route corporation, with totals at each level', () => {
+test('unloadings are split by billing corporation, then by route corporation, with totals at each level', () => {
   const result = monthlyIncome.buildMonthlyIncome(trips, '2026-09', routeKmTable, opts);
   assert.equal(result.month, '2026-09');
-  // these fixture vehicles carry no corporation -> one main group, split by route state
-  assert.deepEqual(result.groups.map((g) => [g.vehicleCorporation, g.known, g.cutoffDay]), [[monthlyIncome.UNKNOWN_VEHICLE_CORPORATION, false, 0]]);
-  assert.deepEqual(result.groups[0].periods.map((p) => [p.key, p.label]), [['month', '1 - 30']]);
-  const states = result.groups[0].periods[0].states;
+  // these fixture vehicles carry no corporation: routed trips bill under the route's company (IOC), the unrouted one stays separate
+  assert.deepEqual(result.groups.map((g) => [g.vehicleCorporation, g.known, g.cutoffDay]), [['IOC', true, 0], [monthlyIncome.UNKNOWN_VEHICLE_CORPORATION, false, 0]]);
+  const [ioc, unroutedGroup] = result.groups;
+  // IOC bills in halves: the KA trips fall in the first half, the TN trips in the second
+  assert.deepEqual(ioc.periods.map((p) => [p.key, p.label]), [['first-half', '1 - 15'], ['second-half', '16 - 30']]);
+  assert.deepEqual(unroutedGroup.periods.map((p) => [p.key, p.label]), [['month', '1 - 30']]);
+  const states = [...ioc.periods[0].states, ...ioc.periods[1].states, ...unroutedGroup.periods[0].states];
   assert.deepEqual(states.map((s) => [s.state, s.known, s.corporations]), [['KA', true, ['IOC-KA']], ['TN', true, ['IOC-TN']], [monthlyIncome.UNKNOWN_STATE, false, []]]);
 
   const ka = states[0];
@@ -348,13 +355,14 @@ test('unloadings are split by vehicle corporation, then by route corporation, wi
   assert.equal(unknown.known, false);
   assert.deepEqual(unknown.rows.map((r) => r.tripId), ['e']);
   assert.equal(unknown.rows[0].incomeKm, 100);
-  const unknownIncome = Math.round(18 * rate('py-18mt', 'km-51-100') * 100) / 100;
-  assert.equal(unknown.rows[0].tripIncome, unknownIncome);
+  assert.equal(unknown.rows[0].tripIncome, null); // no rate table for this state
 
   assert.equal(result.totals.trips, 6); // f -> October (IST), g not unloaded, h's divert leg -> October
-  assert.equal(result.totals.pricedTrips, 5);
-  assert.equal(result.totals.tripIncome, Math.round((ka.totals.tripIncome + tn.totals.tripIncome + unknownIncome) * 100) / 100);
-  assert.deepEqual(result.groups[0].totals, result.totals);
+  assert.equal(result.totals.pricedTrips, 4); // the unknown-state trip has no rate table
+  assert.equal(result.totals.tripIncome, Math.round((ka.totals.tripIncome + tn.totals.tripIncome) * 100) / 100);
+  assert.equal(ioc.totals.trips, 5);
+  assert.equal(unroutedGroup.totals.trips, 1);
+  assert.equal(ioc.totals.trips + unroutedGroup.totals.trips, result.totals.trips);
 });
 
 test('monthly income includes trips from every route state represented in the KM table', () => {
@@ -384,7 +392,8 @@ test('monthly income includes trips from every route state represented in the KM
     'state-trip-2',
   ]);
   assert.equal(period.totals.trips, 3);
-  assert.equal(period.totals.pricedTrips, 3);
+  // only KA has a rate table, so only its trip is priced
+  assert.equal(period.totals.pricedTrips, 1);
   assert.equal(result.totals.trips, 3);
 });
 
@@ -416,8 +425,7 @@ test('monthly income uses the unloading location corporation when it differs fro
     ['KL', 'IOC-KL', ['IOC-KL']],
   ]);
   assert.deepEqual(states.map((state) => state.rows.length), [1, 1]);
-  assert.equal(states.find((state) => state.state === 'KL').rows[0].tripIncome,
-    Math.round(18 * rate('kl-18mt', 'km-151-200') * 100) / 100);
+  assert.equal(states.find((state) => state.state === 'KL').rows[0].tripIncome, null); // no KL rate table
   assert.equal(states.find((state) => state.state === 'KA').rows[0].tripIncome,
     Math.round(18 * rate('ka-18mt', 'km-151-200') * 100) / 100);
 });
