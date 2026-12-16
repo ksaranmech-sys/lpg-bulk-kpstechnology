@@ -7,7 +7,7 @@ const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
 const STATE_CODES = [
   'AP', 'AR', 'AS', 'BR', 'CG', 'CH', 'DL', 'GA', 'GJ', 'HP', 'HR', 'JH', 'KA', 'KL',
   'LA', 'LD', 'MH', 'ML', 'MN', 'MP', 'MZ', 'NL', 'OD', 'PB', 'PY', 'RJ', 'SK', 'TN',
-  'TR', 'TS', 'UK', 'UP', 'WB',
+  'TS', 'UK', 'UP', 'WB',
 ];
 
 function normalizeLocation(value) {
