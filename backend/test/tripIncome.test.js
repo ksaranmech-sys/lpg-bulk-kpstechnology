@@ -194,6 +194,20 @@ test('manual KM load x 2 is used when the route is missing, with the corporation
   assert.deepEqual([result.legs[0].km, result.legs[0].kmSource, result.legs[0].type, result.legs[0].rateLabel], [360, 'manual', 'band', '351~400 KM']);
 });
 
+test('trip KM from an uploaded trip statement is used for the load leg when the route is missing', () => {
+  const trip = { loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Namakkal', tripKmOverride: 400, loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: '2026-10-02T03:00:00Z' };
+  const result = tripIncome.computeTripIncome(trip, routeKmTable, opts);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual([result.legs[0].km, result.legs[0].kmSource], [400, 'trip_km_upload']);
+});
+
+test('uploaded trip KM takes precedence over the KM table, and a monthly income override still wins', () => {
+  const trip = { loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Salem', tripKmOverride: 500, loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: '2026-10-02T03:00:00Z' };
+  assert.equal(tripIncome.computeTripIncome(trip, routeKmTable, opts).legs[0].km, 500);
+  const overridden = tripIncome.computeTripIncome({ ...trip, incomeAdjustments: [{ leg: 'load', incomeKmOverride: 300 }] }, routeKmTable, opts);
+  assert.deepEqual([overridden.legs[0].km, overridden.legs[0].kmSource], [300, 'income_override']);
+});
+
 test('manual corporation is an income fallback and does not override table resolution', () => {
   const manualTrip = {
     loadingLocation: 'Unknown Loading',

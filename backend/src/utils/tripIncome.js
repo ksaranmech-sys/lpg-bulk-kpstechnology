@@ -3,7 +3,7 @@
 // Trip Income KM (per leg, round trip): the KM table value for the leg, or the manual one-way KM
 // for that leg x 2 when the route is not in the table. A monthly-income KM override takes
 // precedence for that leg. A diverted trip has two legs:
-//   load   = loadingLocation -> unloadingLocation          (manualKm)
+//   load   = loadingLocation -> unloadingLocation          (tripKmOverride from a statement upload, else manualKm)
 //   divert = unloadingLocation -> divertUnloadingLocation  (manualKmDivert)
 //
 // Trip Income (per leg) uses the Rate/KM/Ton table for the route's corporation state (the suffix
@@ -101,6 +101,13 @@ function selectRateTableConfig(corporation, tonnageClass) {
   )) || null;
 }
 
+// Trip KM (Two Way) from an uploaded trip statement, stored as tripKmOverride; round trip, load leg only.
+function uploadedTripKm(value) {
+  if (value == null || value === '') return null;
+  const km = Number(value);
+  return Number.isFinite(km) && km >= 0 ? km : null;
+}
+
 // Round-trip KM for one leg: KM table value, else manual one-way x 2.
 function legKm(routeKmTable, from, to, manualOneWayKm) {
   const tableKm = findRouteKm(routeKmTable || [], from, to);
@@ -151,7 +158,11 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = (id) => rateTabl
 
   const legs = [];
   if (loadingLocation && unloadingLocation) {
-    legs.push({ leg: 'load', from: loadingLocation, to: unloadingLocation, manualOneWayKm: trip.manualKm ?? null, ...legKm(routeKmTable, loadingLocation, unloadingLocation, trip.manualKm) });
+    const loadUploadedKm = uploadedTripKm(trip.tripKmOverride);
+    const loadKm = loadUploadedKm != null
+      ? { km: loadUploadedKm, kmSource: 'trip_km_upload' }
+      : legKm(routeKmTable, loadingLocation, unloadingLocation, trip.manualKm);
+    legs.push({ leg: 'load', from: loadingLocation, to: unloadingLocation, manualOneWayKm: trip.manualKm ?? null, ...loadKm });
     if (isDiverted) {
       legs.push({ leg: 'divert', from: unloadingLocation, to: divertLocation, manualOneWayKm: trip.manualKmDivert ?? null, ...legKm(routeKmTable, unloadingLocation, divertLocation, trip.manualKmDivert) });
     }
