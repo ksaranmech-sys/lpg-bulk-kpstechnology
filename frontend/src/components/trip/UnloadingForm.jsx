@@ -4,7 +4,11 @@ import ComboBoxInput from '../ComboBoxInput';
 import { joinCorporation, splitCorporation } from '../../utils/corporationState';
 
 const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
-const TN_STATES = ['TN', 'KA', 'KL'];
+const STATE_CODES = [
+  'AP', 'AR', 'AS', 'BR', 'CG', 'CH', 'DL', 'GA', 'GJ', 'HP', 'HR', 'JH', 'KA', 'KL',
+  'LA', 'LD', 'MH', 'ML', 'MN', 'MP', 'MZ', 'NL', 'OD', 'PB', 'PY', 'RJ', 'SK', 'TN',
+  'TR', 'TS', 'UK', 'UP', 'WB',
+];
 
 function normalizeLocation(value) {
   return String(value || '')
@@ -54,7 +58,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   ]));
   const stateOptions = Array.from(new Set([
     ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).state).filter(Boolean),
-    ...TN_STATES,
+    ...STATE_CODES,
   ]));
   const savedCorporation = String(trip.unloadingCorporation || '').trim();
   const initialCorporation = (() => {
