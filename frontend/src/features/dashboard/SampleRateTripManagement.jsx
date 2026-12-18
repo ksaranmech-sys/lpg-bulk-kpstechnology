@@ -488,14 +488,21 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
               {!tripArchiveLoading && tripArchiveGroups.length === 0 && (
                 <p className="verification-empty">No trip statements in the last 12 months.</p>
               )}
-              {tripArchiveGroups.map((group) => (
-                <div key={group.month} className="statement-month-group">
-                  <strong>{monthLabel(group.month)}</strong>
-                  <ul className="statement-list">
-                    {group.statements.map((statement) => renderStatementRow(statement))}
-                  </ul>
-                </div>
-              ))}
+              {tripArchiveGroups.map((group) => {
+                // Statements already in the main list are not repeated in the archive.
+                const archivedStatements = group.statements.filter((statement) => (
+                  !uploadedTripStatements.some((listed) => String(listed._id) === String(statement._id))
+                ));
+                if (archivedStatements.length === 0) return null;
+                return (
+                  <div key={group.month} className="statement-month-group">
+                    <strong>{monthLabel(group.month)}</strong>
+                    <ul className="statement-list">
+                      {archivedStatements.map((statement) => renderStatementRow(statement))}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
           )}
         </form>
