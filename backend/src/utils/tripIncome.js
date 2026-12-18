@@ -195,11 +195,10 @@ function computeTripIncome(trip, routeKmTable, { getRateTable = rateTables.getCu
   const tonnageClass = weightTons == null ? null : tonnageClassFor(weightTons);
 
   const resolvedCorporation = resolveCorporation(routeKmTable, loadingLocation, unloadingLocation);
+  // The statement's / manually saved Corporation wins; the KM route table is used only when none is saved.
   const manualCorporation = clean(trip?.unloadingCorporation);
-  const corporation = resolvedCorporation.corporation || manualCorporation || null;
-  const corporationSource = resolvedCorporation.corporation
-    ? resolvedCorporation.source
-    : manualCorporation ? 'manual' : resolvedCorporation.source;
+  const corporation = manualCorporation || resolvedCorporation.corporation || null;
+  const corporationSource = manualCorporation ? 'manual' : resolvedCorporation.source;
   const candidates = resolvedCorporation.candidates;
   const configuredRateTable = tonnageClass == null ? null : selectRateTableConfig(corporation, tonnageClass);
   const config = configuredRateTable;

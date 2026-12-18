@@ -207,7 +207,7 @@ test('uploaded trip KM takes precedence over the KM table, and a monthly income 
   assert.deepEqual([overridden.legs[0].km, overridden.legs[0].kmSource], [300, 'income_override']);
 });
 
-test('manual corporation is an income fallback and does not override table resolution', () => {
+test('saved corporation wins over route table resolution; the route table is the fallback', () => {
   const manualTrip = {
     loadingLocation: 'Unknown Loading',
     unloadingLocation: 'Unknown Destination',
@@ -223,10 +223,19 @@ test('manual corporation is an income fallback and does not override table resol
   assert.equal(manualResult.rateTable.id, 'ka-18mt');
   assert.equal(manualResult.totalIncome, Math.round(18 * expectedRate('ka-18mt', 'km-151-200', '2026-10') * 100) / 100);
 
-  const tableResult = tripIncome.computeTripIncome({
+  const routeTrip = {
     ...manualTrip,
     loadingLocation: 'IPPL, Chennai',
     unloadingLocation: 'Salem',
+    unloadingCorporation: 'HPC-TN',
+  };
+  const savedWinsResult = tripIncome.computeTripIncome(routeTrip, routeKmTable, opts);
+  assert.equal(savedWinsResult.corporation, 'HPC-TN');
+  assert.equal(savedWinsResult.corporationSource, 'manual');
+
+  const tableResult = tripIncome.computeTripIncome({
+    ...routeTrip,
+    unloadingCorporation: undefined,
   }, routeKmTable, opts);
   assert.equal(tableResult.corporation, 'IOC-TN');
   assert.equal(tableResult.corporationSource, 'route');
