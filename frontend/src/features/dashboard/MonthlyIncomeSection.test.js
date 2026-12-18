@@ -104,7 +104,7 @@ afterEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-test('shows last month by default, split by vehicle corporation then route corporation, with the TDS / Diesel / Amount split', async () => {
+test('shows the current month by default, split by vehicle corporation then route corporation, with the TDS / Diesel / Amount split', async () => {
   const kaState = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [row({ shortage: 100, amount: 5780, tollFromDocument: 1875 })], totals: { trips: 1, pricedTrips: 1, tripIncome: 10000.7, shortage: 100.4, tds: 200.5, diesel: 3920.6, amount: 5780.1, tollFromDocument: 1875 } };
   const tnState = { state: 'TN', known: true, corporations: ['IOC-TN'], rows: [
     row({ tripId: 't2', vehicleNumber: 'TN01BB0001', corporation: 'IOC-TN', state: 'TN', tripIncome: null, tds: null, diesel: null, amount: null, status: 'open', notes: ['Loading weight (tons) is required to calculate Trip Income.'] }),
@@ -123,7 +123,10 @@ test('shows last month by default, split by vehicle corporation then route corpo
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
 
-  expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-09');
+  expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-10');
+  expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
+  await click(buttonByText(container, 'September 2026'));
+  expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-09');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (September 2026)');
   const report = container.querySelector('[data-testid="monthly-income"]');
   expect(report.tagName).toBe('DETAILS');
@@ -297,7 +300,7 @@ test('the current month and two most recent completed months are one click away;
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
   await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
-  expect(container.textContent).toContain('No unloadings in September 2026');
+  expect(container.textContent).toContain('No unloadings in October 2026');
   expect(container.querySelector('#income-month')).toBeNull();
   expect(buttonByText(container, 'October 2026')).not.toBeNull();
 
@@ -313,10 +316,10 @@ test('the current month and two most recent completed months are one click away;
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-06');
   expect(container.querySelector('h3').textContent).toBe('Monthly Income (June 2026) - Archived');
 
-  // closing the archive returns to last month
+  // closing the archive returns to the current month
   await click(buttonByText(container, 'Hide archived income'));
-  expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-09');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (September 2026)');
+  expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-10');
+  expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
   await unmount();
 });
 
@@ -424,6 +427,7 @@ test('per-table Edit and Print affect only that table', async () => {
   });
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await click(buttonByText(container, 'September 2026'));
   await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
   await expandDisclosure(container.querySelector('[data-testid^="income-corporation-"]'));
   await expandDisclosure(container.querySelector('[data-testid^="income-period-"]'));
@@ -494,6 +498,7 @@ test('opens the browser print dialog for saving Monthly Income as PDF', async ()
       </div>
     </MemoryRouter>
   );
+  await click(buttonByText(container, 'September 2026'));
   const printButton = Array.from(container.querySelectorAll('button'))
     .find((button) => button.textContent.includes('Print / Save PDF'));
   const printStyles = container.querySelector('.monthly-income-print-area style').textContent;

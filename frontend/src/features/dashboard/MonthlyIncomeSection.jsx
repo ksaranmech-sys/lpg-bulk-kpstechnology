@@ -395,12 +395,12 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
 
 // Admin-only: every unloading in a month (a trip's Load leg by its Unloading date, a diverted
 // trip's Divert leg by its Divert date) with that leg's Trip Income -> TDS or IGST / Diesel / Amount
-// split, one table per corporation. Shows last month by default; the month before it is one
-// two clicks away and older months are "archived" behind a month picker.
+// split, one table per corporation. Shows the current month by default; the two months before it are one
+// click away and older months are "archived" behind a month picker.
 export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const recentMonthKeys = recentMonths();
-  const [, lastCompleted] = recentMonthKeys;
-  const [month, setMonth] = useState(lastCompleted);
+  const [currentMonthKey] = recentMonthKeys;
+  const [month, setMonth] = useState(currentMonthKey);
   const [showArchive, setShowArchive] = useState(false);
   const [income, setIncome] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -873,7 +873,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           className="salary-archive-link"
           onClick={() => {
             setShowArchive((current) => !current);
-            if (showArchive && isArchivedMonth) setMonth(lastCompleted);
+            if (showArchive && isArchivedMonth) setMonth(currentMonthKey);
           }}
           disabled={editing || saving}
         >
