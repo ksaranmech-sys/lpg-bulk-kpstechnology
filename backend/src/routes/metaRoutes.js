@@ -525,6 +525,26 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
   }
 
   const fileHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  const safeName = path.basename(req.file.originalname).replace(/[\\/"]/g, '_');
+  // A file with the same name for this customer and month replaces the earlier upload, so no duplicate entry is listed.
+  const sameNameStatement = await TripStatement.findOne({
+    customer: customerId,
+    month,
+    originalName: safeName,
+  }).select('_id');
+  if (sameNameStatement) {
+    await TripStatement.updateOne({ _id: sameNameStatement._id }, {
+      contentType,
+      fileData: req.file.buffer,
+      fileHash,
+      uploadedBy: req.user.id,
+    });
+    return res.status(200).json({
+      type: 'trip',
+      replaced: true,
+      upload: { _id: sameNameStatement._id, originalName: safeName },
+    });
+  }
   const existingTripStatement = await TripStatement.findOne({
     customer: customerId,
     month,
@@ -533,7 +553,6 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
   if (existingTripStatement) {
     return res.status(409).json({ error: 'This exact statement file has already been uploaded for this customer.' });
   }
-  const safeName = path.basename(req.file.originalname).replace(/[\\/"]/g, '_');
   const upload = await TripStatement.create({
     customer: customerId,
     month,

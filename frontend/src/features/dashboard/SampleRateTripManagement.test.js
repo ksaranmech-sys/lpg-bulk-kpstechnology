@@ -177,6 +177,35 @@ test('uploads a trip statement without parsing it', async () => {
     expect(container.textContent).toContain('Press Create trip to create trips.');
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+test('says when a same-name trip statement replaced the earlier upload', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  const customers = [{ _id: 'customer-1', companyName: 'KPS Transport' }];
+  api.uploadTripStatement.mockResolvedValue({
+    data: { type: 'trip', replaced: true, upload: { _id: 'trip-1', originalName: 'advance.xlsx' } },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <SampleRateTripManagement customers={customers} user={{ role: 'super_admin' }} />
+    ));
+    const fileInput = container.querySelector('#trip-statement-upload');
+    const file = new File(['excel'], 'advance.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+    await act(async () => fileInput.dispatchEvent(new Event('change', { bubbles: true })));
+    const form = fileInput.closest('form');
+    await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+    expect(container.textContent).toContain('Trip statement with this file name was replaced.');
+  } finally {
+    await act(async () => root.unmount());
     delete window.IS_REACT_ACT_ENVIRONMENT;
   }
 });
