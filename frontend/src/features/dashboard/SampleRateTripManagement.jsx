@@ -18,6 +18,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
   const [selectedSampleId, setSelectedSampleId] = useState('');
   const [tripUploadFile, setTripUploadFile] = useState(null);
   const [uploadedTripStatements, setUploadedTripStatements] = useState([]);
+  const [tripStatementListError, setTripStatementListError] = useState('');
   const [tripStatementDownloadingId, setTripStatementDownloadingId] = useState('');
   const [tripStatementDeletingId, setTripStatementDeletingId] = useState('');
   const [creatingTripId, setCreatingTripId] = useState('');
@@ -67,15 +68,20 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
   useEffect(() => {
     if (!vehicleId || !month) {
       setUploadedTripStatements([]);
+      setTripStatementListError('');
       return undefined;
     }
     let active = true;
     api.listTripStatements({ vehicleId, month })
       .then((response) => {
-        if (active) setUploadedTripStatements(response.data?.uploads || []);
+        if (!active) return;
+        setUploadedTripStatements(response.data?.uploads || []);
+        setTripStatementListError('');
       })
-      .catch(() => {
-        if (active) setUploadedTripStatements([]);
+      .catch((error) => {
+        if (!active) return;
+        setUploadedTripStatements([]);
+        setTripStatementListError(requestError(error, 'Failed to load trip statements.'));
       });
     return () => {
       active = false;
@@ -405,7 +411,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
       <div className="verification-uploads">
         <RateManagement user={user} customerId={customerId} onApplied={onRateApplied} />
         <form onSubmit={uploadTripStatement} className="verification-card">
-          <label htmlFor="trip-statement-upload" className="verification-card-title">Trip Statement Upload</label>
+          <label htmlFor="trip-statement-upload" className="verification-card-title">Trip statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
             <div className="field" style={{ minWidth: 220, marginBottom: 0 }}>
               <label htmlFor="trip-vehicle">Select Vehicle</label>
@@ -454,6 +460,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
               {tripUploading ? 'Uploading...' : 'Upload'}
             </button>
           </div>
+          {tripStatementListError && <p className="error-text" role="alert">{tripStatementListError}</p>}
           {uploadedTripStatements.length > 0 && (
             <div className="verification-list-block">
               <strong>Uploaded trip statements:</strong>

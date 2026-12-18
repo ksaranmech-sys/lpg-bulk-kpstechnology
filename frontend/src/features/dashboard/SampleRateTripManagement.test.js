@@ -233,3 +233,26 @@ test('archive lists statements for the selected current month with Download and 
   }
 });
 
+test('shows an error on the trip statement card when the statement list fails', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  api.listTripStatements.mockRejectedValue({
+    response: { status: 500, data: { error: 'Statement list unavailable.' } },
+  });
+  const vehicles = [
+    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
+  ];
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <SampleRateTripManagement vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+    ));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Statement list unavailable.');
+  } finally {
+    await act(async () => root.unmount());
+    delete window.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
