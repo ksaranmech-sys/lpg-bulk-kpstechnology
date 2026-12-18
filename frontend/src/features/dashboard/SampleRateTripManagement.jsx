@@ -25,7 +25,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   const [tripUploadError, setTripUploadError] = useState('');
   const [statementUploadVersion, setStatementUploadVersion] = useState(0);
   const selectableMonths = useMemo(() => getRecentMonths(new Date(), 4), []);
-  const [month, setMonth] = useState(selectableMonths[1]);
+  const [month, setMonth] = useState(selectableMonths[0]);
   const [showTripArchive, setShowTripArchive] = useState(false);
   const [tripArchiveGroups, setTripArchiveGroups] = useState([]);
   const [tripArchiveLoading, setTripArchiveLoading] = useState(false);
