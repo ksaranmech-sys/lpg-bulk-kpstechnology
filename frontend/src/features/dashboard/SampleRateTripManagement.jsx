@@ -89,8 +89,8 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
     }
     let active = true;
     setTripArchiveLoading(true);
-    // The selected month is shown above, so the archive lists the twelve months before it.
-    const archiveMonths = getRecentMonths(new Date(), 13).filter((key) => key !== month).slice(0, 12);
+    // Lists the twelve months counting back from the current month, including the current month.
+    const archiveMonths = getRecentMonths(new Date(), 12);
     Promise.all(archiveMonths.map((key) => (
       api.listTripStatements({ vehicleId, month: key })
         .then((response) => ({ month: key, statements: response.data?.uploads || [] }))
@@ -105,7 +105,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
     return () => {
       active = false;
     };
-  }, [showTripArchive, vehicleId, month, statementUploadVersion]);
+  }, [showTripArchive, vehicleId, statementUploadVersion]);
 
   useEffect(() => {
     if (loading || vehicles.length === 0) return;
@@ -474,7 +474,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
             <div className="verification-list-block">
               {tripArchiveLoading && <p className="verification-empty">Loading archived statements...</p>}
               {!tripArchiveLoading && tripArchiveGroups.length === 0 && (
-                <p className="verification-empty">No trip statements in earlier months.</p>
+                <p className="verification-empty">No trip statements in the last 12 months.</p>
               )}
               {tripArchiveGroups.map((group) => (
                 <div key={group.month} className="statement-month-group">
