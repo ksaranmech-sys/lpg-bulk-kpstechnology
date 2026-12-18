@@ -277,7 +277,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
     try {
       const response = await api.uploadTripStatement({ customerId: tripCustomerId, month }, file);
       setTripUploadMessage(response.data?.replaced
-        ? 'Trip statement with this file name was replaced. Press Create trip to update trips.'
+        ? 'Older statement with this file name was removed and replaced by the new upload. Press Create trip to create trips.'
         : 'Trip statement uploaded successfully. Press Create trip to create trips.');
       setTripUploadFile(null);
       const fileInput = document.getElementById('trip-statement-upload');

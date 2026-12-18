@@ -203,7 +203,7 @@ test('says when a same-name trip statement replaced the earlier upload', async (
     const form = fileInput.closest('form');
     await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
-    expect(container.textContent).toContain('Trip statement with this file name was replaced.');
+    expect(container.textContent).toContain('Older statement with this file name was removed');
   } finally {
     await act(async () => root.unmount());
     delete window.IS_REACT_ACT_ENVIRONMENT;
