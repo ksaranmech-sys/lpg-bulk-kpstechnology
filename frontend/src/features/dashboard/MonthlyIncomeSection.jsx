@@ -178,9 +178,14 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange, taxLabel =
 }
 
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
-function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange, taxLabel }) {
+function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange, taxLabel, blockEdit }) {
   const { rows, totals } = group;
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
+  const blockKey = `${vehicleCorporation}-${routeCorporation}`;
+  const blockEditing = blockEdit.editingBlock === blockKey;
+  const rowEditing = editing || blockEditing;
+  const otherEditing = editing || (blockEdit.editingBlock !== null && !blockEditing);
+  const buttonStyle = { padding: '4px 10px', fontSize: 12 };
   return (
     <details className="income-group" style={{ marginTop: 12 }} data-testid={`income-group-${vehicleCorporation}-${routeCorporation}`}>
       <summary>
@@ -189,6 +194,39 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
           <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
         </h6>
       </summary>
+      <div className="no-print income-block-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0' }}>
+        {blockEditing ? (
+          <>
+            <button type="button" className="btn secondary" onClick={blockEdit.onCancel} disabled={blockEdit.saving} data-testid={`income-cancel-${blockKey}`} style={buttonStyle}>
+              Cancel
+            </button>
+            <button type="button" className="btn" onClick={blockEdit.onSave} disabled={!blockEdit.hasDraftChanges || blockEdit.saving} data-testid={`income-save-${blockKey}`} style={buttonStyle}>
+              {blockEdit.saving ? 'Saving...' : 'Save changes'}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => blockEdit.onStart(blockKey)}
+            disabled={otherEditing || blockEdit.saving}
+            data-testid={`income-edit-${blockKey}`}
+            style={buttonStyle}
+          >
+            Edit
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={(event) => blockEdit.onPrint(blockKey, event)}
+          disabled={otherEditing || blockEdit.saving || rows.length === 0}
+          title="Print / Save as PDF (this table only)"
+          style={{ ...buttonStyle, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+        >
+          {'\uD83D\uDDA8\uFE0F'} Print / Save PDF
+        </button>
+      </div>
       <div className="income-table-scroll">
         <table className="trip-km-table income-trip-table">
           <colgroup>
@@ -222,7 +260,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
                 key={`${row.tripId}-${row.leg}`}
                 row={row}
                 draft={drafts[`${row.tripId}-${row.leg}`]}
-                editing={editing}
+                editing={rowEditing}
                 saving={saving}
                 onDraftChange={onDraftChange}
                 taxLabel={taxLabel}
@@ -286,7 +324,7 @@ function TotalsTable({ label, sub, totals, strong, taxLabel }) {
 
 // One billing period of a vehicle corporation: IOC / HPC have "1 - 15" and "16 - 30" blocks,
 // everyone else a single block covering the whole (cut-off adjusted) month.
-function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange, taxLabel }) {
+function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange, taxLabel, blockEdit }) {
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
   return (
     <details
@@ -311,6 +349,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
           saving={saving}
           onDraftChange={onDraftChange}
           taxLabel={taxLabel}
+          blockEdit={blockEdit}
         />
       ))}
       {period.states.length > 1 && (
@@ -322,7 +361,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
 
 // Main split: one block per vehicle corporation (IOC, BPC, HPC, ...), then per billing period,
 // then a table per KM-table route corporation.
-function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftChange, taxLabel }) {
+function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftChange, taxLabel, blockEdit }) {
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
@@ -344,6 +383,7 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
           saving={saving}
           onDraftChange={onDraftChange}
           taxLabel={taxLabel}
+          blockEdit={blockEdit}
         />
       ))}
       {group.periods.length > 1 && (
@@ -367,12 +407,14 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [editingBlock, setEditingBlock] = useState(null);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState({});
 
   useEffect(() => {
     if (!customerId || !month) return undefined;
     setEditing(false);
+    setEditingBlock(null);
     setDrafts({});
     setSaveError('');
     let cancelled = false;
@@ -482,6 +524,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
 
     if (!updates.length) {
       setEditing(false);
+      setEditingBlock(null);
       setDrafts({});
       return;
     }
@@ -495,6 +538,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       const response = await api.getCustomerMonthlyIncome(customerId, month);
       setIncome(response.data);
       setEditing(false);
+      setEditingBlock(null);
       setDrafts({});
     } catch (err) {
       setSaveError(err.response?.data?.error || 'Failed to save monthly income changes');
@@ -505,9 +549,41 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
 
   function cancelEditing() {
     setEditing(false);
+    setEditingBlock(null);
     setDrafts({});
     setSaveError('');
   }
+
+  function startBlockEditing(blockKey) {
+    setSaveError('');
+    setEditingBlock(blockKey);
+  }
+
+  // Prints only one state table: the print CSS hides the other tables while data-printing-block is set.
+  function printBlock(blockKey, event) {
+    const area = event.currentTarget.closest('.monthly-income-print-area');
+    const table = event.currentTarget.closest('.income-group');
+    const originalTitle = document.title;
+    table.setAttribute('data-print-active', 'true');
+    area.setAttribute('data-printing-block', 'true');
+    document.title = `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`;
+    window.addEventListener('afterprint', () => {
+      document.title = originalTitle;
+      table.removeAttribute('data-print-active');
+      area.removeAttribute('data-printing-block');
+    }, { once: true });
+    window.print();
+  }
+
+  const blockEdit = {
+    editingBlock,
+    saving,
+    hasDraftChanges,
+    onStart: startBlockEditing,
+    onCancel: cancelEditing,
+    onSave: saveMonthlyIncome,
+    onPrint: printBlock,
+  };
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
   const taxLabel = income?.taxLabel || 'TDS';
@@ -517,7 +593,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
       type="button"
       className={`btn ${month === key ? '' : 'secondary'}`}
       onClick={() => setMonth(key)}
-      disabled={editing || saving}
+      disabled={editing || saving || editingBlock !== null}
       style={{ padding: '6px 12px', fontSize: 13 }}
     >
       {formatMonthLabel(key)}
@@ -692,6 +768,9 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           .monthly-income-print-area table.income-trip-table td:nth-child(6),
           .monthly-income-print-area table.income-trip-table td:nth-child(7) { white-space: nowrap !important; }
           .monthly-income-print-area a { color: #000 !important; text-decoration: none !important; }
+          /* Single-table print (per-table Print / Save PDF): keep only that table and its headings. */
+          .monthly-income-print-area[data-printing-block] .income-group:not([data-print-active]),
+          .monthly-income-print-area[data-printing-block] .income-totals-table { display: none !important; }
         }
         .monthly-income-print-area .print-only { display: none; }
       `}</style>
@@ -726,7 +805,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
               type="button"
               className="btn secondary"
               onClick={() => setEditing(true)}
-              disabled={loading}
+              disabled={loading || editingBlock !== null}
               data-testid="income-edit-month"
               style={{ padding: '6px 12px', fontSize: 13 }}
             >
@@ -737,7 +816,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
             type="button"
             className="btn secondary"
             onClick={printIncome}
-            disabled={loading || editing || !income || income.groups.length === 0}
+            disabled={loading || editing || editingBlock !== null || !income || income.groups.length === 0}
             title="Print / Save as PDF (A4 landscape)"
             style={{ padding: '6px 12px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
@@ -775,11 +854,12 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           saving={saving}
           onDraftChange={updateIncomeDraft}
           taxLabel={taxLabel}
+          blockEdit={blockEdit}
         />
       ))}
       {!loading && !error && income && income.groups.length > 1 && (
         <div style={{ marginTop: 20, overflowX: 'auto' }}>
-          <table className="trip-km-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', tableLayout: 'auto' }}>
+          <table className="trip-km-table income-totals-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', tableLayout: 'auto' }}>
             <tbody>
               <TotalsRow label="Total - all corporations" sub={`${income.totals.pricedTrips} of ${income.totals.trips} unloadings priced`} totals={income.totals} strong taxLabel={taxLabel} />
             </tbody>

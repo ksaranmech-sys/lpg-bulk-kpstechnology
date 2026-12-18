@@ -405,6 +405,51 @@ test('one monthly edit/save control applies edits across all report rows', async
   await unmount();
 });
 
+test('per-table Edit and Print affect only that table', async () => {
+  const totals = { trips: 1, pricedTrips: 1, tripIncome: 0, shortage: 0, recoveryExtra: 0, tds: 0, diesel: 0, amount: 0 };
+  const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [row()], totals };
+  api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [{
+    vehicleCorporation: 'IOC',
+    known: true,
+    cutoffDay: 0,
+    halfMonth: false,
+    periods: [{ key: 'month', label: '1 - 30', states: [state], totals }],
+    totals,
+  }]));
+  const originalPrint = window.print;
+  const printState = {};
+  window.print = jest.fn(() => {
+    printState.block = document.querySelector('.monthly-income-print-area')?.getAttribute('data-printing-block');
+    printState.active = document.querySelectorAll('.income-group[data-print-active]').length;
+  });
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-corporation-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-period-"]'));
+  await expandDisclosure(container.querySelector('[data-testid^="income-group-"]'));
+
+  const blockActions = container.querySelector('.income-block-actions');
+  const blockEditButton = Array.from(blockActions.querySelectorAll('button')).find((button) => button.textContent === 'Edit');
+  const blockPrintButton = Array.from(blockActions.querySelectorAll('button')).find((button) => button.textContent.includes('Print / Save PDF'));
+  await click(blockEditButton);
+
+  expect(container.querySelector('[data-testid="income-edit-month"]').disabled).toBe(true);
+  expect(container.querySelector('[aria-label="Load weight for KA01AA0001 load"]').disabled).toBe(false);
+  expect(blockActions.querySelector('[data-testid^="income-save-"]').textContent).toBe('Save changes');
+
+  await click(blockPrintButton);
+  expect(window.print).toHaveBeenCalledTimes(1);
+  expect(printState.block).toBeTruthy();
+  expect(printState.active).toBe(1);
+  window.dispatchEvent(new Event('afterprint'));
+  expect(document.querySelector('[data-printing-block]')).toBeNull();
+  expect(document.querySelector('[data-print-active]')).toBeNull();
+
+  window.print = originalPrint;
+  await unmount();
+});
+
 test('labels the current month as live and offers it before the 11th', async () => {
   jest.setSystemTime(new Date('2026-10-04T10:00:00'));
   api.getCustomerMonthlyIncome.mockImplementation((_, month) => Promise.resolve(response(month, [])));
