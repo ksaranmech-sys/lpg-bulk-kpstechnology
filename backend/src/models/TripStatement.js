@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 const tripStatementSchema = new mongoose.Schema(
   {
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
-    vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', required: true, index: true },
+    // Legacy statements may still carry a vehicle; new statements cover several vehicles per file.
+    vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
     month: { type: String, required: true, match: /^\d{4}-(0[1-9]|1[0-2])$/ },
     originalName: { type: String, required: true, maxlength: 255 },
     contentType: {
@@ -23,6 +24,6 @@ const tripStatementSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-tripStatementSchema.index({ customer: 1, vehicle: 1, month: 1, createdAt: -1 });
+tripStatementSchema.index({ customer: 1, month: 1, createdAt: -1 });
 
 module.exports = mongoose.model('TripStatement', tripStatementSchema);

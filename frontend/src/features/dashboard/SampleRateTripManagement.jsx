@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api/api';
-import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DashboardDisclosure from './DashboardDisclosure';
 import RateManagement from './RateManagement';
-import { getDashboardSelectionStorageKey } from './verificationStorage';
-import { getCustomerId, getRecentMonths, monthLabel, requestError } from './verificationFormat';
+import { getRecentMonths, monthLabel, requestError } from './verificationFormat';
 
-export default function SampleRateTripManagement({ vehicles, loading, user, onRateApplied }) {
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+export default function SampleRateTripManagement({ customers = [], user, onRateApplied }) {
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [sampleFiles, setSampleFiles] = useState([]);
   const [sampleUploading, setSampleUploading] = useState(false);
   const [sampleDownloading, setSampleDownloading] = useState(false);
@@ -31,12 +29,13 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
   const [showTripArchive, setShowTripArchive] = useState(false);
   const [tripArchiveGroups, setTripArchiveGroups] = useState([]);
   const [tripArchiveLoading, setTripArchiveLoading] = useState(false);
-  const selectionStorageKey = getDashboardSelectionStorageKey(vehicles);
-  const vehicleId = vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))
-    ? String(selectedVehicleId)
-    : String(vehicles[0]?._id || '');
-  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === vehicleId);
-  const customerId = getCustomerId(selectedVehicle);
+  const isSuperAdmin = user?.role === 'super_admin';
+  const ownCustomerId = String(user?.customer?._id || user?.customer || '');
+  const tripCustomerId = isSuperAdmin
+    ? (customers.some((customer) => String(customer._id) === String(selectedCustomerId))
+      ? String(selectedCustomerId)
+      : String(customers[0]?._id || ''))
+    : ownCustomerId;
 
   async function refreshSampleFiles(active = true) {
     try {
@@ -66,13 +65,13 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
   }, []);
 
   useEffect(() => {
-    if (!vehicleId || !month) {
+    if (!tripCustomerId || !month) {
       setUploadedTripStatements([]);
       setTripStatementListError('');
       return undefined;
     }
     let active = true;
-    api.listTripStatements({ vehicleId, month })
+    api.listTripStatements({ customerId: tripCustomerId, month })
       .then((response) => {
         if (!active) return;
         setUploadedTripStatements(response.data?.uploads || []);
@@ -86,10 +85,10 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
     return () => {
       active = false;
     };
-  }, [vehicleId, month, statementUploadVersion]);
+  }, [tripCustomerId, month, statementUploadVersion]);
 
   useEffect(() => {
-    if (!showTripArchive || !vehicleId) {
+    if (!showTripArchive || !tripCustomerId) {
       setTripArchiveGroups([]);
       return undefined;
     }
@@ -98,7 +97,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
     // Lists the twelve months counting back from the current month, including the current month.
     const archiveMonths = getRecentMonths(new Date(), 12);
     Promise.all(archiveMonths.map((key) => (
-      api.listTripStatements({ vehicleId, month: key })
+      api.listTripStatements({ customerId: tripCustomerId, month: key })
         .then((response) => ({ month: key, statements: response.data?.uploads || [] }))
         .catch(() => ({ month: key, statements: [] }))
     )))
@@ -111,21 +110,21 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
     return () => {
       active = false;
     };
-  }, [showTripArchive, vehicleId, statementUploadVersion]);
+  }, [showTripArchive, tripCustomerId, statementUploadVersion]);
 
   useEffect(() => {
-    if (loading || vehicles.length === 0) return;
-    const storedVehicleId = localStorage.getItem(`${selectionStorageKey}:vehicle`);
-    const nextVehicleId = vehicles.some((vehicle) => String(vehicle._id) === storedVehicleId)
-      ? storedVehicleId
-      : String(vehicles[0]?._id || '');
-    setSelectedVehicleId(nextVehicleId);
-  }, [vehicles, loading, selectionStorageKey]);
+    if (!isSuperAdmin || customers.length === 0) return;
+    const storedCustomerId = localStorage.getItem('trip-statement:customer');
+    const nextCustomerId = customers.some((customer) => String(customer._id) === storedCustomerId)
+      ? storedCustomerId
+      : String(customers[0]._id);
+    setSelectedCustomerId(nextCustomerId);
+  }, [customers, isSuperAdmin]);
 
   useEffect(() => {
-    if (loading || !vehicles.some((vehicle) => String(vehicle._id) === String(selectedVehicleId))) return;
-    localStorage.setItem(`${selectionStorageKey}:vehicle`, String(selectedVehicleId));
-  }, [loading, vehicles, selectedVehicleId, selectionStorageKey]);
+    if (!isSuperAdmin || !tripCustomerId) return;
+    localStorage.setItem('trip-statement:customer', tripCustomerId);
+  }, [isSuperAdmin, tripCustomerId]);
 
   async function downloadSample(sampleId = '') {
     setSampleDownloading(true);
@@ -271,12 +270,12 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
   async function uploadTripStatement(event) {
     event.preventDefault();
     const file = tripUploadFile;
-    if (!file || !vehicleId || !month) return;
+    if (!file || !tripCustomerId || !month) return;
     setTripUploading(true);
     setTripUploadError('');
     setTripUploadMessage('');
     try {
-      await api.uploadTripStatement({ vehicleId, month }, file);
+      await api.uploadTripStatement({ customerId: tripCustomerId, month }, file);
       setTripUploadMessage('Trip statement uploaded successfully. Press Create trip to create trips.');
       setTripUploadFile(null);
       const fileInput = document.getElementById('trip-statement-upload');
@@ -314,7 +313,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
           type="button"
           className="btn btn-primary"
           onClick={() => createTripFromStatement(statement)}
-          disabled={!vehicleId || Boolean(creatingTripId) || tripUploading || Boolean(tripStatementDeletingId) || Boolean(tripStatementDownloadingId)}
+          disabled={!tripCustomerId || Boolean(creatingTripId) || tripUploading || Boolean(tripStatementDeletingId) || Boolean(tripStatementDownloadingId)}
         >
           {creatingTripId === id ? 'Creating...' : 'Create trip'}
         </button>
@@ -409,22 +408,26 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
       </div>
 
       <div className="verification-uploads">
-        <RateManagement user={user} customerId={customerId} onApplied={onRateApplied} />
+        <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
         <form onSubmit={uploadTripStatement} className="verification-card">
           <label htmlFor="trip-statement-upload" className="verification-card-title">Trip statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
-            <div className="field" style={{ minWidth: 220, marginBottom: 0 }}>
-              <label htmlFor="trip-vehicle">Select Vehicle</label>
-              <SearchableVehicleSelect
-                id="trip-vehicle"
-                vehicles={vehicles}
-                value={selectedVehicleId}
-                onChange={setSelectedVehicleId}
-                getOptionLabel={(vehicle) => (
-                  `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`
-                )}
-              />
-            </div>
+            {isSuperAdmin && (
+              <div className="field" style={{ minWidth: 220, marginBottom: 0 }}>
+                <label htmlFor="trip-customer">Customer</label>
+                <select
+                  id="trip-customer"
+                  value={tripCustomerId}
+                  onChange={(event) => setSelectedCustomerId(event.target.value)}
+                >
+                  {customers.map((customer) => (
+                    <option key={customer._id} value={customer._id}>
+                      {customer.companyName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field" style={{ minWidth: 220, marginBottom: 0 }}>
               <label htmlFor="trip-month">Report Month</label>
               <select
@@ -455,7 +458,7 @@ export default function SampleRateTripManagement({ vehicles, loading, user, onRa
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={!tripUploadFile || !vehicleId || !month || tripUploading}
+              disabled={!tripUploadFile || !tripCustomerId || !month || tripUploading}
             >
               {tripUploading ? 'Uploading...' : 'Upload'}
             </button>

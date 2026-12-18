@@ -19,6 +19,7 @@ const TollChargeCalculation = require('../models/TollChargeCalculation');
 const TripStatement = require('../models/TripStatement');
 const Trip = require('../models/Trip');
 const Vehicle = require('../models/Vehicle');
+const Customer = require('../models/Customer');
 const { findCurrentDriverForVehicle } = require('../utils/driverAssignment');
 const { parseFuelRecords } = require('../utils/dieselVerification');
 const { parseAdvanceRecords, parseTollChargeRecords } = require('../utils/advanceVerification');
@@ -476,24 +477,36 @@ router.post('/detect-trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTO
   res.json({ type, originalName: req.file.originalname });
 });
 
+// A statement can cover several vehicles, so it is scoped by customer and month.
+// Customer admins always use their own customer; super admins must pick one.
+async function resolveTripStatementCustomer(req, requestedCustomerId) {
+  if (req.user.role === ROLES.CUSTOMER_ADMIN) {
+    if (!req.user.customer) return { error: { status: 403, message: 'Your account has no customer assigned' } };
+    if (requestedCustomerId && String(requestedCustomerId) !== String(req.user.customer)) {
+      return { error: { status: 403, message: 'The customer does not belong to your account' } };
+    }
+    return { customerId: String(req.user.customer) };
+  }
+  if (!mongoose.Types.ObjectId.isValid(requestedCustomerId)) {
+    return { error: { status: 400, message: 'A valid customer is required' } };
+  }
+  const customer = await Customer.findById(requestedCustomerId).select('_id');
+  if (!customer) return { error: { status: 404, message: 'Customer not found' } };
+  return { customerId: String(customer._id) };
+}
+
 router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), tripStatementUpload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'A trip statement file is required' });
-  const { vehicleId, month } = req.body;
+  const { customerId: requestedCustomerId, month } = req.body;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
     return res.status(400).json({ error: 'A valid month (YYYY-MM) is required' });
   }
   if (!isStatementMonthEditable(month)) {
     return res.status(403).json({ error: STATEMENT_EDIT_ERROR });
   }
-  if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
-    return res.status(400).json({ error: 'A valid vehicle is required' });
-  }
-
-  const vehicle = await Vehicle.findById(vehicleId).select('_id customer vehicleNumber');
-  if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
-  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(vehicle.customer) !== String(req.user.customer)) {
-    return res.status(403).json({ error: 'The vehicle does not belong to your account' });
-  }
+  const scope = await resolveTripStatementCustomer(req, requestedCustomerId);
+  if (scope.error) return res.status(scope.error.status).json({ error: scope.error.message });
+  const customerId = scope.customerId;
 
   const extension = path.extname(req.file.originalname).toLowerCase();
   let format;
@@ -513,8 +526,7 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
 
   const fileHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
   const existingTripStatement = await TripStatement.findOne({
-    customer: vehicle.customer,
-    vehicle: vehicle._id,
+    customer: customerId,
     month,
     fileHash,
   }).select('_id');
@@ -523,8 +535,7 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
   }
   const safeName = path.basename(req.file.originalname).replace(/[\\/"]/g, '_');
   const upload = await TripStatement.create({
-    customer: vehicle.customer,
-    vehicle: vehicle._id,
+    customer: customerId,
     month,
     originalName: safeName,
     contentType,
@@ -539,17 +550,14 @@ router.post('/trip-statement', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADM
 });
 
 router.get('/trip-statements', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), async (req, res) => {
-  const { vehicleId, month } = req.query;
-  if (!mongoose.Types.ObjectId.isValid(vehicleId) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
-    return res.status(400).json({ error: 'A valid vehicle and month are required' });
+  const { customerId: requestedCustomerId, month } = req.query;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
+    return res.status(400).json({ error: 'A valid customer and month are required' });
   }
-  const vehicle = await Vehicle.findById(vehicleId).select('_id customer');
-  if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
-  if (req.user.role === ROLES.CUSTOMER_ADMIN && String(vehicle.customer) !== String(req.user.customer)) {
-    return res.status(403).json({ error: 'The vehicle does not belong to your account' });
-  }
+  const scope = await resolveTripStatementCustomer(req, requestedCustomerId);
+  if (scope.error) return res.status(scope.error.status).json({ error: scope.error.message });
   const uploads = await TripStatement.find({
-    vehicle: vehicle._id,
+    customer: scope.customerId,
     month,
   }).sort({ createdAt: -1, _id: -1 }).select('_id originalName contentType createdAt');
   res.json({ uploads });
@@ -623,8 +631,7 @@ async function createTripsFromStatement(statement, user) {
   const created = [];
   const skipped = [];
   for (const row of parsedRows) {
-    const vehicleQuery = { vehicleNumber: row.vehicleNumber };
-    if (user.role === ROLES.CUSTOMER_ADMIN) vehicleQuery.customer = user.customer;
+    const vehicleQuery = { vehicleNumber: row.vehicleNumber, customer: statement.customer };
     const vehicle = await Vehicle.findOne(vehicleQuery);
     if (!vehicle) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle not found' });

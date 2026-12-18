@@ -186,7 +186,7 @@ export default function Dashboard() {
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (
         <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 10000 }}>
-          <SampleRateTripManagement vehicles={vehicles} loading={loading} user={user} onRateApplied={() => setRateRefreshKey((key) => key + 1)} />
+          <SampleRateTripManagement customers={customers} user={user} onRateApplied={() => setRateRefreshKey((key) => key + 1)} />
         </div>
       )}
       {['super_admin', 'customer_admin'].includes(user?.role) && (

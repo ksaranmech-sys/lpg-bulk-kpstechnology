@@ -21,19 +21,6 @@ jest.mock('../../api/api', () => ({
   deleteRateRevision: jest.fn(),
 }));
 
-jest.mock('../../components/SearchableVehicleSelect', () => {
-  const ReactRuntime = require('react');
-  return ({ id, vehicles, value, onChange }) => ReactRuntime.createElement(
-    'select',
-    { id, value, onChange: (event) => onChange(event.target.value) },
-    vehicles.map((vehicle) => ReactRuntime.createElement(
-      'option',
-      { key: vehicle._id, value: vehicle._id },
-      vehicle.vehicleNumber
-    ))
-  );
-});
-
 jest.mock('./DashboardDisclosure', () => {
   const ReactRuntime = require('react');
   return ({ children }) => ReactRuntime.createElement('div', null, children);
@@ -89,9 +76,7 @@ test('offers sample download and super admins can upload an Excel sample', async
       ],
     },
   });
-  const vehicles = [
-    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
-  ];
+  const customers = [{ _id: 'customer-1', companyName: 'KPS Transport' }];
   const createObjectURL = URL.createObjectURL;
   const anchorClick = HTMLAnchorElement.prototype.click;
   const timeout = window.setTimeout;
@@ -103,7 +88,7 @@ test('offers sample download and super admins can upload an Excel sample', async
 
   try {
     await act(async () => root.render(
-      <SampleRateTripManagement vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+      <SampleRateTripManagement customers={customers} user={{ role: 'super_admin' }} />
     ));
     expect(container.textContent).toContain('Upload sample');
     expect(container.querySelector('#trip-statement-upload')).not.toBeNull();
@@ -164,9 +149,7 @@ test('offers sample download and super admins can upload an Excel sample', async
 test('uploads a trip statement without parsing it', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
-  const vehicles = [
-    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
-  ];
+  const customers = [{ _id: 'customer-1', companyName: 'KPS Transport' }];
   api.uploadTripStatement.mockResolvedValue({
     data: { type: 'trip', upload: { _id: 'trip-1', originalName: 'advance.xlsx' } },
   });
@@ -175,7 +158,7 @@ test('uploads a trip statement without parsing it', async () => {
 
   try {
     await act(async () => root.render(
-      <SampleRateTripManagement vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+      <SampleRateTripManagement customers={customers} user={{ role: 'super_admin' }} />
     ));
     const fileInput = container.querySelector('#trip-statement-upload');
     const file = new File(['excel'], 'advance.xlsx', {
@@ -187,7 +170,7 @@ test('uploads a trip statement without parsing it', async () => {
     await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
     expect(api.uploadTripStatement).toHaveBeenCalledWith(
-      { vehicleId: 'vehicle-1', month: expect.any(String) },
+      { customerId: 'customer-1', month: expect.any(String) },
       expect.any(File)
     );
     expect(container.textContent).toContain('Trip statement uploaded successfully.');
@@ -206,15 +189,13 @@ test('archive lists statements for the selected current month with Download and 
   api.listTripStatements.mockImplementation(async ({ month }) => ({
     data: { uploads: month === currentMonth ? [{ _id: 'current-1', originalName: 'current-trips.xlsx' }] : [] },
   }));
-  const vehicles = [
-    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
-  ];
+  const customers = [{ _id: 'customer-1', companyName: 'KPS Transport' }];
   const container = document.createElement('div');
   const root = createRoot(container);
 
   try {
     await act(async () => root.render(
-      <SampleRateTripManagement vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+      <SampleRateTripManagement customers={customers} user={{ role: 'super_admin' }} />
     ));
     const monthSelect = container.querySelector('#trip-month');
     monthSelect.value = currentMonth;
@@ -239,15 +220,13 @@ test('shows an error on the trip statement card when the statement list fails', 
   api.listTripStatements.mockRejectedValue({
     response: { status: 500, data: { error: 'Statement list unavailable.' } },
   });
-  const vehicles = [
-    { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } },
-  ];
+  const customers = [{ _id: 'customer-1', companyName: 'KPS Transport' }];
   const container = document.createElement('div');
   const root = createRoot(container);
 
   try {
     await act(async () => root.render(
-      <SampleRateTripManagement vehicles={vehicles} loading={false} user={{ role: 'super_admin' }} />
+      <SampleRateTripManagement customers={customers} user={{ role: 'super_admin' }} />
     ));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Statement list unavailable.');
   } finally {
