@@ -331,6 +331,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
       className="income-period"
       style={{ marginTop: 12, padding: '10px 12px', border: '1px solid #c9d8cc', borderRadius: 8, background: '#fbfdfb' }}
       data-testid={`income-period-${group.vehicleCorporation}-${period.key}`}
+      data-print-empty={period.states.length === 0 ? 'true' : undefined}
     >
       <summary>
         <h5 style={{ margin: 0, fontSize: 14 }}>
@@ -365,7 +366,7 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
-    <details className="income-corporation" style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`}>
+    <details className="income-corporation" style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`} data-print-empty={group.totals.trips === 0 ? 'true' : undefined}>
       <summary>
         <h4 style={{ margin: 0, fontSize: 15, paddingBottom: 4, borderBottom: '2px solid #1f4d2b' }}>
           {group.vehicleCorporation}
@@ -601,11 +602,18 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   );
 
   // Browser print dialog, landscape A4, with only this card visible. The document title becomes
-  // the default PDF filename when the user picks "Save as PDF".
-  function printIncome() {
+  // the default PDF filename when the user picks "Save as PDF". Nested corporation / period / state
+  // sections are opened for the printout (empty ones are hidden by print CSS) and closed again afterwards.
+  function printIncome(event) {
+    const area = event.currentTarget.closest('.monthly-income-print-area');
     const originalTitle = document.title;
+    const opened = Array.from(area.querySelectorAll('details')).filter((el) => !el.open);
+    opened.forEach((el) => { el.open = true; });
     document.title = `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}`;
-    window.addEventListener('afterprint', () => { document.title = originalTitle; }, { once: true });
+    window.addEventListener('afterprint', () => {
+      document.title = originalTitle;
+      opened.forEach((el) => { el.open = false; });
+    }, { once: true });
     window.print();
   }
 
@@ -771,6 +779,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           /* Single-table print (per-table Print / Save PDF): keep only that table and its headings. */
           .monthly-income-print-area[data-printing-block] .income-group:not([data-print-active]),
           .monthly-income-print-area[data-printing-block] .income-totals-table { display: none !important; }
+          .monthly-income-print-area [data-print-empty] { display: none !important; }
         }
         .monthly-income-print-area .print-only { display: none; }
       `}</style>

@@ -481,7 +481,10 @@ test('opens the browser print dialog for saving Monthly Income as PDF', async ()
   }]));
   const originalTitle = document.title;
   const originalPrint = window.print;
-  const print = jest.fn();
+  let corporationOpenAtPrint = null;
+  const print = jest.fn(() => {
+    corporationOpenAtPrint = container.querySelector('.income-corporation').open;
+  });
   window.print = print;
 
   const { container, unmount } = await mount(
@@ -507,14 +510,18 @@ test('opens the browser print dialog for saving Monthly Income as PDF', async ()
   await click(printButton);
 
   expect(print).toHaveBeenCalledTimes(1);
+  expect(corporationOpenAtPrint).toBe(true);
+  expect(container.querySelector('[data-print-empty]')).not.toBeNull();
   expect(document.title).toBe('Monthly-Income_September-2026');
   expect(printStyles).toContain('@page { size: A4 landscape');
   expect(printStyles).toContain('.container > *:not(.monthly-income-print-wrapper)');
   expect(printStyles).toContain('.monthly-income-print-area:not([open]) > :not(summary)');
   expect(printStyles).toContain('details:not([open]) > :not(summary) { display: block !important; }');
+  expect(printStyles).toContain('.monthly-income-print-area [data-print-empty] { display: none !important; }');
   expect(container.querySelector('.monthly-income-print-wrapper .monthly-income-print-area')).not.toBeNull();
   window.dispatchEvent(new Event('afterprint'));
   expect(document.title).toBe(originalTitle);
+  expect(container.querySelector('.income-corporation').open).toBe(false);
 
   await unmount();
   window.print = originalPrint;
