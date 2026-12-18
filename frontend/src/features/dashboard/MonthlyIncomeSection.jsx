@@ -560,17 +560,19 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     setEditingBlock(blockKey);
   }
 
-  // Prints only one state table: the print CSS hides the other tables while data-printing-block is set.
+  // Prints only one state table with its period heading: the print CSS hides everything else while
+  // data-printing-block is set. The table, its period and its corporation carry data-print-active.
   function printBlock(blockKey, event) {
     const area = event.currentTarget.closest('.monthly-income-print-area');
     const table = event.currentTarget.closest('.income-group');
+    const activeNodes = [table, table.closest('.income-period'), table.closest('.income-corporation')].filter(Boolean);
     const originalTitle = document.title;
-    table.setAttribute('data-print-active', 'true');
+    activeNodes.forEach((node) => node.setAttribute('data-print-active', 'true'));
     area.setAttribute('data-printing-block', 'true');
     document.title = `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`;
     window.addEventListener('afterprint', () => {
       document.title = originalTitle;
-      table.removeAttribute('data-print-active');
+      activeNodes.forEach((node) => node.removeAttribute('data-print-active'));
       area.removeAttribute('data-printing-block');
     }, { once: true });
     window.print();
@@ -776,9 +778,14 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           .monthly-income-print-area table.income-trip-table td:nth-child(6),
           .monthly-income-print-area table.income-trip-table td:nth-child(7) { white-space: nowrap !important; }
           .monthly-income-print-area a { color: #000 !important; text-decoration: none !important; }
-          /* Single-table print (per-table Print / Save PDF): keep only that table and its headings. */
+          /* Single-table print (per-table Print / Save PDF): keep only that table with its period heading. */
           .monthly-income-print-area[data-printing-block] .income-group:not([data-print-active]),
-          .monthly-income-print-area[data-printing-block] .income-totals-table { display: none !important; }
+          .monthly-income-print-area[data-printing-block] .income-period:not([data-print-active]),
+          .monthly-income-print-area[data-printing-block] .income-corporation:not([data-print-active]),
+          .monthly-income-print-area[data-printing-block] .income-totals-table,
+          .monthly-income-print-area[data-printing-block] .monthly-income-header,
+          .monthly-income-print-area[data-printing-block] .monthly-income-print-note { display: none !important; }
+          .monthly-income-print-area[data-printing-block] .income-corporation > summary { display: none !important; }
           .monthly-income-print-area [data-print-empty] { display: none !important; }
         }
         .monthly-income-print-area .print-only { display: none; }

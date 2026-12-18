@@ -446,6 +446,7 @@ test('per-table Edit and Print affect only that table', async () => {
   expect(window.print).toHaveBeenCalledTimes(1);
   expect(printState.block).toBeTruthy();
   expect(printState.active).toBe(1);
+  expect(document.querySelectorAll('[data-print-active]').length).toBe(3);
   window.dispatchEvent(new Event('afterprint'));
   expect(document.querySelector('[data-printing-block]')).toBeNull();
   expect(document.querySelector('[data-print-active]')).toBeNull();
