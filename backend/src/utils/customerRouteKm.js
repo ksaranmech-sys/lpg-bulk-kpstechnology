@@ -13,7 +13,11 @@ function idOf(value) {
 async function loadCustomerRouteKmCache() {
   cache.clear();
   // Older databases have a unique index on customer, which would block several sheets per customer.
-  await RateKmSheet.syncIndexes();
+  try {
+    await RateKmSheet.syncIndexes();
+  } catch (err) {
+    console.error('[rate-km] Could not update the RateKmSheet indexes:', err.message);
+  }
   const sheets = await RateKmSheet.find({}).select('customer rows').lean();
   sheets.forEach((sheet) => {
     const key = idOf(sheet.customer);
