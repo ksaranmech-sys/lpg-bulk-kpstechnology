@@ -107,6 +107,7 @@ function buildTollVerificationRows(
       return {
         id: trip._id,
         loading: trip.loadingLocation || '',
+        fillingOrderLocation: trip.fillingOrderLocation || '',
         unloading: trip.unloadingLocation || '',
         unloadingDate: trip.unloadingDate || null,
         loadTurnDate: trip.turnDate || null,

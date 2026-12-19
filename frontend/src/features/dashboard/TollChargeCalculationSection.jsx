@@ -410,6 +410,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <th>S.No</th>
                     <th>Loading</th>
                     <th>Unloading</th>
+                    <th>Filling Order Location</th>
                     <th>Unloading Date</th>
                     <th>Load Turn Date &amp; Time</th>
                     <th>Toll Calculation (Document)</th>
@@ -421,6 +422,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                       <td data-label="S.No">{index + 1}</td>
                       <td data-label="Loading">{row.loading || '—'}</td>
                       <td data-label="Unloading">{row.unloading || '—'}</td>
+                      <td data-label="Filling Order Location">{row.fillingOrderLocation || '—'}</td>
                       <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
                       <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
                       <td data-label="Toll Calculation (Document)">
@@ -431,7 +433,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 </tbody>
                 <tfoot>
                   <tr style={{ fontWeight: 700 }}>
-                    <td colSpan={5}>Total</td>
+                    <td colSpan={6}>Total</td>
                     <td data-label="Toll Calculation (Document)">
                       {tollTotal == null ? '—' : tollAmountFormatter.format(tollTotal)}
                     </td>
