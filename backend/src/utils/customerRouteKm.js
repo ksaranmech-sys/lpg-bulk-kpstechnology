@@ -46,9 +46,12 @@ function clearCustomerRouteKm(customerId) {
   cache.delete(idOf(customerId));
 }
 
+// A customer's trips and options use only that customer's uploaded KM table (empty when none is uploaded).
+// The fallback is used only where there is no customer (super admin views).
 function routeKmTableForCustomer(customerId, fallback) {
   const key = idOf(customerId);
-  return key && cache.has(key) ? cache.get(key) : fallback;
+  if (!key) return fallback;
+  return cache.get(key) || [];
 }
 
 function routeKmTableForTrip(trip, fallback) {

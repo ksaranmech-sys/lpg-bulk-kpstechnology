@@ -67,7 +67,7 @@ test('allows saving a manually entered corporation for income fallback', async (
           manualKm: 100,
           isDiverted: false,
         }}
-        meta={{ routeKmTable: [] }}
+        meta={{ routeKmTable: [{ loadingLocation: 'Some Loading', unloadingLocation: 'Some Unloading', corporation: 'IOC-KA', km: 50 }] }}
         routeUnloadingOptions={['Unknown Destination']}
         onSaved={onSaved}
       />
@@ -83,8 +83,8 @@ test('allows saving a manually entered corporation for income fallback', async (
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(container.textContent).toContain('IOC');
-  expect(container.textContent).toContain('BPC');
-  expect(container.textContent).toContain('HPC');
+  expect(container.textContent).not.toContain('BPC');
+  expect(container.textContent).not.toContain('HPC');
   expect(Array.from(form.querySelectorAll('.field label')).map((label) => label.textContent))
     .not.toContain('Manual Corporation *');
   await act(async () => changeInputValue(corporationInput, 'Custom Corp'));

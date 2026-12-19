@@ -3,13 +3,6 @@ import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 import { joinCorporation, splitCorporation } from '../../utils/corporationState';
 
-const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
-const STATE_CODES = [
-  'AP', 'AR', 'AS', 'BR', 'CG', 'CH', 'DL', 'GA', 'GJ', 'HP', 'HR', 'JH', 'KA', 'KL',
-  'JK', 'LA', 'LD', 'MH', 'ML', 'MN', 'MP', 'MZ', 'NL', 'OD', 'PB', 'PY', 'RJ', 'SK', 'TN',
-  'TS', 'UK', 'UP', 'WB',
-];
-
 function normalizeLocation(value) {
   return String(value || '')
     .trim()
@@ -52,11 +45,11 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(trip.divertDate ? new Date(trip.divertDate).toISOString().slice(0, 10) : '');
-  // Corporations come from the Rate KM table; the built-in list is used only when there is no table.
+  // Corporations come only from the customer's uploaded KM table.
   const tableCorporations = Array.from(new Set(
     (meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).corporation).filter(Boolean)
   ));
-  const corporationOptions = tableCorporations.length ? tableCorporations : TN_BASE_CORPORATIONS;
+  const corporationOptions = tableCorporations;
   const routeCorporationParts = (meta.routeKmTable || []).map((row) => ({
     row,
     ...splitCorporation(row.corporation),
@@ -81,12 +74,9 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     !corporationBase || sameText(corporation, corporationBase)
   ));
   const tableStates = Array.from(new Set(selectedCorporationRows.map(({ state }) => state).filter(Boolean)));
-  // States come only from the Rate KM table when it has any; a chosen corporation narrows them further.
-  // All state codes are offered only when the table has no states.
+  // States come only from the customer's uploaded KM table; a chosen corporation narrows them further.
   const tableStateOptions = Array.from(new Set(routeCorporationParts.map(({ state }) => state).filter(Boolean)));
-  const stateOptions = corporationBase && tableStates.length
-    ? tableStates
-    : tableStateOptions.length ? tableStateOptions : STATE_CODES;
+  const stateOptions = corporationBase && tableStates.length ? tableStates : tableStateOptions;
 
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
     if (!corporationBase && !corporationState) return true;
