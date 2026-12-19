@@ -129,8 +129,8 @@ test('restores the selected vehicle and offers the current month and the three l
     { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678', customer: { _id: 'customer-1' } },
   ];
   const selectionStorageKey = getDashboardSelectionStorageKey(vehicles);
-  const month = previousMonth(new Date());
-  const currentMonthKey = currentMonth(new Date());
+  const month = currentMonth(new Date());
+  const currentMonthKey = month;
   api.listVerificationArchives.mockResolvedValue({
     data: {
       archives: [{
@@ -154,7 +154,7 @@ test('restores the selected vehicle and offers the current month and the three l
   const availableMonths = Array.from(monthSelect.options).map((option) => option.value);
   expect(availableMonths).toHaveLength(4);
   expect(availableMonths[0]).toBe(currentMonthKey);
-  expect(availableMonths[1]).toBe(month);
+  expect(availableMonths[1]).toBe(previousMonth(new Date()));
   expect(availableMonths).not.toContain('2026-03');
   expect(monthSelect.value).toBe(month);
   expect(container.querySelector('[data-testid="verification-vehicle-field"]').nextElementSibling)

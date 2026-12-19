@@ -22,7 +22,7 @@ function downloadPdf(blob, fileName) {
 export default function VerificationCombinedSection({ vehicles, loading }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const selectableMonths = useMemo(() => getRecentMonths(new Date(), 4), []);
-  const [month, setMonth] = useState(selectableMonths[1]);
+  const [month, setMonth] = useState(selectableMonths[0]);
   const [archives, setArchives] = useState([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   const [savingArchive, setSavingArchive] = useState(false);
