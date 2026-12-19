@@ -1,5 +1,6 @@
 const { ROLES } = require('../config/constants');
 const Customer = require('../models/Customer');
+const { refreshCustomerRouteKm } = require('../utils/customerRouteKm');
 const { PDF_TOKEN_SCOPE, verifyAccessToken, signPdfToken } = require('../utils/tokens');
 
 async function requireAuth(req, res, next) {
@@ -26,6 +27,15 @@ async function requireAuth(req, res, next) {
       if (!customer) return res.status(403).json({ error: 'Customer account is blocked' });
     }
     req.user = payload; // { id, role, customer, vehicle }
+    // Reload the caller's KM table from the database so every server instance computes trips from the
+    // latest upload (the in-memory copy is per process).
+    if (payload.customer) {
+      try {
+        await refreshCustomerRouteKm(payload.customer);
+      } catch (err) {
+        console.error('[rate-km] Could not reload the KM table:', err.message);
+      }
+    }
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired token' });
