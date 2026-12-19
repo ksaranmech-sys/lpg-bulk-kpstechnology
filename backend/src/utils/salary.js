@@ -5,6 +5,7 @@ const Leave = require('../models/Leave');
 const { ROLES } = require('../config/constants');
 const { formatMonth } = require('./pdfGenerator');
 const { findRouteKm, getCorporationKmDetails, getTripCorporationKm } = require('./corporationKm');
+const { routeKmTableForTrip } = require('./customerRouteKm');
 const settings = require('./settings');
 const { isDriverAssignedOn } = require('./driverAssignment');
 const { getTripClosedDate, getTripSalaryDate } = require('./tripSalaryDate');
@@ -45,7 +46,8 @@ function calculateTripBalance(trip) {
 // table. Balance is always Trip Advance - Trip Expenses from the entries this row carries - the
 // settlement.balance stored at close time is ignored since it can lag behind later edits and
 // wouldn't be correct for a row split between a driver and a temporary driver.
-function buildTripRow(trip, routeKmTable) {
+function buildTripRow(trip, globalRouteKmTable) {
+  const routeKmTable = routeKmTableForTrip(trip, globalRouteKmTable);
   const corporationKmDetails = getCorporationKmDetails(trip, routeKmTable);
   const corporationKm = getTripCorporationKm(trip, routeKmTable);
   const corporationKmSource = corporationKmDetails.value != null
@@ -335,7 +337,8 @@ function calculateSpecialTripCharges(trips, routeKmTable, lessThan200Charge = 0,
   let shortTripCount = 0;
   let specialTripCharges = 0;
   trips.forEach((trip) => {
-    const route = routeKmTable.find((row) => (
+    const tripRouteKmTable = routeKmTableForTrip(trip, routeKmTable);
+    const route = tripRouteKmTable.find((row) => (
       String(row.loadingLocation || '').trim() === String(trip.loadingLocation || '').trim() &&
       String(row.unloadingLocation || '').trim() === String(trip.unloadingLocation || '').trim()
     ));
@@ -506,7 +509,7 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
       ...getClosedTripsMonthFilter(monthStart, monthEnd),
     })
       .select(
-        'loadingLocation loadingDate unloadingLocation unloadingDate fillingOrderLocation turnDate unTurnDate closedAt status ' +
+        'loadingLocation loadingDate unloadingLocation unloadingDate fillingOrderLocation turnDate unTurnDate closedAt status customer ' +
         'dieselEntries.filledAt dieselEntries.amount dieselEntries.volumeLitres dieselEntries.paymentMethod dieselEntries.odometerKm dieselEntries.loadingPointTankFill ' +
         'settlement.balance settlement.totalKm settlement.mileageKmPerLitre settlement.totalDieselLitres ' +
         'driverAdvances loadingExpense parkingExpense turnExpense unloadingExpense rtoEntries otherExpenses manualKm tripKmOverride manualKmDivert manualKmReturn ' +

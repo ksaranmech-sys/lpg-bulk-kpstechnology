@@ -10,6 +10,7 @@ const { TRIP_STATUS, ROLES } = require('../../config/constants');
 const { removeExpiredClosedTrips } = require('../../utils/tripRetention');
 const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
 const metaRoutes = require('../../routes/metaRoutes');
+const { routeKmTableForTrip } = require('../../utils/customerRouteKm');
 const {
   getCorporationKmDetails,
   getTripCorporationKm,
@@ -236,7 +237,7 @@ async function getTrip(req, res) {
   const driver = await findCurrentDriverForVehicle(trip.vehicle._id, trip.loadingDate || trip.createdAt || new Date(), 'name temporaryDriver joiningDate');
   if (trip.status === TRIP_STATUS.CLOSED) await refreshTripSettlement(trip);
   const result = trip.toObject();
-  const routeKmTable = metaRoutes.loadRouteKmTable();
+  const routeKmTable = routeKmTableForTrip(result, metaRoutes.loadRouteKmTable());
   result.editWindowClosed = [ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN].includes(req.user?.role) &&
     !isClosedTripEditable(trip);
   result.odometerKm = trip.status === TRIP_STATUS.CLOSED && trip.settlement?.totalKm != null
@@ -357,7 +358,7 @@ async function setUnloading(req, res) {
   // Once loading + unloading location are both known, the route must be resolvable from the KM
   // table or the driver/admin must supply Manual KM Load - otherwise Driver KM would silently be wrong.
   if (trip.unloadingLocation && trip.manualKm == null) {
-    const routeKm = findRouteKm(metaRoutes.loadRouteKmTable(), trip.loadingLocation, trip.unloadingLocation);
+    const routeKm = findRouteKm(routeKmTableForTrip(trip, metaRoutes.loadRouteKmTable()), trip.loadingLocation, trip.unloadingLocation);
     if (routeKm == null) {
       return res.status(400).json({
         error: 'Please enter Manual KM Load between the loading and unloading location (Round trip).',
@@ -380,7 +381,7 @@ async function setUnloading(req, res) {
       trip.divertDate = date;
       // Use the KM-table default when available; otherwise require the manual one-way fallback.
       if (trip.manualKmDivert == null) {
-        const divertRouteKm = findRouteKm(metaRoutes.loadRouteKmTable(), trip.unloadingLocation, trip.divertUnloadingLocation);
+        const divertRouteKm = findRouteKm(routeKmTableForTrip(trip, metaRoutes.loadRouteKmTable()), trip.unloadingLocation, trip.divertUnloadingLocation);
         if (divertRouteKm == null) {
           return res.status(400).json({
             error: 'Enter Manual KM Divert when no KM-table route is available.',
@@ -445,7 +446,7 @@ async function setTurnDetails(req, res) {
         error: 'Filling Order Location is required to calculate return KM from the KM table.',
       });
     }
-    const routeKmTable = metaRoutes.loadRouteKmTable();
+    const routeKmTable = routeKmTableForTrip(trip, metaRoutes.loadRouteKmTable());
     const returnTarget = trip.unloadingLocation;
     if (trip.fillingOrderLocation && returnTarget) {
       const returnRouteKm = findRouteKm(routeKmTable, trip.fillingOrderLocation, returnTarget);

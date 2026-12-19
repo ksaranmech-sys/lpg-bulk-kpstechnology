@@ -174,7 +174,7 @@ test('requires a manual return KM when the Load Turn route has no table default'
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-test('requires a filling order location to calculate the Load Turn return KM', async () => {
+test('defaults the filling order location to the loading location and allows closing', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   api.setTurnDetails.mockClear();
   const container = document.createElement('div');
@@ -193,10 +193,14 @@ test('requires a filling order location to calculate the Load Turn return KM', a
     />
   ));
 
-  expect(container.textContent).toContain('Add filling order location before closing this trip.');
-  expect(container.querySelector('button').disabled).toBe(true);
+  const fillingInput = Array.from(container.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Filling Order Location')
+    .querySelector('input');
+  expect(fillingInput.value).toBe('Loading');
+  expect(container.querySelector('button').disabled).toBe(false);
   expect(api.setTurnDetails).not.toHaveBeenCalled();
 
   await act(async () => root.unmount());
+
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });

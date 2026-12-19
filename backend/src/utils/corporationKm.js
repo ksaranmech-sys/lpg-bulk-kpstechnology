@@ -1,3 +1,5 @@
+const { routeKmTableForTrip } = require('./customerRouteKm');
+
 function normalizeLocation(value) {
   return String(value || '')
     .trim()
@@ -14,7 +16,8 @@ function findRouteKm(routeKmTable, loadingLocation, unloadingLocation) {
   return Number.isFinite(Number(route?.km)) ? Number(route.km) : null;
 }
 
-function getCorporationKmDetails(trip, routeKmTable) {
+function getCorporationKmDetails(trip, globalRouteKmTable) {
+  const routeKmTable = routeKmTableForTrip(trip, globalRouteKmTable);
   const loadingLocation = String(trip.loadingLocation || '').trim();
   const unloadingLocation = String(trip.unloadingLocation || '').trim();
   const fillingOrderLocation = String(trip.fillingOrderLocation || '').trim();

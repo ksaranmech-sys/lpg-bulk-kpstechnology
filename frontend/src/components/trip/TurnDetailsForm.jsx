@@ -10,7 +10,8 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
   const [turnNumber, setTurnNumber] = useState(trip.turnNumber != null ? String(trip.turnNumber) : '');
   const [turnDay, setTurnDay] = useState(toDateInputValue(trip.turnDate) || '');
   const [turnTime, setTurnTime] = useState(toTimeInputValue(trip.turnDate));
-  const [fillingOrderLocation, setFillingOrderLocation] = useState(trip.fillingOrderLocation || '');
+  // Defaults to the loading location, which is the usual filling order location.
+  const [fillingOrderLocation, setFillingOrderLocation] = useState(trip.fillingOrderLocation || trip.loadingLocation || '');
   const [manualKmReturn, setManualKmReturn] = useState(
     trip.manualKmReturn != null ? String(trip.manualKmReturn) : ''
   );

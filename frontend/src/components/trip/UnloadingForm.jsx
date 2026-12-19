@@ -56,10 +56,11 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).corporation).filter(Boolean),
     ...TN_BASE_CORPORATIONS,
   ]));
-  const stateOptions = Array.from(new Set([
-    ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).state).filter(Boolean),
-    ...STATE_CODES,
-  ]));
+  const routeCorporationParts = (meta.routeKmTable || []).map((row) => ({
+    row,
+    ...splitCorporation(row.corporation),
+  }));
+  const sameText = (a, b) => normalizeLocation(a) === normalizeLocation(b);
   const savedCorporation = String(trip.unloadingCorporation || '').trim();
   const initialCorporation = (() => {
     if (savedCorporation) return savedCorporation;
@@ -75,12 +76,22 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const selectedCorporation = joinCorporation(corporationBase, corporationState);
   const corporationForRoute = selectedCorporation;
 
+  const selectedCorporationRows = routeCorporationParts.filter(({ corporation }) => (
+    !corporationBase || sameText(corporation, corporationBase)
+  ));
+  const tableStates = Array.from(new Set(selectedCorporationRows.map(({ state }) => state).filter(Boolean)));
+  // A chosen corporation limits states to those in the Rate KM table; otherwise all states are offered.
+  const stateOptions = corporationBase && tableStates.length
+    ? tableStates
+    : Array.from(new Set([...routeCorporationParts.map(({ state }) => state).filter(Boolean), ...STATE_CODES]));
+
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
-    if (!corporationForRoute) return true;
-    return (meta.routeKmTable || []).some((row) =>
-      String(row?.unloadingLocation || '').trim() === String(loc).trim() &&
-      String(row?.corporation || '').trim() === String(corporationForRoute).trim()
-    );
+    if (!corporationBase && !corporationState) return true;
+    return routeCorporationParts.some(({ row, corporation, state }) => (
+      sameText(row?.unloadingLocation, loc) &&
+      (!corporationBase || sameText(corporation, corporationBase)) &&
+      (!corporationState || sameText(state, corporationState))
+    ));
   });
 
   const tableTripKm = findRouteKm(meta.routeKmTable, trip.loadingLocation, unloadingLocation, corporationForRoute);
@@ -188,6 +199,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
             value={corporationBase}
             onChange={setCorporationBase}
             onSelect={() => {
+              setCorporationState('');
               setLoc('');
               setTripKm('');
               setTripKmEdited(false);

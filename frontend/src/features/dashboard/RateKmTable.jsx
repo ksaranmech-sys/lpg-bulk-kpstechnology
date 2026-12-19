@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 
 // Rate KM table for one customer: upload one Excel sheet, then download it or delete it to upload another.
-// The file is stored as uploaded; it is not parsed.
+// The upload is parsed and must be valid; the parsed rows then drive that customer's trip dropdowns and income.
 export default function RateKmTable({ user, customerId }) {
   const [sheet, setSheet] = useState(null);
   const [file, setFile] = useState(null);

@@ -10,6 +10,7 @@ const { Readable } = require('stream');
 const { LOADING_LOCATIONS, UNLOADING_LOCATIONS, ROLES, TRIP_STATUS } = require('../config/constants');
 const { requireRole } = require('../middleware/auth');
 const settings = require('../utils/settings');
+const { routeKmTableForCustomer, setCustomerRouteKm, clearCustomerRouteKm } = require('../utils/customerRouteKm');
 const { rules } = require('../middleware/validate');
 const { getSpreadsheetFormat, XLSX_CONTENT_TYPE, XLS_CONTENT_TYPE } = require('../utils/spreadsheet');
 const { loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
@@ -848,7 +849,8 @@ router.delete('/trip-statements/:statementId', requireRole(ROLES.SUPER_ADMIN, RO
 // Public-ish (still requires login) so both the website and mobile app pull
 // dropdown options from one place instead of hardcoding them per-client.
 router.get('/', (req, res) => {
-  const routeKmTable = loadRouteKmTable();
+  // A customer with an uploaded Rate KM table sees only that table; others see the global table.
+  const routeKmTable = routeKmTableForCustomer(req.user?.customer, loadRouteKmTable());
   const { loadingLocations, unloadingLocations } = buildLocationOptions(routeKmTable);
   const verificationSamples = settings.getVerificationSampleExcel();
   res.json({

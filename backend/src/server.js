@@ -5,12 +5,14 @@ const { removeExpiredFleetData, startRetentionScheduler } = require('./utils/tri
 const { ensureSeed } = require('./utils/seed');
 const { initSettings } = require('./utils/settings');
 const { loadAppliedRevisions } = require('./utils/rateRevisions');
+const { loadCustomerRouteKmCache } = require('./utils/customerRouteKm');
 const { startDieselPriceScheduler } = require('./utils/dieselPrices');
 
 // Runs after every successful DB (re)connect.
 async function onConnected() {
   await initSettings();
   await loadAppliedRevisions();
+  await loadCustomerRouteKmCache();
   if (config.autoSeed) await ensureSeed();
   const removed = await removeExpiredFleetData();
   if (Object.values(removed).some((count) => count > 0)) {

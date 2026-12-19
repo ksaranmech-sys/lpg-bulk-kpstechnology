@@ -7,6 +7,9 @@ const { ROLES } = require('../config/constants');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const rateRevisions = require('../utils/rateRevisions');
 const RateKmSheet = require('../models/RateKmSheet');
+const metaRoutes = require('./metaRoutes');
+const { getSpreadsheetFormat, loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
+const { setCustomerRouteKm, clearCustomerRouteKm } = require('../utils/customerRouteKm');
 
 // Rate files belong to one customer: a customer admin manages their own, a super admin names the
 // customer (query or body `customerId`).
@@ -80,17 +83,28 @@ router.get('/km-table', async (req, res) => {
 
 router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'An Excel .xls or .xlsx file is required' });
+  const format = getSpreadsheetFormat(req.file.buffer);
+  if (!format) return res.status(400).json({ error: 'Upload a valid Excel .xls or .xlsx file' });
   try {
     const customerId = customerIdFor(req);
     if (await RateKmSheet.exists({ customer: customerId })) {
       return res.status(409).json({ error: 'A Rate KM table is already uploaded. Delete it before uploading another.' });
     }
+    const workbook = await loadSpreadsheetWorkbook(req.file.buffer, format);
+    const { rows, errors } = metaRoutes.parseRouteKmWorkbook(workbook);
+    if (errors.length) {
+      return res.status(400).json({ error: `${errors.length} invalid row(s) found. Nothing was uploaded.`, errors: errors.slice(0, 20) });
+    }
+    if (!rows.length) return res.status(400).json({ error: 'No route rows found in the file. Nothing was uploaded.' });
+
     await RateKmSheet.create({
       customer: customerId,
       fileName: req.file.originalname,
       file: req.file.buffer,
+      rows,
       uploadedBy: req.user.id,
     });
+    setCustomerRouteKm(customerId, rows);
     res.json(await kmTableState(customerId));
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Failed to upload the Rate KM table' });
@@ -112,6 +126,7 @@ router.delete('/km-table', async (req, res) => {
   try {
     const customerId = customerIdFor(req);
     await RateKmSheet.deleteOne({ customer: customerId });
+    clearCustomerRouteKm(customerId);
     res.json(await kmTableState(customerId));
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message || 'Failed to delete the Rate KM table' });

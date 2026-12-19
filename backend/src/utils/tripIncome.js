@@ -16,6 +16,7 @@
 //   km >  450, other load     : weight x km x "451 Normal base"
 // The divert leg starts at the first unloading point, so it is never a Mangalore-base load.
 const { findRouteKm } = require('./corporationKm');
+const { routeKmTableForTrip } = require('./customerRouteKm');
 const rateTables = require('./rateTables');
 const dieselPrices = require('./dieselPrices');
 const {
@@ -150,7 +151,8 @@ function computeLegIncome({ leg, rateTable, month, weightTons, mangaloreBase }) 
 
 // trip: plain trip object; routeKmTable: KM table rows; getRateTable: (tableId, { customerId, now }) => table.
 // Rates come from the trip's own customer (their Rate Management uploads).
-function computeTripIncome(trip, routeKmTable, { getRateTable = rateTables.getCustomerRateTable, now } = {}) {
+function computeTripIncome(trip, globalRouteKmTable, { getRateTable = rateTables.getCustomerRateTable, now } = {}) {
+  const routeKmTable = routeKmTableForTrip(trip, globalRouteKmTable);
   const loadingLocation = clean(trip?.loadingLocation);
   const unloadingLocation = clean(trip?.unloadingLocation);
   const divertLocation = clean(trip?.divertUnloadingLocation);
