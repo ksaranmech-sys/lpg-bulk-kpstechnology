@@ -727,7 +727,8 @@ async function createTripsFromStatement(statement, user) {
       ...(row.unloadingLocation ? { unloadingLocation: row.unloadingLocation } : {}),
       ...(row.unloadingWeightTons != null ? { unloadingWeightTons: row.unloadingWeightTons } : {}),
       ...(row.unloadingDate ? { unloadingDate: row.unloadingDate } : {}),
-      ...(row.tripKm != null ? { tripKmOverride: row.tripKm } : {}),
+      // A blank or 0 statement value is not an override, so the KM table route distance applies.
+      ...(row.tripKm > 0 ? { tripKmOverride: row.tripKm } : {}),
       ...(row.returnKm != null ? { manualKmReturn: row.returnKm / 2 } : {}),
       ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
       ...(row.turnExpense != null ? { turnExpense: row.turnExpense } : {}),
@@ -750,7 +751,7 @@ async function createTripsFromStatement(statement, user) {
       if (row.unloadingLocation) unfinishedTrip.unloadingLocation = row.unloadingLocation;
       if (row.unloadingWeightTons != null) unfinishedTrip.unloadingWeightTons = row.unloadingWeightTons;
       if (row.unloadingDate) unfinishedTrip.unloadingDate = row.unloadingDate;
-      if (row.tripKm != null) unfinishedTrip.tripKmOverride = row.tripKm;
+      if (row.tripKm > 0) unfinishedTrip.tripKmOverride = row.tripKm;
       if (row.returnKm != null) unfinishedTrip.manualKmReturn = row.returnKm / 2;
       if (row.turnNumber != null) unfinishedTrip.turnNumber = row.turnNumber;
       if (row.turnExpense != null) unfinishedTrip.turnExpense = row.turnExpense;
