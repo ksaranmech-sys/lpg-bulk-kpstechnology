@@ -48,10 +48,12 @@ export default function TripDetail() {
   }, [scrollTarget]);
   const savedAndGoTo = (nextSection) => () => load().then(() => setScrollTarget(nextSection));
   const sectionRef = (key) => (el) => { sectionRefs.current[key] = el; };
-  // Location lists / KM table change rarely - fetch once per page visit, not after every save.
+  // Location lists / KM table change rarely - fetch once per trip customer, not after every save.
+  const tripCustomerId = trip?.customer?._id || trip?.customer;
   useEffect(() => {
-    api.getMeta().then((res) => setMeta(res.data));
-  }, []);
+    if (!tripCustomerId) return;
+    api.getMeta(tripCustomerId).then((res) => setMeta(res.data));
+  }, [tripCustomerId]);
 
   if (!trip) return <Layout><p>Loading...</p></Layout>;
 

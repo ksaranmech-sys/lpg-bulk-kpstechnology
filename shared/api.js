@@ -99,7 +99,7 @@ export function createEndpoints(api) {
     resetPasswordWithToken: (token, newPassword) => api.post('/auth/reset-password-with-token', { token, newPassword }),
 
     // ---- Meta ----
-    getMeta: () => api.get('/meta'),
+    getMeta: (customerId) => api.get('/meta', { params: customerId ? { customerId } : undefined }),
     updateRouteKmTable: (routeKmTable, rowId, row) =>
       api.put('/meta/route-km', rowId && row ? { rowId, row } : { routeKmTable }),
     downloadRouteKmTable: () => api.get('/meta/route-km/export', { responseType: 'blob' }),

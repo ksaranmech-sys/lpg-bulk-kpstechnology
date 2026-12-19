@@ -850,7 +850,8 @@ router.delete('/trip-statements/:statementId', requireRole(ROLES.SUPER_ADMIN, RO
 // dropdown options from one place instead of hardcoding them per-client.
 router.get('/', (req, res) => {
   // A customer with an uploaded Rate KM table sees only that table; others see the global table.
-  const routeKmTable = routeKmTableForCustomer(req.user?.customer, loadRouteKmTable());
+  // Super admins (no customer on the token) can pass customerId to get a trip's customer table.
+  const routeKmTable = routeKmTableForCustomer(req.user?.customer || req.query.customerId, loadRouteKmTable());
   const { loadingLocations, unloadingLocations } = buildLocationOptions(routeKmTable);
   const verificationSamples = settings.getVerificationSampleExcel();
   res.json({
