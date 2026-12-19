@@ -612,13 +612,17 @@ async function createTripsFromStatement(statement, user) {
       continue;
     }
 
-    // A row keeps its own trip: matched by turn number, or by loading date for trips saved before turn numbers were set.
+    // A row keeps its own trip: matched by turn number plus loading date (turn numbers repeat within a statement),
+    // or by loading date for trips saved before turn numbers were set.
     const existingTrip = await Trip.findOne({
       vehicle: vehicle._id,
       $and: [
         { $or: [{ tripStatement: statement._id }, { importedTripStatements: statement._id }] },
         row.turnNumber != null
-          ? { $or: [{ turnNumber: row.turnNumber }, { turnNumber: null, ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}) }] }
+          ? { $or: [
+            { turnNumber: row.turnNumber, ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}) },
+            { turnNumber: null, ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}) },
+          ] }
           : (row.loadingDate ? { loadingDate: row.loadingDate } : {}),
       ],
     });
