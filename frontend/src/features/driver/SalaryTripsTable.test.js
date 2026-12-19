@@ -15,6 +15,7 @@ test('formats diesel litres and amounts to exactly two decimal places', async ()
           _id: 'trip-1',
           previousTripTurnDate: '2026-11-05T00:00:00.000Z',
           turnDate: '2026-11-10T00:00:00.000Z',
+          // Load Turn Date is this trip's own turn date, not the previous trip's.
           dieselLitres: 431.01,
           dieselTotal: 42470.979999996,
           dieselEntries: [{ loadingPointTankFill: true }],
@@ -37,7 +38,7 @@ test('formats diesel litres and amounts to exactly two decimal places', async ()
   const tripCells = rows[0].querySelectorAll('td');
   expect(container.querySelector('.salary-trips-scroll')).not.toBeNull();
   expect(container.querySelector('table.salary-trips-table')).not.toBeNull();
-  expect(tripCells[1].textContent).toBe(new Date('2026-11-05T00:00:00.000Z').toLocaleDateString('en-IN'));
+  expect(tripCells[1].textContent).toBe(new Date('2026-11-10T00:00:00.000Z').toLocaleDateString('en-IN'));
   expect(tripCells[2].textContent).toBe('-');
   expect(container.querySelectorAll('thead th')[1].textContent).toBe('Load Turn Date');
   expect(container.querySelectorAll('thead th')[2].textContent).toBe('Loading Location');
