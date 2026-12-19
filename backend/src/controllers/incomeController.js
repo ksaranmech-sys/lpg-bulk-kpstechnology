@@ -3,6 +3,7 @@
 const metaRoutes = require('../routes/metaRoutes');
 const Trip = require('../models/Trip');
 const Customer = require('../models/Customer');
+const { loadCustomerRouteKmRows } = require('../utils/customerRouteKm');
 const settings = require('../utils/settings');
 const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable } = require('../utils/tripEditPolicy');
 const { loadTollChargeUploadsForCustomerMonths } = require('./tollChargeCalculationController');
@@ -24,9 +25,10 @@ async function getCustomerMonthlyIncome(req, res) {
   const monthError = validateIncomeMonth(month);
   if (monthError) return res.status(400).json({ error: monthError });
 
-  const [customer, trips] = await Promise.all([
+  const [customer, trips, customerRouteKm] = await Promise.all([
     Customer.findById(customerId).lean(),
     loadTripsForMonth(customerId, month),
+    loadCustomerRouteKmRows(customerId),
   ]);
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
   const vehicleIds = [...new Set(trips.filter((trip) => trip.turnDate).map((trip) => String(trip.vehicle?._id || '')))]
@@ -43,7 +45,8 @@ async function getCustomerMonthlyIncome(req, res) {
     tollChargesByTripId = buildTollChargesByTripId(trips, allVehicleTrips, tollUploads);
   }
   const shortageRatePerKg = settings.getShortageRates()[0]?.amountPerKg ?? null;
-  res.json(buildMonthlyIncome(trips, month, metaRoutes.loadRouteKmTable(), {
+  // The customer's uploaded Rate KM table is the master; the global table is the fallback.
+  res.json(buildMonthlyIncome(trips, month, customerRouteKm || metaRoutes.loadRouteKmTable(), {
     shortageRatePerKg,
     tollChargesByTripId,
     customer,

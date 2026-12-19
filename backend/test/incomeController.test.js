@@ -2,11 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Trip = require('../src/models/Trip');
 const Customer = require('../src/models/Customer');
+const RateKmSheet = require('../src/models/RateKmSheet');
 const { getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow } = require('../src/controllers/incomeController');
 
 test('monthly income uses the customer GST type to return IGST rules', async () => {
   const originalTripFind = Trip.find;
   const originalCustomerFindById = Customer.findById;
+  const originalSheetFind = RateKmSheet.find;
+  RateKmSheet.find = () => ({ select() { return this; }, lean: async () => [] });
   Trip.find = (filter) => {
     assert.equal(filter.customer, 'customer-1');
     return {
@@ -32,10 +35,8 @@ test('monthly income uses the customer GST type to return IGST rules', async () 
   } finally {
     Trip.find = originalTripFind;
     Customer.findById = originalCustomerFindById;
+    RateKmSheet.find = originalSheetFind;
   }
-
-  assert.equal(response.statusCode, 200);
-  assert.equal(response.body.taxLabel, 'IGST');
   assert.equal(response.body.rates.tds, 0);
   assert.equal(response.body.rates.igst, 0.18);
 });

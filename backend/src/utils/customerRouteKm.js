@@ -32,6 +32,12 @@ async function refreshCustomerRouteKm(customerId) {
   else cache.delete(key);
 }
 
+// Reads the customer's rows straight from the database; null when the customer has no uploaded table.
+async function loadCustomerRouteKmRows(customerId) {
+  const sheets = await RateKmSheet.find({ customer: customerId }).select('rows').lean();
+  return sheets.length ? sheets.flatMap((sheet) => sheet.rows || []) : null;
+}
+
 function setCustomerRouteKm(customerId, rows) {
   cache.set(idOf(customerId), rows || []);
 }
@@ -52,6 +58,7 @@ function routeKmTableForTrip(trip, fallback) {
 module.exports = {
   loadCustomerRouteKmCache,
   refreshCustomerRouteKm,
+  loadCustomerRouteKmRows,
   setCustomerRouteKm,
   clearCustomerRouteKm,
   routeKmTableForCustomer,
