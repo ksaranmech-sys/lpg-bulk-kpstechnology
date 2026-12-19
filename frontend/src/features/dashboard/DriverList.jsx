@@ -337,7 +337,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
               <div>
                 <strong style={{ fontSize: 14 }}>
                   {vehicle.vehicleNumber}, {vehicle.corporation || 'No corporation'}
-                  {vehicle.engineNumber || vehicle.chassisNumber ? ` (Engine: ${vehicle.engineNumber || '-'}, Chassis: ${vehicle.chassisNumber || '-'})` : ''}
+                  {(driver?.engineNumber || vehicle.engineNumber || driver?.chassisNumber || vehicle.chassisNumber) ? ` (Engine: ${driver?.engineNumber || vehicle.engineNumber || '-'}, Chassis: ${driver?.chassisNumber || vehicle.chassisNumber || '-'})` : ''}
                 </strong>
               </div>
               <div style={{ textAlign: 'right' }}>
