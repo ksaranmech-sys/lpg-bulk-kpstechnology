@@ -52,10 +52,11 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [isDiverted, setIsDiverted] = useState(Boolean(trip.isDiverted));
   const [divertUnloadingLocation, setDivertUnloadingLocation] = useState(trip.divertUnloadingLocation || '');
   const [divertDate, setDivertDate] = useState(trip.divertDate ? new Date(trip.divertDate).toISOString().slice(0, 10) : '');
-  const corporationOptions = Array.from(new Set([
-    ...(meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).corporation).filter(Boolean),
-    ...TN_BASE_CORPORATIONS,
-  ]));
+  // Corporations come from the Rate KM table; the built-in list is used only when there is no table.
+  const tableCorporations = Array.from(new Set(
+    (meta.routeKmTable || []).map((row) => splitCorporation(row.corporation).corporation).filter(Boolean)
+  ));
+  const corporationOptions = tableCorporations.length ? tableCorporations : TN_BASE_CORPORATIONS;
   const routeCorporationParts = (meta.routeKmTable || []).map((row) => ({
     row,
     ...splitCorporation(row.corporation),

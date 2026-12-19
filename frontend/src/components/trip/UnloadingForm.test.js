@@ -14,6 +14,39 @@ jest.mock('../../api/api', () => ({
   setUnloading: jest.fn(),
 }));
 
+test('offers only the uploaded Rate KM table corporations', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <UnloadingForm
+        tripId="trip-table-corporation"
+        trip={{ loadingLocation: 'IPPL, Chennai', unloadingWeightTons: 17.8, unloadingDate: '2026-11-05T00:00:00.000Z', isDiverted: false }}
+        meta={{ routeKmTable: [
+          { loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Trichy', corporation: 'IOC-TN', km: 383 },
+          { loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Belgaum', corporation: 'IOC-KA', km: 900 },
+        ] }}
+        routeUnloadingOptions={['Trichy', 'Belgaum']}
+        onSaved={jest.fn()}
+      />
+    );
+  });
+
+  const form = container.querySelector('form');
+  const corporationField = Array.from(form.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Corporation');
+  await act(async () => {
+    corporationField.querySelector('[aria-hidden="true"]')
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('IOC');
+  expect(container.textContent).not.toContain('BPC');
+  expect(container.textContent).not.toContain('HPC');
+  await act(async () => root.unmount());
+});
+
 test('allows saving a manually entered corporation for income fallback', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   api.setUnloading.mockClear();
