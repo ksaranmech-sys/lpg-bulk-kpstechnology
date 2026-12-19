@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { useDashboardData } from '../features/dashboard/useDashboardData';
 import { getVehicleReminderItems } from '../features/dashboard/getVehicleReminderItems';
 import useLatestTripKmByVehicle from '../features/dashboard/useLatestTripKmByVehicle';
-import RouteKmTable from '../features/dashboard/RouteKmTable';
 import VehiclesTable from '../features/customer/VehiclesTable';
 import ShortageRateForm from '../features/dashboard/ShortageRateForm';
 import DieselPriceTable from '../features/dashboard/DieselPriceTable';
@@ -63,7 +62,6 @@ export default function Dashboard() {
       {user?.role === 'super_admin' && (
         <>
           <MobileAppCard />
-          <RouteKmTable user={user} />
           <ShortageRateForm user={user} />
           <CustomerList user={user} customers={customers} setCustomers={setCustomers} />
           <DashboardDisclosure title="Vehicle Management" className="card" ariaLabel="Vehicle management" style={{ order: -2 }}>

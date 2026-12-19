@@ -1,6 +1,5 @@
 // Monthly Income endpoint: a customer's trips for one month with the applicable tax / Diesel / Amount split,
 // grouped by corporation. Admin-only (super_admin or the customer's own admin).
-const metaRoutes = require('../routes/metaRoutes');
 const Trip = require('../models/Trip');
 const Customer = require('../models/Customer');
 const { loadCustomerRouteKmRows } = require('../utils/customerRouteKm');
@@ -45,8 +44,8 @@ async function getCustomerMonthlyIncome(req, res) {
     tollChargesByTripId = buildTollChargesByTripId(trips, allVehicleTrips, tollUploads);
   }
   const shortageRatePerKg = settings.getShortageRates()[0]?.amountPerKg ?? null;
-  // The customer's uploaded Rate KM table is the master; the global table is the fallback.
-  res.json(buildMonthlyIncome(trips, month, customerRouteKm || metaRoutes.loadRouteKmTable(), {
+  // The customer's uploaded Rate KM table is the only source; customers without an upload get no route KM.
+  res.json(buildMonthlyIncome(trips, month, customerRouteKm || [], {
     shortageRatePerKg,
     tollChargesByTripId,
     customer,

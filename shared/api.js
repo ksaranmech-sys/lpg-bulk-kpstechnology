@@ -100,10 +100,6 @@ export function createEndpoints(api) {
 
     // ---- Meta ----
     getMeta: (customerId) => api.get('/meta', { params: customerId ? { customerId } : undefined }),
-    updateRouteKmTable: (routeKmTable, rowId, row) =>
-      api.put('/meta/route-km', rowId && row ? { rowId, row } : { routeKmTable }),
-    downloadRouteKmTable: () => api.get('/meta/route-km/export', { responseType: 'blob' }),
-    uploadRouteKmTable: (file) => api.post('/meta/route-km/import', buildFormData({}, file, 'file'), multipart),
     updateMobileAppUrl: (mobileAppUrl) => api.put('/meta/mobile-app-url', { mobileAppUrl }),
     updateShortageRates: (shortageRates) => api.put('/meta/shortage-rates', { shortageRates }),
     downloadVerificationSample: (sampleId) =>

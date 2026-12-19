@@ -47,15 +47,14 @@ function clearCustomerRouteKm(customerId) {
 }
 
 // A customer's trips and options use only that customer's uploaded KM table (empty when none is uploaded).
-// The fallback is used only where there is no customer (super admin views).
-function routeKmTableForCustomer(customerId, fallback) {
-  const key = idOf(customerId);
-  if (!key) return fallback;
-  return cache.get(key) || [];
+// The global KM table is used only for a trip with no customer, which never happens for saved trips.
+function routeKmTableForCustomer(customerId) {
+  return cache.get(idOf(customerId)) || [];
 }
 
 function routeKmTableForTrip(trip, fallback) {
-  return routeKmTableForCustomer(trip?.customer, fallback);
+  const key = idOf(trip?.customer);
+  return key ? routeKmTableForCustomer(key) : fallback;
 }
 
 // Same normalization as the dropdown matching in the client (case, spacing and comma spacing).

@@ -38,7 +38,6 @@ jest.mock('../components/Layout', () => {
 jest.mock('../features/dashboard/MonthlyIncomeSection', () => () => <div>Monthly income</div>);
 jest.mock('../features/dashboard/SalarySection', () => () => <div>Salary Details</div>);
 jest.mock('../features/dashboard/MobileAppCard', () => () => null);
-jest.mock('../features/dashboard/RouteKmTable', () => () => null);
 jest.mock('../features/dashboard/ShortageRateForm', () => () => null);
 jest.mock('../features/dashboard/DieselPriceTable', () => () => null);
 jest.mock('../features/dashboard/RateTables', () => () => null);

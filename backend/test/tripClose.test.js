@@ -1225,26 +1225,8 @@ test('meta route table normalizes and sorts rows by corporation and unloading lo
   assert.equal(rows[2].corporation, 'Zeta');
 });
 
-test('meta route table upload round-trips the exported sheet and rejects invalid rows', async () => {
+test('meta route table upload rejects invalid rows', () => {
   const ExcelJS = require('exceljs');
-  const rows = [
-    { loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 620 },
-    { loadingLocation: 'AEGIS', unloadingLocation: 'Belgaum', corporation: 'KPS', km: 60 },
-  ];
-  const loadBuffer = async (buffer) => {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    return workbook;
-  };
-
-  const exported = await metaRoutes.buildRouteKmWorkbook(rows);
-  const parsed = metaRoutes.parseRouteKmWorkbook(await loadBuffer(exported));
-  assert.deepEqual(parsed.errors, []);
-  assert.deepEqual(parsed.rows.map(({ loadingLocation, unloadingLocation, corporation, km }) => ({ loadingLocation, unloadingLocation, corporation, km })), [
-    { loadingLocation: 'AEGIS', unloadingLocation: 'Belgaum', corporation: 'KPS', km: 60 },
-    { loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 620 },
-  ]);
-
   const badWorkbook = new ExcelJS.Workbook();
   const sheet = badWorkbook.addWorksheet('KM Table');
   sheet.addRow(['Loading Location', 'Unloading Location', 'Corporation', 'KM']);
@@ -1255,21 +1237,6 @@ test('meta route table upload round-trips the exported sheet and rejects invalid
   assert.deepEqual(invalid.errors.map((error) => error.row), [2, 3]);
 });
 
-test('meta route table exports Corporation and State columns and reads them back as IOC-KA', async () => {
-  const ExcelJS = require('exceljs');
-  const exported = await metaRoutes.buildRouteKmWorkbook([
-    { loadingLocation: 'MRPL', unloadingLocation: 'Thimmapur', corporation: 'IOC-TS', km: 1434 },
-  ]);
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(exported);
-  assert.deepEqual(workbook.worksheets[0].getRow(1).values.slice(1, 6), ['Loading Location', 'Unloading Location', 'Corporation', 'State', 'KM']);
-  assert.deepEqual(workbook.worksheets[0].getRow(2).values.slice(1, 6), ['MRPL', 'Thimmapur', 'IOC', 'TS', 1434]);
-
-  const parsed = metaRoutes.parseRouteKmWorkbook(workbook);
-  assert.deepEqual(parsed.errors, []);
-  assert.equal(parsed.rows[0].corporation, 'IOC-TS');
-});
-
 test('meta route table upload reports a missing header row', () => {
   const ExcelJS = require('exceljs');
   const workbook = new ExcelJS.Workbook();
@@ -1277,24 +1244,6 @@ test('meta route table upload reports a missing header row', () => {
   const result = metaRoutes.parseRouteKmWorkbook(workbook);
   assert.equal(result.rows.length, 0);
   assert.equal(result.errors.length, 1);
-});
-
-test('meta route table updates a single row by id', () => {
-  const rows = [
-    { id: 'row-1', loadingLocation: 'MRPL', unloadingLocation: 'Trichy', corporation: 'KPS', km: 50 },
-  ];
-
-  const updated = metaRoutes.updateRouteKmRowById(rows, 'row-1', {
-    loadingLocation: 'MRPL',
-    unloadingLocation: 'Madurai',
-    corporation: 'KPS',
-    km: '80',
-  });
-
-  assert.equal(updated.length, 1);
-  assert.equal(updated[0].unloadingLocation, 'Madurai');
-  assert.equal(updated[0].km, 80);
-  assert.equal(updated[0].id, 'row-1');
 });
 
 test('meta route location dropdowns include both route endpoints without duplicates', () => {

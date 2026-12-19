@@ -314,19 +314,6 @@ function normalizeRouteKmTable(rows) {
   ));
 }
 
-function updateRouteKmRowById(rows, rowId, nextRow) {
-  if (!Array.isArray(rows)) throw new Error('routeKmTable must be an array');
-  const normalizedNextRow = normalizeRouteKmTable([nextRow])[0];
-  if (!normalizedNextRow) {
-    throw new Error('Route KM row is incomplete');
-  }
-
-  return rows.map((row) => {
-    const currentRowId = row?.id || `${row?.loadingLocation}-${row?.unloadingLocation}`;
-    return currentRowId === rowId ? { ...row, ...normalizedNextRow, id: row?.id || rowId } : row;
-  });
-}
-
 // Synchronous read of the cached table (loaded from Mongo at startup) - used by trip and salary code.
 function loadRouteKmTable() {
   return normalizeRouteKmTable(settings.getRouteKmTable());
@@ -344,32 +331,6 @@ const ROUTE_KM_COLUMNS = [
   { key: 'state', header: 'State', width: 10, optional: true },
   { key: 'km', header: 'KM', width: 10 },
 ];
-
-// Stored corporation is "<corporation>-<state>" (e.g. IOC-KA); split on the last dash.
-function splitStoredCorporation(value) {
-  const text = String(value || '').trim();
-  const dash = text.lastIndexOf('-');
-  if (dash <= 0) return { corporation: text, state: '' };
-  return { corporation: text.slice(0, dash).trim(), state: text.slice(dash + 1).trim() };
-}
-
-async function buildRouteKmWorkbook(rows) {
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet('KM Table');
-  worksheet.columns = ROUTE_KM_COLUMNS.map(({ key, header, width }) => ({ key, header, width }));
-  worksheet.getRow(1).font = { bold: true };
-  worksheet.addRows(rows.map((row) => {
-    const { corporation, state } = splitStoredCorporation(row.corporation);
-    return {
-      loadingLocation: row.loadingLocation,
-      unloadingLocation: row.unloadingLocation,
-      corporation,
-      state,
-      km: row.km,
-    };
-  }));
-  return workbook.xlsx.writeBuffer();
-}
 
 // Unlike parseTripNumber, this rejects text such as "abc" (returns NaN) instead of turning it into 0.
 function parseRouteKmNumber(value) {
@@ -466,7 +427,6 @@ function normalizeShortageRates(rows) {
 }
 
 router.normalizeRouteKmTable = normalizeRouteKmTable;
-router.updateRouteKmRowById = updateRouteKmRowById;
 router.loadRouteKmTable = loadRouteKmTable;
 router.persistRouteKmTable = persistRouteKmTable;
 router.buildLocationOptions = buildLocationOptions;
@@ -849,9 +809,8 @@ router.delete('/trip-statements/:statementId', requireRole(ROLES.SUPER_ADMIN, RO
 // Public-ish (still requires login) so both the website and mobile app pull
 // dropdown options from one place instead of hardcoding them per-client.
 router.get('/', (req, res) => {
-  // A customer with an uploaded Rate KM table sees only that table; others see the global table.
-  // Super admins (no customer on the token) can pass customerId to get a trip's customer table.
-  const routeKmTable = routeKmTableForCustomer(req.user?.customer || req.query.customerId, loadRouteKmTable());
+  // Only the customer's uploaded KM table is used; a super admin without a customer gets none unless customerId is passed.
+  const routeKmTable = routeKmTableForCustomer(req.user?.customer || req.query.customerId);
   const { loadingLocations, unloadingLocations } = buildLocationOptions(routeKmTable);
   const verificationSamples = settings.getVerificationSampleExcel();
   res.json({
@@ -917,50 +876,6 @@ router.delete('/verification-sample/:sampleId', requireRole(ROLES.SUPER_ADMIN), 
   res.json({ message: 'Sample Excel deleted successfully.', deletedId: req.params.sampleId });
 });
 
-router.put('/route-km', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
-  try {
-    const { rowId, row } = req.body || {};
-    if (rowId && row) {
-      const routeKmTable = await persistRouteKmTable(updateRouteKmRowById(loadRouteKmTable(), rowId, row));
-      return res.json({ routeKmTable });
-    }
-
-    const routeKmTable = await persistRouteKmTable(normalizeRouteKmTable(req.body?.routeKmTable || []));
-    res.json({ routeKmTable });
-  } catch (err) {
-    res.status(400).json({ error: err.message || 'Failed to update route km table' });
-  }
-});
-
-router.get('/route-km/export', requireRole(ROLES.SUPER_ADMIN), async (req, res) => {
-  const buffer = await buildRouteKmWorkbook(loadRouteKmTable());
-  res.setHeader('Content-Disposition', 'attachment; filename="route-km-table.xlsx"');
-  res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
-  res.send(buffer);
-});
-
-// Replaces the whole table with the uploaded sheet. Invalid files are rejected without changing anything.
-router.post('/route-km/import', requireRole(ROLES.SUPER_ADMIN), sampleUpload.single('file'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'An Excel .xls or .xlsx file is required' });
-  const format = getSpreadsheetFormat(req.file.buffer);
-  if (!format) return res.status(400).json({ error: 'Upload a valid Excel .xls or .xlsx file' });
-
-  try {
-    const workbook = await loadSpreadsheetWorkbook(req.file.buffer, format);
-    const { rows, errors } = parseRouteKmWorkbook(workbook);
-    if (errors.length) {
-      return res.status(400).json({ error: `${errors.length} invalid row(s) found. Nothing was imported.`, errors: errors.slice(0, 20) });
-    }
-    if (!rows.length) return res.status(400).json({ error: 'No route rows found in the file. Nothing was imported.' });
-
-    const routeKmTable = await persistRouteKmTable(rows);
-    res.json({ message: `${routeKmTable.length} route(s) imported.`, routeKmTable });
-  } catch (err) {
-    res.status(400).json({ error: err.message || 'Failed to import route km table' });
-  }
-});
-
-// Where the "Get the mobile app" QR code on the super admin dashboard points (APK or store link).
 router.put('/mobile-app-url', requireRole(ROLES.SUPER_ADMIN), rules.mobileAppUrl, async (req, res) => {
   const mobileAppUrl = await settings.saveMobileAppUrl(req.body.mobileAppUrl || '');
   res.json({ mobileAppUrl });
@@ -977,7 +892,6 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 
 router.parseTripWorkbookRows = parseTripWorkbookRows;
 router.isCompleteImportedTrip = isCompleteImportedTrip;
-router.buildRouteKmWorkbook = buildRouteKmWorkbook;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
 
 module.exports = router;
