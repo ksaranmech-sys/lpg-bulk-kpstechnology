@@ -36,7 +36,7 @@ export default function ComboBoxInput({ value, onChange, onSelect, options, plac
       <span
         aria-hidden="true"
         onClick={() => {
-          setOpen((current) => !current);
+          setOpen((current) => !(current && showAll));
           setShowAll(true);
         }}
         style={{

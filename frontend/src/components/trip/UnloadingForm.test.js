@@ -110,11 +110,40 @@ test('allows saving a manually entered corporation for income fallback', async (
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('shows every uploaded state when the arrow is clicked after the State input is focused', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const routeKmTable = ['AP', 'KA', 'KL', 'PY', 'TN', 'TS'].map((state, index) => ({
+    loadingLocation: 'IPPL, Chennai', unloadingLocation: `Loc ${index}`, corporation: `IOC-${state}`, km: 100 + index,
+  }));
+
+  await act(async () => {
+    root.render(
+      <UnloadingForm
+        tripId="trip-state-arrow"
+        trip={{ loadingLocation: 'IPPL, Chennai', unloadingWeightTons: 17.8, unloadingDate: '2026-11-05T00:00:00.000Z', isDiverted: false }}
+        meta={{ routeKmTable }}
+        routeUnloadingOptions={routeKmTable.map((row) => row.unloadingLocation)}
+        onSaved={jest.fn()}
+      />
+    );
+  });
+
+  const stateField = Array.from(container.querySelectorAll('form .field'))
+    .find((field) => field.querySelector('label')?.textContent === 'State');
+  await act(async () => stateField.querySelector('input').dispatchEvent(new FocusEvent('focus', { bubbles: true })));
+  await act(async () => stateField.querySelector('[aria-hidden="true"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(Array.from(stateField.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['AP', 'KA', 'KL', 'PY', 'TN', 'TS']);
+
+  await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
 test('shows a saved IOC-KL corporation as separate Corporation and State inputs', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   const root = createRoot(container);
-
   await act(async () => {
     root.render(
       <UnloadingForm
