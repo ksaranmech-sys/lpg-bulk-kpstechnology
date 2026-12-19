@@ -150,8 +150,8 @@ export function createEndpoints(api) {
     // ---- Rate KM table: per customer. One stored Excel file - download or delete once uploaded ----
     getRateKmTable: (customerId) => api.get('/rate-management/km-table', { params: { customerId } }),
     uploadRateKmTable: (file, customerId) => api.post('/rate-management/km-table/upload', buildFormData({ customerId }, file, 'file'), multipart),
-    downloadRateKmTable: (customerId) => api.get('/rate-management/km-table/download', { params: { customerId }, responseType: 'blob' }),
-    deleteRateKmTable: (customerId) => api.delete('/rate-management/km-table', { params: { customerId } }),
+    downloadRateKmTable: (sheetId, customerId) => api.get(`/rate-management/km-table/${sheetId}/download`, { params: { customerId }, responseType: 'blob' }),
+    deleteRateKmTable: (sheetId, customerId) => api.delete(`/rate-management/km-table/${sheetId}`, { params: { customerId } }),
 
     // ---- Vehicles ----
     listVehicles: (customerId) => api.get('/vehicles', { params: customerId ? { customerId } : {} }),

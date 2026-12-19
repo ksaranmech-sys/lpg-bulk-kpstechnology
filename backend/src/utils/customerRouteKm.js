@@ -9,10 +9,23 @@ function idOf(value) {
   return String(value._id || value);
 }
 
+// A customer can upload several sheets; their rows are combined into one table.
 async function loadCustomerRouteKmCache() {
   cache.clear();
+  // Older databases have a unique index on customer, which would block several sheets per customer.
+  await RateKmSheet.syncIndexes();
   const sheets = await RateKmSheet.find({}).select('customer rows').lean();
-  sheets.forEach((sheet) => cache.set(idOf(sheet.customer), sheet.rows || []));
+  sheets.forEach((sheet) => {
+    const key = idOf(sheet.customer);
+    cache.set(key, [...(cache.get(key) || []), ...(sheet.rows || [])]);
+  });
+}
+
+async function refreshCustomerRouteKm(customerId) {
+  const sheets = await RateKmSheet.find({ customer: customerId }).select('rows').lean();
+  const key = idOf(customerId);
+  if (sheets.length) cache.set(key, sheets.flatMap((sheet) => sheet.rows || []));
+  else cache.delete(key);
 }
 
 function setCustomerRouteKm(customerId, rows) {
@@ -34,6 +47,7 @@ function routeKmTableForTrip(trip, fallback) {
 
 module.exports = {
   loadCustomerRouteKmCache,
+  refreshCustomerRouteKm,
   setCustomerRouteKm,
   clearCustomerRouteKm,
   routeKmTableForCustomer,

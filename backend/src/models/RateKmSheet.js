@@ -1,10 +1,10 @@
 const mongoose = require('mongoose');
 
-// The uploaded Rate KM table Excel file of one customer. A customer keeps a single file: it can be
-// downloaded or deleted, and a new one can be uploaded only after the current one is deleted.
+// Uploaded Rate KM table Excel files. A customer can keep several files; each can be downloaded or deleted,
+// and the rows of all of them together form that customer's KM table.
 const rateKmSheetSchema = new mongoose.Schema(
   {
-    customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, unique: true },
+    customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     fileName: { type: String, required: true, maxlength: 255 },
     file: { type: Buffer, required: true, select: false },
     // Parsed from the file on upload; this customer's KM table (Corporation stored as "<corp>-<state>").

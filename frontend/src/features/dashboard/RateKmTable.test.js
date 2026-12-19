@@ -31,9 +31,12 @@ afterEach(() => {
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test('after an upload the card offers Download and Delete instead of the file input', async () => {
-  api.getRateKmTable.mockResolvedValue({ data: { sheet: null } });
-  api.uploadRateKmTable.mockResolvedValue({ data: { sheet: { fileName: 'km.xlsx', uploadedAt: '2026-12-01T00:00:00Z' } } });
+test('the upload form stays visible and each uploaded file gets Download and Delete', async () => {
+  api.getRateKmTable.mockResolvedValue({ data: { sheets: [{ id: 's1', fileName: 'old.xlsx', uploadedAt: null }] } });
+  api.uploadRateKmTable.mockResolvedValue({ data: { sheets: [
+    { id: 's1', fileName: 'old.xlsx', uploadedAt: null },
+    { id: 's2', fileName: 'km.xlsx', uploadedAt: '2026-12-01T00:00:00Z' },
+  ] } });
   const { container, root } = await mount();
   expect(container.querySelector('input[type="file"]')).not.toBeNull();
 
@@ -44,22 +47,27 @@ test('after an upload the card offers Download and Delete instead of the file in
   await act(async () => { container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
   expect(api.uploadRateKmTable).toHaveBeenCalledWith(file, 'c1');
-  expect(container.querySelector('input[type="file"]')).toBeNull();
+  expect(container.querySelector('input[type="file"]')).not.toBeNull();
+  expect(container.textContent).toContain('old.xlsx');
   expect(container.textContent).toContain('km.xlsx');
   expect(buttonByText(container, 'Download ↓')).toBeDefined();
-  expect(buttonByText(container, 'Delete')).toBeDefined();
+  expect(container.querySelectorAll('button.danger')).toHaveLength(2);
   await act(async () => root.unmount());
 });
 
-test('deleting the uploaded table returns the card to the upload form', async () => {
-  api.getRateKmTable.mockResolvedValue({ data: { sheet: { fileName: 'km.xlsx', uploadedAt: null } } });
-  api.deleteRateKmTable.mockResolvedValue({ data: { sheet: null } });
+test('deleting one uploaded file removes only that file', async () => {
+  api.getRateKmTable.mockResolvedValue({ data: { sheets: [
+    { id: 's1', fileName: 'a.xlsx', uploadedAt: null },
+    { id: 's2', fileName: 'b.xlsx', uploadedAt: null },
+  ] } });
+  api.deleteRateKmTable.mockResolvedValue({ data: { sheets: [{ id: 's2', fileName: 'b.xlsx', uploadedAt: null }] } });
   window.confirm = jest.fn(() => true);
   const { container, root } = await mount();
 
-  await act(async () => { buttonByText(container, 'Delete').click(); });
+  await act(async () => { container.querySelectorAll('button.danger')[0].click(); });
 
-  expect(api.deleteRateKmTable).toHaveBeenCalledWith('c1');
-  expect(container.querySelector('input[type="file"]')).not.toBeNull();
+  expect(api.deleteRateKmTable).toHaveBeenCalledWith('s1', 'c1');
+  expect(container.textContent).not.toContain('a.xlsx');
+  expect(container.textContent).toContain('b.xlsx');
   await act(async () => root.unmount());
 });

@@ -9,7 +9,7 @@ const rateRevisions = require('../utils/rateRevisions');
 const RateKmSheet = require('../models/RateKmSheet');
 const metaRoutes = require('./metaRoutes');
 const { getSpreadsheetFormat, loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
-const { setCustomerRouteKm, clearCustomerRouteKm } = require('../utils/customerRouteKm');
+const { refreshCustomerRouteKm } = require('../utils/customerRouteKm');
 
 // Rate files belong to one customer: a customer admin manages their own, a super admin names the
 // customer (query or body `customerId`).
@@ -66,11 +66,14 @@ router.post('/upload', rateSheetUpload.single('file'), async (req, res) => {
   }
 });
 
-// Rate KM table: one stored Excel file per customer. Upload, then Download or Delete (not parsed).
+// Rate KM table: Excel files stored per customer (not parsed for display). Several can be uploaded; each can be
+// downloaded or deleted. Their parsed rows are combined into the customer's KM table.
 // These routes sit before the /:id routes so "km-table" is not read as a revision id.
 async function kmTableState(customerId) {
-  const sheet = await RateKmSheet.findOne({ customer: customerId }).select('fileName createdAt').lean();
-  return { sheet: sheet ? { fileName: sheet.fileName, uploadedAt: sheet.createdAt } : null };
+  const sheets = await RateKmSheet.find({ customer: customerId }).sort({ createdAt: 1 }).select('fileName createdAt').lean();
+  return {
+    sheets: sheets.map((sheet) => ({ id: String(sheet._id), fileName: sheet.fileName, uploadedAt: sheet.createdAt })),
+  };
 }
 
 router.get('/km-table', async (req, res) => {
@@ -87,9 +90,6 @@ router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res)
   if (!format) return res.status(400).json({ error: 'Upload a valid Excel .xls or .xlsx file' });
   try {
     const customerId = customerIdFor(req);
-    if (await RateKmSheet.exists({ customer: customerId })) {
-      return res.status(409).json({ error: 'A Rate KM table is already uploaded. Delete it before uploading another.' });
-    }
     const workbook = await loadSpreadsheetWorkbook(req.file.buffer, format);
     const { rows, errors } = metaRoutes.parseRouteKmWorkbook(workbook);
     if (errors.length) {
@@ -104,17 +104,18 @@ router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res)
       rows,
       uploadedBy: req.user.id,
     });
-    setCustomerRouteKm(customerId, rows);
+    await refreshCustomerRouteKm(customerId);
     res.json(await kmTableState(customerId));
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Failed to upload the Rate KM table' });
   }
 });
 
-router.get('/km-table/download', async (req, res) => {
+router.get('/km-table/:sheetId/download', async (req, res) => {
   try {
-    const sheet = await RateKmSheet.findOne({ customer: customerIdFor(req) }).select('+file fileName');
-    if (!sheet) return res.status(404).json({ error: 'No Rate KM table has been uploaded' });
+    if (!mongoose.isValidObjectId(req.params.sheetId)) return res.status(404).json({ error: 'Rate KM table not found' });
+    const sheet = await RateKmSheet.findOne({ _id: req.params.sheetId, customer: customerIdFor(req) }).select('+file fileName');
+    if (!sheet) return res.status(404).json({ error: 'Rate KM table not found' });
     res.setHeader('Content-Disposition', `attachment; filename="${sheet.fileName.replace(/[\\"]/g, '_')}"`);
     res.send(sheet.file);
   } catch (err) {
@@ -122,16 +123,19 @@ router.get('/km-table/download', async (req, res) => {
   }
 });
 
-router.delete('/km-table', async (req, res) => {
+router.delete('/km-table/:sheetId', async (req, res) => {
   try {
     const customerId = customerIdFor(req);
-    await RateKmSheet.deleteOne({ customer: customerId });
-    clearCustomerRouteKm(customerId);
+    if (!mongoose.isValidObjectId(req.params.sheetId)) return res.status(404).json({ error: 'Rate KM table not found' });
+    const deleted = await RateKmSheet.deleteOne({ _id: req.params.sheetId, customer: customerId });
+    if (!deleted.deletedCount) return res.status(404).json({ error: 'Rate KM table not found' });
+    await refreshCustomerRouteKm(customerId);
     res.json(await kmTableState(customerId));
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message || 'Failed to delete the Rate KM table' });
   }
 });
+
 
 // Downloads the original Excel file of a pending or archived revision.
 router.get('/:id/download', async (req, res) => {
