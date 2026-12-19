@@ -6,7 +6,7 @@ import { joinCorporation, splitCorporation } from '../../utils/corporationState'
 const TN_BASE_CORPORATIONS = ['IOC', 'BPC', 'HPC'];
 const STATE_CODES = [
   'AP', 'AR', 'AS', 'BR', 'CG', 'CH', 'DL', 'GA', 'GJ', 'HP', 'HR', 'JH', 'KA', 'KL',
-  'LA', 'LD', 'MH', 'ML', 'MN', 'MP', 'MZ', 'NL', 'OD', 'PB', 'PY', 'RJ', 'SK', 'TN',
+  'JK', 'LA', 'LD', 'MH', 'ML', 'MN', 'MP', 'MZ', 'NL', 'OD', 'PB', 'PY', 'RJ', 'SK', 'TN',
   'TS', 'UK', 'UP', 'WB',
 ];
 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
 import RateManagement from './RateManagement';
+import RateKmTable from './RateKmTable';
 import { getRecentMonths, monthLabel, requestError } from './verificationFormat';
 
 export default function SampleRateTripManagement({ customers = [], user, onRateApplied }) {
@@ -411,6 +412,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
 
       <div className="verification-uploads">
         <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
+        <RateKmTable user={user} customerId={tripCustomerId} />
         <form onSubmit={uploadTripStatement} className="verification-card">
           <label htmlFor="trip-statement-upload" className="verification-card-title">Trip statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>

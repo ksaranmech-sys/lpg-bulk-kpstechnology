@@ -110,6 +110,7 @@ const RATE_TABLE_STATES = [
   { stateCode: 'HR', dieselState: 'Haryana' },
   { stateCode: 'HP', dieselState: 'Himachal Pradesh' },
   { stateCode: 'JH', dieselState: 'Jharkhand' },
+  { stateCode: 'JK', dieselState: 'Jammu and Kashmir' },
   { stateCode: 'MP', dieselState: 'Madhya Pradesh' },
   { stateCode: 'MH', dieselState: 'Maharashtra' },
   { stateCode: 'MN', dieselState: 'Manipur' },

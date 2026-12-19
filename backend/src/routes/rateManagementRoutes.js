@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const { ROLES } = require('../config/constants');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const rateRevisions = require('../utils/rateRevisions');
+const RateKmSheet = require('../models/RateKmSheet');
 
 // Rate files belong to one customer: a customer admin manages their own, a super admin names the
 // customer (query or body `customerId`).
@@ -59,6 +60,61 @@ router.post('/upload', rateSheetUpload.single('file'), async (req, res) => {
     res.json(await rateRevisions.getRateRevisionState(customerId));
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Failed to upload rate file', ...(err.errors ? { errors: err.errors } : {}) });
+  }
+});
+
+// Rate KM table: one stored Excel file per customer. Upload, then Download or Delete (not parsed).
+// These routes sit before the /:id routes so "km-table" is not read as a revision id.
+async function kmTableState(customerId) {
+  const sheet = await RateKmSheet.findOne({ customer: customerId }).select('fileName createdAt').lean();
+  return { sheet: sheet ? { fileName: sheet.fileName, uploadedAt: sheet.createdAt } : null };
+}
+
+router.get('/km-table', async (req, res) => {
+  try {
+    res.json(await kmTableState(customerIdFor(req)));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to load the Rate KM table' });
+  }
+});
+
+router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'An Excel .xls or .xlsx file is required' });
+  try {
+    const customerId = customerIdFor(req);
+    if (await RateKmSheet.exists({ customer: customerId })) {
+      return res.status(409).json({ error: 'A Rate KM table is already uploaded. Delete it before uploading another.' });
+    }
+    await RateKmSheet.create({
+      customer: customerId,
+      fileName: req.file.originalname,
+      file: req.file.buffer,
+      uploadedBy: req.user.id,
+    });
+    res.json(await kmTableState(customerId));
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || 'Failed to upload the Rate KM table' });
+  }
+});
+
+router.get('/km-table/download', async (req, res) => {
+  try {
+    const sheet = await RateKmSheet.findOne({ customer: customerIdFor(req) }).select('+file fileName');
+    if (!sheet) return res.status(404).json({ error: 'No Rate KM table has been uploaded' });
+    res.setHeader('Content-Disposition', `attachment; filename="${sheet.fileName.replace(/[\\"]/g, '_')}"`);
+    res.send(sheet.file);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to download the Rate KM table' });
+  }
+});
+
+router.delete('/km-table', async (req, res) => {
+  try {
+    const customerId = customerIdFor(req);
+    await RateKmSheet.deleteOne({ customer: customerId });
+    res.json(await kmTableState(customerId));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to delete the Rate KM table' });
   }
 });
 

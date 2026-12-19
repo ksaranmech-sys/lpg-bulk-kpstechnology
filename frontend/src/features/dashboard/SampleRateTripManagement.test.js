@@ -16,6 +16,7 @@ jest.mock('../../api/api', () => ({
   createTripsFromTripStatement: jest.fn(),
   getMeta: jest.fn(),
   getRateRevisions: jest.fn(),
+  getRateKmTable: jest.fn(),
   uploadRateSheet: jest.fn(),
   applyRateRevision: jest.fn(),
   deleteRateRevision: jest.fn(),
@@ -29,6 +30,7 @@ jest.mock('./DashboardDisclosure', () => {
 beforeEach(() => {
   jest.clearAllMocks();
   api.getRateRevisions.mockResolvedValue({ data: { pending: null, current: null } });
+  api.getRateKmTable.mockResolvedValue({ data: { sheet: null } });
   api.downloadVerificationSample.mockResolvedValue({
     data: new Blob(['excel'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     headers: { 'content-disposition': 'attachment; filename="verification-sample.xlsx"' },
