@@ -1,4 +1,5 @@
 import React from 'react';
+import { splitCorporation } from '../../utils/corporationState';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -108,7 +109,8 @@ export default function TripIncomeSummary({ income }) {
               <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>
                 {Number.isFinite(income.weightTons) ? `${income.weightTons} t` : 'Weight NA'}
                 {income.tonnageClass ? ` - ${income.tonnageClass}MT table` : ''}
-                {income.corporation ? ` - ${income.corporation}` : ''}
+                {income.corporation ? ` - ${splitCorporation(income.corporation).corporation}` : ''}
+                {income.corporation && splitCorporation(income.corporation).state ? ` (${splitCorporation(income.corporation).state})` : ''}
               </div>
             </td>
             <td style={{ ...right, fontWeight: 700 }}>{formatMoney(income.totalIncome)}</td>
