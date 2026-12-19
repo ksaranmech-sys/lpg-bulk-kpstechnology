@@ -39,3 +39,15 @@ test('deleting a customer Rate KM table falls back to the global table', () => {
 test('a trip without a customer uses the global table', () => {
   assert.equal(customerRouteKm.routeKmTableForTrip({}, globalTable), globalTable);
 });
+
+test('values outside an uploaded KM table are rejected, and customers without a table are not restricted', () => {
+  customerRouteKm.setCustomerRouteKm(customerA, customerTable);
+  try {
+    assert.equal(customerRouteKm.kmTableValueError(customerA, { loadingLocation: ' mysore,  top ' }), null);
+    assert.match(customerRouteKm.kmTableValueError(customerA, { loadingLocation: 'Chennai' }), /not in the uploaded KM table/);
+    assert.match(customerRouteKm.kmTableValueError(customerA, { corporation: 'BPC-KA' }), /not in the uploaded KM table/);
+    assert.equal(customerRouteKm.kmTableValueError(customerB, { loadingLocation: 'Chennai' }), null);
+  } finally {
+    customerRouteKm.clearCustomerRouteKm(customerA);
+  }
+});

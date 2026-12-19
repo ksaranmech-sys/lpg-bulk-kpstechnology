@@ -55,7 +55,32 @@ function routeKmTableForTrip(trip, fallback) {
   return routeKmTableForCustomer(trip?.customer, fallback);
 }
 
+// Same normalization as the dropdown matching in the client (case, spacing and comma spacing).
+function sameLocation(a, b) {
+  const normalize = (value) => String(value || '').trim().replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').toLocaleLowerCase();
+  return normalize(a) === normalize(b);
+}
+
+// Strict check for a customer with an uploaded KM table: loading locations must come from the table's
+// Loading Location column, unloading locations and corporations from its Unloading Location and Corporation columns.
+// Returns an error message, or null when the value is allowed or the customer has no uploaded table.
+function kmTableValueError(customerId, { loadingLocation, unloadingLocation, corporation } = {}) {
+  const rows = cache.get(idOf(customerId));
+  if (!rows) return null;
+  if (loadingLocation && !rows.some((row) => sameLocation(row.loadingLocation, loadingLocation))) {
+    return `Loading location "${loadingLocation}" is not in the uploaded KM table`;
+  }
+  if (unloadingLocation && !rows.some((row) => sameLocation(row.unloadingLocation, unloadingLocation))) {
+    return `Unloading location "${unloadingLocation}" is not in the uploaded KM table`;
+  }
+  if (corporation && !rows.some((row) => sameLocation(row.corporation, corporation))) {
+    return `Corporation "${corporation}" is not in the uploaded KM table`;
+  }
+  return null;
+}
+
 module.exports = {
+  kmTableValueError,
   loadCustomerRouteKmCache,
   refreshCustomerRouteKm,
   loadCustomerRouteKmRows,

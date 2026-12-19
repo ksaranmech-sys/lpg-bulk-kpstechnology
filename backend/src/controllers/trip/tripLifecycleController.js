@@ -10,7 +10,7 @@ const { TRIP_STATUS, ROLES } = require('../../config/constants');
 const { removeExpiredClosedTrips } = require('../../utils/tripRetention');
 const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
 const metaRoutes = require('../../routes/metaRoutes');
-const { routeKmTableForTrip } = require('../../utils/customerRouteKm');
+const { routeKmTableForTrip, kmTableValueError } = require('../../utils/customerRouteKm');
 const {
   getCorporationKmDetails,
   getTripCorporationKm,
@@ -61,6 +61,8 @@ async function createTrip(req, res) {
   if (!driver) {
     return res.status(400).json({ error: 'Driver must be assigned before starting a trip' });
   }
+  const tableError = kmTableValueError(vehicle.customer, { loadingLocation: String(loadingLocation || '').trim() || undefined });
+  if (tableError) return res.status(400).json({ error: tableError });
 
   const existingUnfinishedTrip = await Trip.findOne({
     vehicle: vehicle._id,
@@ -136,6 +138,8 @@ async function setLoadingDetails(req, res) {
   if (loadingLocation != null) {
     const value = String(loadingLocation).trim();
     if (!value) return res.status(400).json({ error: 'loadingLocation cannot be empty' });
+    const tableError = kmTableValueError(trip.customer, { loadingLocation: value });
+    if (tableError) return res.status(400).json({ error: tableError });
     trip.loadingLocation = value;
   }
   if (loadingDate != null) {
@@ -296,6 +300,12 @@ async function setUnloading(req, res) {
     divertUnloadingLocation,
     divertDate,
   } = req.body;
+  const divertTarget = isDiverted ? String(divertUnloadingLocation || '').trim() : '';
+  const tableError = kmTableValueError(trip.customer, {
+    unloadingLocation: String(unloadingLocation || '').trim() || undefined,
+    corporation: typeof unloadingCorporation === 'string' ? unloadingCorporation.trim() || undefined : undefined,
+  }) || (divertTarget ? kmTableValueError(trip.customer, { unloadingLocation: divertTarget }) : null);
+  if (tableError) return res.status(400).json({ error: tableError });
   if (unloadingLocation) trip.unloadingLocation = unloadingLocation;
   if (unloadingCorporation !== undefined) {
     if (unloadingCorporation !== null && typeof unloadingCorporation !== 'string') {
@@ -428,6 +438,11 @@ async function setTurnDetails(req, res) {
       error: `Cannot close trip: ${missingRouteFields.join(', ')} ${missingRouteFields.length === 1 ? 'is' : 'are'} required. Update the trip details and try again.`,
     });
   }
+
+  const fillingError = kmTableValueError(trip.customer, {
+    loadingLocation: String(fillingOrderLocation || '').trim() || undefined,
+  });
+  if (fillingError) return res.status(400).json({ error: fillingError.replace('Loading location', 'Filling order location') });
 
   trip.turnNumber = number;
   trip.turnDate = date;
