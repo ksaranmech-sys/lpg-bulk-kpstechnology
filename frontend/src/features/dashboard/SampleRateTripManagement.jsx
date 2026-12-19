@@ -326,9 +326,9 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
 
   return (
     <DashboardDisclosure title="Sample / Rate & Trip Management" className="card verification-tab" testId="sample-rate-trip-card">
-      <div className="verification-samples">
+      <div className="verification-uploads">
         {user?.role === 'super_admin' && (
-          <form onSubmit={uploadSample} className="verification-card">
+          <form onSubmit={uploadSample} className="verification-card verification-card--wide">
             <label htmlFor="verification-sample-file" className="verification-card-title">Upload sample Excel</label>
             <input
               id="verification-sample-file"
@@ -408,11 +408,6 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
         ) : (
           <p className="verification-empty">No custom sample Excel files have been uploaded.</p>
         )}
-      </div>
-
-      <div className="verification-uploads">
-        <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
-        <RateKmTable user={user} customerId={tripCustomerId} />
         <form onSubmit={uploadTripStatement} className="verification-card">
           <label htmlFor="trip-statement-upload" className="verification-card-title">Trip statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
@@ -508,6 +503,8 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
             </div>
           )}
         </form>
+        <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
+        <RateKmTable user={user} customerId={tripCustomerId} />
       </div>
       {sampleError && <p className="error-text" role="alert">{sampleError}</p>}
       {sampleMessage && <p role="status" style={{ color: '#257044' }}>{sampleMessage}</p>}

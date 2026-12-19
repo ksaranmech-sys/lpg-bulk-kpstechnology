@@ -302,18 +302,15 @@ tbody tr:hover { background: #f7fbfa; }
 .salary-archive-link:hover { color: #1d4ed8; }
 .salary-archive-footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 14px; margin-top: 18px; border-top: 1px solid var(--border); }
 
-/* Verification uploads: sample files on top, then Rate Management and Trip Statement Upload side by side. */
-.verification-samples,
+/* Verification uploads: one 2-column grid. Row 1 is Uploaded sample file and Trip statement; row 2 is Rate Management and Rate KM table. */
 .verification-uploads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   margin-bottom: 20px;
 }
-.verification-samples > *,
 .verification-uploads > * { min-width: 0; }
-.verification-samples > :only-child { grid-column: 1 / -1; }
-.verification-samples .verification-card { min-height: 0; }
+.verification-card--wide { grid-column: 1 / -1; }
 .verification-card {
   display: flex;
   flex-direction: column;
@@ -364,7 +361,6 @@ tbody tr:hover { background: #f7fbfa; }
 .statement-month-group > strong { color: var(--ink); }
 
 @media (max-width: 760px) {
-  .verification-samples,
   .verification-uploads { grid-template-columns: minmax(0, 1fr); }
   .statement-row { grid-template-columns: minmax(0, 1fr); }
 }
