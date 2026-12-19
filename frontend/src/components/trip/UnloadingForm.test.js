@@ -173,6 +173,43 @@ test('shows a saved IOC-KL corporation as separate Corporation and State inputs'
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
+test('uses the KM table route when the saved Trip KM override is 0', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <UnloadingForm
+        tripId="trip-1"
+        trip={{
+          loadingLocation: 'MRPL,Mangalore',
+          unloadingLocation: 'Shimoga',
+          unloadingWeightTons: 18,
+          unloadingDate: '2026-12-07T00:00:00.000Z',
+          corpKm: 0,
+          tripKmOverride: 0,
+          isDiverted: false,
+        }}
+        meta={{
+          routeKmTable: [{
+            loadingLocation: 'MRPL,Mangalore',
+            unloadingLocation: 'Shimoga',
+            corporation: 'IOC-KA',
+            km: 640,
+          }],
+        }}
+        routeUnloadingOptions={['Shimoga']}
+        onSaved={jest.fn()}
+      />
+    );
+  });
+
+  const tripKmField = Array.from(container.querySelectorAll('.field'))
+    .find((field) => field.querySelector('label')?.textContent === 'Trip KM (Two Way)');
+  expect(tripKmField.querySelector('input').value).toBe('640');
+});
+
 test('shows the default route KM, lets it be edited, and saves the salary override', async () => {
   window.IS_REACT_ACT_ENVIRONMENT = true;
   api.setUnloading.mockResolvedValue({});

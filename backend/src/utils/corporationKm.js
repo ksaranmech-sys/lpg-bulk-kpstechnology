@@ -23,7 +23,7 @@ function getCorporationKmDetails(trip, globalRouteKmTable) {
   const fillingOrderLocation = String(trip.fillingOrderLocation || '').trim();
   const divertUnloadingLocation = String(trip.divertUnloadingLocation || '').trim();
   const tripKmOverride = trip.tripKmOverride == null ? NaN : Number(trip.tripKmOverride);
-  const hasTripKmOverride = Number.isFinite(tripKmOverride) && tripKmOverride >= 0;
+  const hasTripKmOverride = Number.isFinite(tripKmOverride) && tripKmOverride > 0;
   // Trip KM overrides are round-trip values; manual KM values are one-way fallbacks used only
   // when their specific route leg has no KM-table entry.
   // Number(null) is 0, not NaN, so check for null/undefined explicitly before coercing.

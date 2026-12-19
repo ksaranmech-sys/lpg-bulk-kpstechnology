@@ -34,7 +34,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const [unloadingWeightTons, setWeightTons] = useState(trip.unloadingWeightTons != null ? String(trip.unloadingWeightTons) : '');
   const [unloadingDate, setDate] = useState(trip.unloadingDate ? new Date(trip.unloadingDate).toISOString().slice(0, 10) : '');
   const [tripKm, setTripKm] = useState(
-    (trip.tripKmOverride ?? trip.corpKm)?.toString() || ''
+    ((trip.tripKmOverride || null) ?? trip.corpKm)?.toString() || ''
   );
   const [tripKmEdited, setTripKmEdited] = useState(false);
   const [manualKm, setManualKm] = useState(trip.manualKm != null ? String(trip.manualKm) : '');
@@ -103,7 +103,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
   const tripKmInputVisible = Boolean(String(unloadingLocation || '').trim());
 
   useEffect(() => {
-    if (!tripKmEdited && trip.tripKmOverride == null && defaultTripKm != null) {
+    if (!tripKmEdited && !trip.tripKmOverride && defaultTripKm != null) {
       setTripKm(String(defaultTripKm));
     }
   }, [defaultTripKm, trip.tripKmOverride, tripKmEdited]);
@@ -122,7 +122,7 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     setLoc(nextLocation);
     setTripKmEdited(false);
     if (String(nextLocation || '').trim() === String(trip.unloadingLocation || '').trim()) {
-      const savedTripKm = trip.tripKmOverride
+      const savedTripKm = (trip.tripKmOverride || null)
         ?? findRouteKm(meta.routeKmTable, trip.loadingLocation, nextLocation, corporationForRoute)
         ?? trip.corpKm;
       setTripKm(savedTripKm == null ? '' : String(savedTripKm));

@@ -3,7 +3,7 @@ import React from 'react';
 export default function UnloadingDetailsSummary({ trip, onEdit }) {
   const chip = { background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 14 };
   const corporation = trip.unloadingCorporation || trip.tripIncome?.corporation;
-  const displayedTripKm = trip.tripKmOverride ?? trip.corpKm;
+  const displayedTripKm = (trip.tripKmOverride || null) ?? trip.corpKm;
   return (
     <div className="card">
       <h3 className="section-title">Unloading Details</h3>

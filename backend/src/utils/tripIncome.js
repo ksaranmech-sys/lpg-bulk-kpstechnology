@@ -106,7 +106,7 @@ function selectRateTableConfig(corporation, tonnageClass) {
 function uploadedTripKm(value) {
   if (value == null || value === '') return null;
   const km = Number(value);
-  return Number.isFinite(km) && km >= 0 ? km : null;
+  return Number.isFinite(km) && km > 0 ? km : null;
 }
 
 // Round-trip KM for one leg: KM table value, else manual one-way x 2.

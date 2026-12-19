@@ -473,7 +473,7 @@ async function setTurnDetails(req, res) {
         const reusedRouteKm = sameAsUnloading
           ? 0
           : reusesLoadLeg
-          ? trip.tripKmOverride ?? loadRouteKm ?? (trip.manualKm != null ? Number(trip.manualKm) * 2 : null)
+          ? (trip.tripKmOverride || null) ?? loadRouteKm ?? (trip.manualKm != null ? Number(trip.manualKm) * 2 : null)
           : null;
         if (reusedRouteKm == null) {
           return res.status(400).json({
