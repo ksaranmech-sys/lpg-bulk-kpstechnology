@@ -80,10 +80,12 @@ export default function UnloadingForm({ tripId, meta, trip, routeUnloadingOption
     !corporationBase || sameText(corporation, corporationBase)
   ));
   const tableStates = Array.from(new Set(selectedCorporationRows.map(({ state }) => state).filter(Boolean)));
-  // A chosen corporation limits states to those in the Rate KM table; otherwise all states are offered.
+  // States come only from the Rate KM table when it has any; a chosen corporation narrows them further.
+  // All state codes are offered only when the table has no states.
+  const tableStateOptions = Array.from(new Set(routeCorporationParts.map(({ state }) => state).filter(Boolean)));
   const stateOptions = corporationBase && tableStates.length
     ? tableStates
-    : Array.from(new Set([...routeCorporationParts.map(({ state }) => state).filter(Boolean), ...STATE_CODES]));
+    : tableStateOptions.length ? tableStateOptions : STATE_CODES;
 
   const filteredUnloadingOptions = (routeUnloadingOptions || []).filter((loc) => {
     if (!corporationBase && !corporationState) return true;
