@@ -60,6 +60,24 @@ function sameNames(first, second) {
   return first.length === second.length && first.every((name, index) => name === second[index]);
 }
 
+// Names left over after pairing each name with an equal first word in the other list.
+function unmatchedTollNames(names, otherNames) {
+  const counts = new Map();
+  otherNames.forEach((name) => {
+    const key = tollFirstName(name);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  return names.filter((name) => {
+    const key = tollFirstName(name);
+    const count = counts.get(key) || 0;
+    if (count > 0) {
+      counts.set(key, count - 1);
+      return false;
+    }
+    return true;
+  });
+}
+
 function tollStatusForRow(row, tollRoutes) {
   const routeKey = normalizeRouteText([row.loading, row.unloading, row.fillingOrderLocation].join(' → '));
   const matchingRoutes = tollRoutes.filter((route) => normalizeRouteText(route.route) === routeKey);
@@ -67,13 +85,15 @@ function tollStatusForRow(row, tollRoutes) {
   const tripNames = sortedTollNames(row.tollNames);
   const namesMatch = matchingRoutes.some((route) => sameNames(tripNames, sortedTollNames(route.tollNames)));
   if (namesMatch) return TOLL_STATUS.green;
-  const routeNames = matchingRoutes[0].tollNames || [];
+  const statementNames = (row.tollNames || []).filter(Boolean);
+  const routeOnlyNames = unmatchedTollNames(matchingRoutes[0].tollNames || [], statementNames);
+  const statementOnlyNames = unmatchedTollNames(statementNames, matchingRoutes[0].tollNames || []);
   return {
     ...TOLL_STATUS.red,
     title: [
       'Verification mismatch',
-      `Route toll names: ${routeNames.join(', ') || 'None'}`,
-      `Statement toll names: ${(row.tollNames || []).filter(Boolean).join(', ') || 'None'}`,
+      `Route toll names: ${routeOnlyNames.join(', ') || 'None'}`,
+      `Statement toll names: ${statementOnlyNames.join(', ') || 'None'}`,
     ].join('\n'),
   };
 }
