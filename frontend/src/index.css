@@ -347,8 +347,8 @@ tbody tr:hover { background: #f7fbfa; }
 .toll-calculation-table td:nth-child(6) { width: 8%; text-align: center; }
 .toll-route-part { white-space: nowrap; }
 .toll-route-arrow { color: var(--muted); }
-.toll-calculation-table { font-size: 12.5px; }
-.toll-calculation-table th { font-size: 10.5px; }
+.toll-calculation-table { font-size: 20px; }
+.toll-calculation-table th { font-size: 16px; }
 
 .verification-card {
   display: flex;
