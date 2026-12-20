@@ -94,12 +94,12 @@ export default function VehicleExpensesSection({
 
   return (
     <div className={`${hideHeading ? '' : 'card'} customer-admin-vehicle-expenses`} style={hideHeading ? undefined : { marginTop: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        {!hideHeading && <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Expenses</h3>}
-        <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {!hideHeading && <h3 className="section-title" style={{ margin: 0 }}>Vehicle Expenses</h3>}
+          <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
           <div className="field" style={{ marginBottom: 0 }}>
             <label htmlFor="vehicle-expense-year">Year</label>
             <select
@@ -126,10 +126,10 @@ export default function VehicleExpensesSection({
               </button>
             ))}
           </div>
+          <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
+            Download PDF
+          </button>
         </div>
-        <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
-          Download PDF
-        </button>
       </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (
