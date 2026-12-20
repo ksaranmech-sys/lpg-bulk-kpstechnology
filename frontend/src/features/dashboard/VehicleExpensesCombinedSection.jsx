@@ -17,9 +17,7 @@ export default function VehicleExpensesCombinedSection({
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
-      vehicles.some((vehicle) => String(vehicle._id) === String(currentId))
-        ? currentId
-        : String(vehicles[0]?._id || '')
+      vehicles.some((vehicle) => String(vehicle._id) === String(currentId)) ? currentId : ''
     ));
   }, [vehicles]);
 
@@ -82,13 +80,16 @@ export default function VehicleExpensesCombinedSection({
               onChange={setSelectedVehicleId}
             />
           </div>
-          <VehicleExpenseManagementSection
-            vehicles={vehicles}
-            customerId={customerId}
-            selectedVehicleId={selectedVehicleId}
-            hideVehicleSelector
-            hideHeading
-          />
+          {selectedVehicleId && (
+            <VehicleExpenseManagementSection
+              vehicles={vehicles}
+              customerId={customerId}
+              selectedVehicleId={selectedVehicleId}
+              onSelectedVehicleId={setSelectedVehicleId}
+              hideVehicleSelector
+              hideHeading
+            />
+          )}
         </DashboardDisclosure>
       )}
     </DashboardDisclosure>

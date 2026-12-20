@@ -43,7 +43,8 @@ test('uses one selector for the expense summary and expense manager', async () =
   expect(managementSection.open).toBe(true);
   expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
   expect(container.textContent).toContain('Expense summary');
-  expect(container.textContent).toContain('Expense manager for KA01AB1234');
+  expect(container.querySelector('#combined-expense-vehicle').value).toBe('');
+  expect(container.textContent).not.toContain('Expense manager for');
 
   const vehicleInput = container.querySelector('#combined-expense-vehicle');
   await act(async () => vehicleInput.focus());
