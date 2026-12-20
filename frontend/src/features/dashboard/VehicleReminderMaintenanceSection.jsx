@@ -101,6 +101,7 @@ export default function VehicleReminderMaintenanceSection({
   if (vehicles.length === 0) return null;
 
   return (
+    <>
     <DashboardDisclosure
       title="Vehicle Reminders & Maintenance"
       className="card"
@@ -133,9 +134,6 @@ export default function VehicleReminderMaintenanceSection({
           disabled={controlsDisabled}
         />
         <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
-        <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
-          <WarrantyReport vehicles={vehicles} />
-        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -158,9 +156,6 @@ export default function VehicleReminderMaintenanceSection({
           hideVehicleSelector
           hideHeading
         />
-        <SectionReport id="report-reminder" title={reportTitle('reminder', 'Reminder / Expiry Dates')}>
-          <ReminderReport vehicles={vehicles} />
-        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -177,9 +172,6 @@ export default function VehicleReminderMaintenanceSection({
         />
         {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
         <VehicleMonthlyTripKm vehicleId={selectedVehicleId} year={year} selectedMonth={periodFor('trip-km')} />
-        <SectionReport id="report-trip-km" title={reportTitle('trip-km', 'Monthly Trip KM')}>
-          <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
-        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -204,9 +196,6 @@ export default function VehicleReminderMaintenanceSection({
           hideHeading
           hideWarrantyAndTyres
         />
-        <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
-          <MaintenanceReport vehicles={vehicles} />
-        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -222,10 +211,26 @@ export default function VehicleReminderMaintenanceSection({
           disabled={controlsDisabled}
         />
         <VehicleTyreDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
-        <SectionReport id="report-tyre" title={reportTitle('tyre', 'Tyre Details')}>
-          <TyreReport vehicles={vehicles} />
-        </SectionReport>
       </DashboardDisclosure>
     </DashboardDisclosure>
+    {/* Reports sit outside the disclosures: closed <details> would hide them from the print. */}
+    <div>
+      <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
+        <WarrantyReport vehicles={vehicles} />
+      </SectionReport>
+      <SectionReport id="report-reminder" title={reportTitle('reminder', 'Reminder / Expiry Dates')}>
+        <ReminderReport vehicles={vehicles} />
+      </SectionReport>
+      <SectionReport id="report-trip-km" title={reportTitle('trip-km', 'Monthly Trip KM')}>
+        <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
+      </SectionReport>
+      <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
+        <MaintenanceReport vehicles={vehicles} />
+      </SectionReport>
+      <SectionReport id="report-tyre" title={reportTitle('tyre', 'Tyre Details')}>
+        <TyreReport vehicles={vehicles} />
+      </SectionReport>
+    </div>
+    </>
   );
 }
