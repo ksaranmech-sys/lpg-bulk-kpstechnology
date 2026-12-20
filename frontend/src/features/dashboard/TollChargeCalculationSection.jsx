@@ -30,7 +30,7 @@ function tollRecordsFromUploads(uploads) {
   });
 }
 
-export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month }) {
+export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month, sideUpload = null }) {
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
   const [selectedUploadId, setSelectedUploadId] = useState('');
@@ -295,8 +295,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         Calculations include all saved statements for this month and the previous month. Toll rows are matched by vehicle number;
         rows without a vehicle number stay assigned to the vehicle selected at upload. No driver or trip records are changed.
       </p>
-      <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
-        <div className="field" style={{ minWidth: 260 }}>
+      <div className="toll-upload-pair">
+      <form onSubmit={handleUpload} className="verification-card toll-statement-card">
+        <div className="field">
           <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
           <input
             id="toll-charge-file"
@@ -329,6 +330,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           {busy ? 'Uploading...' : 'Upload Statement'}
         </button>
       </form>
+      {sideUpload}
+      </div>
 
       {error && <p className="error-text" role="alert">{error}</p>}
       {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
