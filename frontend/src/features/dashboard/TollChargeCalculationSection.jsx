@@ -17,7 +17,7 @@ const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
 const TOLL_STATUS = {
   grey: { key: 'grey', label: 'No data to verify', title: 'No matching route in the toll route upload' },
   green: { key: 'green', label: 'Verified data is correct', title: 'Route and toll names match' },
-  red: { key: 'red', label: 'Verification mismatch', title: 'Route found, but toll names do not match' },
+  red: { key: 'red', label: 'Verification mismatch' },
 };
 
 function errorMessage(error, fallback = 'Failed to calculate toll charges from this document.') {
@@ -90,11 +90,8 @@ function tollStatusForRow(row, tollRoutes) {
   const statementOnlyNames = unmatchedTollNames(statementNames, matchingRoutes[0].tollNames || []);
   return {
     ...TOLL_STATUS.red,
-    title: [
-      'Verification mismatch',
-      `Route toll names: ${routeOnlyNames.join(', ') || 'None'}`,
-      `Statement toll names: ${statementOnlyNames.join(', ') || 'None'}`,
-    ].join('\n'),
+    routeOnlyNames,
+    statementOnlyNames,
   };
 }
 
@@ -511,12 +508,33 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                           {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
                         </td>
                         <td data-label="Toll status">
-                          <span
-                            className={`toll-status-dot toll-status-${status.key}`}
-                            role="img"
-                            aria-label={`Toll status: ${status.label}`}
-                            title={status.title}
-                          />
+                          {status.key === 'red' ? (
+                            <span className="toll-status-wrap" tabIndex={0}>
+                              <span
+                                className="toll-status-dot toll-status-red"
+                                role="img"
+                                aria-label={`Toll status: ${status.label}`}
+                              />
+                              <span className="toll-status-tooltip" role="tooltip">
+                                <strong>Verification mismatch</strong>
+                                <span className="toll-tooltip-line">
+                                  Route toll names:{' '}
+                                  <span className="toll-tooltip-route">{status.routeOnlyNames.join(', ') || 'None'}</span>
+                                </span>
+                                <span className="toll-tooltip-line">
+                                  Statement toll names:{' '}
+                                  <span className="toll-tooltip-statement">{status.statementOnlyNames.join(', ') || 'None'}</span>
+                                </span>
+                              </span>
+                            </span>
+                          ) : (
+                            <span
+                              className={`toll-status-dot toll-status-${status.key}`}
+                              role="img"
+                              aria-label={`Toll status: ${status.label}`}
+                              title={status.title}
+                            />
+                          )}
                         </td>
                       </tr>
                     );

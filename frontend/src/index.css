@@ -333,6 +333,39 @@ tbody tr:hover { background: #f7fbfa; }
 .toll-status-grey { background: #9e9e9e; }
 .toll-status-green { background: #2e7d32; }
 .toll-status-red { background: #c62828; }
+.toll-status-wrap {
+  position: relative;
+  display: inline-block;
+  outline: none;
+}
+.toll-status-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  min-width: 260px;
+  max-width: 420px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  color: #1f2933;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+.toll-status-wrap:hover .toll-status-tooltip,
+.toll-status-wrap:focus .toll-status-tooltip,
+.toll-status-wrap:focus-within .toll-status-tooltip { display: block; }
+.toll-status-tooltip strong { display: block; margin-bottom: 4px; }
+.toll-tooltip-line { display: block; }
+.toll-tooltip-route { color: #2e7d32; font-weight: 600; }
+.toll-tooltip-statement { color: #c62828; font-weight: 600; }
 .toll-calculation-table th:nth-child(1),
 .toll-calculation-table td:nth-child(1) { width: 6%; }
 .toll-calculation-table th:nth-child(2),
