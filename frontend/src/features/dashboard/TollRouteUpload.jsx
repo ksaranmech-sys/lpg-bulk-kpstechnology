@@ -1,0 +1,149 @@
+import React, { useEffect, useState } from 'react';
+import * as api from '../../api/api';
+
+const errorFallback = 'Failed to load toll route files.';
+
+function errorMessage(error, fallback = 'Failed to update toll route files.') {
+  return error.response?.data?.error
+    || (error.name !== 'AxiosError' && error.message)
+    || fallback;
+}
+
+// Customer-level toll route files: upload several PDF/Excel/CSV files, then download or delete each one.
+// Files are stored only; they are not parsed or matched to trips.
+export default function TollRouteUpload({ customerId }) {
+  const [files, setFiles] = useState([]);
+  const [file, setFile] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!customerId) return undefined;
+    let active = true;
+    setFiles([]);
+    setError('');
+    setNotice('');
+    setLoading(true);
+    api.listTollRouteFiles({ customerId })
+      .then((response) => { if (active) setFiles(response.data.files || []); })
+      .catch((requestError) => { if (active) setError(errorMessage(requestError, errorFallback)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [customerId]);
+
+  function resetMessages() {
+    setError('');
+    setNotice('');
+  }
+
+  async function uploadFile(event) {
+    event.preventDefault();
+    if (!file) return;
+    resetMessages();
+    setBusy(true);
+    try {
+      const response = await api.createTollRouteFile({ customerId }, file);
+      setFiles((current) => [response.data.file, ...current.filter((entry) => entry._id !== response.data.file._id)]);
+      setFile(null);
+      setFileInputKey((key) => key + 1);
+      setNotice('Toll route file uploaded.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Failed to upload toll route file.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadFile(item) {
+    resetMessages();
+    setBusy(true);
+    try {
+      const response = await api.downloadTollRouteFile(item._id);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = item.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Failed to download toll route file.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteFile(item) {
+    if (!window.confirm(`Delete "${item.originalName}"? This cannot be undone.`)) return;
+    resetMessages();
+    setBusy(true);
+    try {
+      await api.deleteTollRouteFile(item._id);
+      setFiles((current) => current.filter((entry) => entry._id !== item._id));
+      setNotice('Toll route file deleted.');
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Failed to delete toll route file.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!customerId) {
+    return (
+      <div className="verification-card">
+        <span className="verification-card-title">Toll route</span>
+        <p className="verification-empty">Select a customer&apos;s vehicle to manage its toll route files.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`verification-card${files.length ? ' verification-card--success' : ''}`}>
+      <form onSubmit={uploadFile}>
+        <label htmlFor="toll-route-upload" className="verification-card-title">Toll route</label>
+        <input
+          key={fileInputKey}
+          id="toll-route-upload"
+          type="file"
+          className="verification-file-input"
+          accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+          onChange={(event) => {
+            setFile(event.target.files?.[0] || null);
+            resetMessages();
+          }}
+        />
+        <div className="verification-card-actions">
+          <button type="submit" className="btn btn-primary" disabled={!file || busy}>
+            {busy && file ? 'Uploading...' : 'Upload'}
+          </button>
+        </div>
+      </form>
+      {loading && <p>Loading toll route files...</p>}
+      {!loading && files.length === 0 && (
+        <p className="verification-empty">No toll route file has been uploaded for this customer yet.</p>
+      )}
+      {files.map((item) => (
+        <div key={item._id} className="verification-list-block">
+          <span>
+            Uploaded file: <strong>{item.originalName}</strong>
+            {item.createdAt && <> on {new Date(item.createdAt).toLocaleDateString('en-IN')}</>}
+          </span>
+          <div className="verification-card-actions">
+            <button type="button" className="btn btn-primary" onClick={() => downloadFile(item)} disabled={busy}>
+              Download ↓
+            </button>
+            <button type="button" className="btn danger" onClick={() => deleteFile(item)} disabled={busy}>
+              Delete
+            </button>
+          </div>
+        </div>
+      ))}
+      {notice && <p role="status" className="verification-status-success">{notice}</p>}
+      {error && <p role="alert" className="error-text">{error}</p>}
+    </div>
+  );
+}

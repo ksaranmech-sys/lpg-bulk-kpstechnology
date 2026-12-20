@@ -4,6 +4,7 @@ import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DieselVerificationSection from './DieselVerificationSection';
 import AdvanceVerificationSection from './AdvanceVerificationSection';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
+import TollRouteUpload from './TollRouteUpload';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getDashboardSelectionStorageKey } from './verificationStorage';
 import { getCustomerId, getRecentMonths, monthLabel, requestError } from './verificationFormat';
@@ -263,6 +264,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         selectedVehicleId={selectedVehicleId}
         month={month}
       />
+      <TollRouteUpload customerId={customerId} />
     </DashboardDisclosure>
   );
 }

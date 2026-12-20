@@ -269,6 +269,14 @@ export function createEndpoints(api) {
       api.get(`/toll-charge-calculations/${verificationId}/file`, { responseType: 'blob' }),
     deleteTollChargeUpload: (verificationId) => api.delete(`/toll-charge-calculations/${verificationId}`),
 
+    // ---- Customer-level toll route files (stored only) ----
+    listTollRouteFiles: (params) => api.get('/toll-routes', { params }),
+    createTollRouteFile: (data, file) =>
+      api.post('/toll-routes', buildFormData(data, file, 'file'), multipart),
+    downloadTollRouteFile: (fileId) =>
+      api.get(`/toll-routes/${fileId}/file`, { responseType: 'blob' }),
+    deleteTollRouteFile: (fileId) => api.delete(`/toll-routes/${fileId}`),
+
     // Monthly PDFs are stored as private, customer-scoped verification archives.
     listVerificationArchives: (params) => api.get('/verification-archives', { params }),
     generateVerificationArchive: (data) =>

@@ -88,6 +88,7 @@ export const {
   listAdvanceVerifications, createAdvanceVerification, downloadAdvanceVerificationFile,
   deleteAdvanceVerification,
   listTollChargeUploads, createTollChargeUpload, downloadTollChargeUploadFile, deleteTollChargeUpload,
+  listTollRouteFiles, createTollRouteFile, downloadTollRouteFile, deleteTollRouteFile,
   listVerificationArchives, generateVerificationArchive, downloadVerificationArchiveFile,
 } = client;
 

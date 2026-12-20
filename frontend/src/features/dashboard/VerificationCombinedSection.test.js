@@ -25,6 +25,7 @@ jest.mock('../../api/api', () => ({
   listDieselVerifications: jest.fn(),
   listAdvanceVerifications: jest.fn(),
   listTollChargeUploads: jest.fn(),
+  listTollRouteFiles: jest.fn(),
   getMeta: jest.fn(),
   getRateRevisions: jest.fn(),
   uploadRateSheet: jest.fn(),
@@ -119,6 +120,7 @@ beforeEach(() => {
   api.listDieselVerifications.mockResolvedValue({ data: { uploads: [] } });
   api.listAdvanceVerifications.mockResolvedValue({ data: { uploads: [] } });
   api.listTollChargeUploads.mockResolvedValue({ data: { uploads: [] } });
+  api.listTollRouteFiles.mockResolvedValue({ data: { files: [] } });
 });
 
 test('restores the selected vehicle and offers the current month and the three latest completed months', async () => {
