@@ -475,7 +475,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           ) : rows.length === 0 ? (
             <p>No trips with a Load Turn timestamp in {month}.</p>
           ) : (
-            <div className="verification-comparison-scroll">
+            <div className="verification-comparison-scroll toll-scroll">
               <table className="verification-comparison-table toll-calculation-table">
                 <thead>
                   <tr>
