@@ -418,10 +418,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 <thead>
                   <tr>
                     <th>S.No</th>
-                    <th>Loading</th>
-                    <th>Unloading</th>
+                    <th>Route (Loading → Unloading → Filling Order)</th>
                     <th>Unloading Date</th>
-                    <th>Filling Order Location</th>
                     <th>Load Turn Date &amp; Time</th>
                     <th>Toll Calculation (Document)</th>
                     <th>Toll status</th>
@@ -430,13 +428,14 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 <tbody>
                   {rows.map((row, index) => {
                     const status = TOLL_STATUS.grey;
+                    const route = [row.loading, row.unloading, row.fillingOrderLocation]
+                      .map((location) => location || '—')
+                      .join(' → ');
                     return (
                       <tr key={row.id}>
                         <td data-label="S.No">{index + 1}</td>
-                        <td data-label="Loading">{row.loading || '—'}</td>
-                        <td data-label="Unloading">{row.unloading || '—'}</td>
+                        <td data-label="Route">{route}</td>
                         <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
-                        <td data-label="Filling Order Location">{row.fillingOrderLocation || '—'}</td>
                         <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
                         <td data-label="Toll Calculation (Document)">
                           {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
@@ -455,7 +454,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 </tbody>
                 <tfoot>
                   <tr style={{ fontWeight: 700 }}>
-                    <td colSpan={6}>Total</td>
+                    <td colSpan={4}>Total</td>
                     <td data-label="Toll Calculation (Document)">
                       {tollTotal == null ? '—' : tollAmountFormatter.format(tollTotal)}
                     </td>

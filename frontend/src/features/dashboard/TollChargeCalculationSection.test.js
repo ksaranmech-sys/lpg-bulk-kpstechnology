@@ -138,19 +138,18 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     .map((header) => header.textContent);
   expect(headers).toEqual([
     'S.No',
-    'Loading',
-    'Unloading',
+    'Route (Loading → Unloading → Filling Order)',
     'Unloading Date',
-    'Filling Order Location',
     'Load Turn Date & Time',
     'Toll Calculation (Document)',
     'Toll status',
   ]);
   const row = container.querySelector('.toll-calculation-table tbody tr');
   expect(row.cells[0].textContent).toBe('1');
-  expect(row.cells[3].textContent).toBe('12/11/2026');
-  expect(row.cells[5].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
-  expect(row.cells[6].textContent).toBe('₹180.75');
+  expect(row.cells[1].textContent).toBe('Mangalore → Mysore → —');
+  expect(row.cells[2].textContent).toBe('12/11/2026');
+  expect(row.cells[3].textContent).toBe(formatDateTime('2026-11-14T12:00:00.000Z'));
+  expect(row.cells[4].textContent).toBe('₹180.75');
   expect(container.querySelectorAll('.toll-calculation-table tbody tr')).toHaveLength(1);
   expect(container.textContent).not.toContain('₹100.00');
 
@@ -228,7 +227,7 @@ test('calculates toll charges from every saved statement for the selected month'
     await Promise.resolve();
   });
 
-  expect(container.querySelector('.toll-calculation-table tbody tr').cells[6].textContent)
+  expect(container.querySelector('.toll-calculation-table tbody tr').cells[4].textContent)
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
@@ -306,13 +305,13 @@ test('includes every trip whose IST Load Turn date is in the selected month', as
   expect(api.listTollChargeUploads).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' });
   const rows = container.querySelectorAll('.toll-calculation-table tbody tr');
   expect(rows).toHaveLength(2);
-  expect(rows[0].cells[3].textContent).toBe('30/11/2026');
-  expect(rows[0].cells[5].textContent).toBe(formatDateTime(loadTurnDate));
-  expect(rows[0].cells[5].textContent).toContain('01/12/2026');
-  expect(rows[0].cells[6].textContent).toBe('₹75.00');
-  expect(rows[1].cells[6].textContent).toBe('₹90.00');
-  expect(rows[0].cells[7].querySelector('.toll-status-grey')).not.toBeNull();
-  expect(rows[1].cells[7].querySelector('.toll-status-grey')).not.toBeNull();
+  expect(rows[0].cells[2].textContent).toBe('30/11/2026');
+  expect(rows[0].cells[3].textContent).toBe(formatDateTime(loadTurnDate));
+  expect(rows[0].cells[3].textContent).toContain('01/12/2026');
+  expect(rows[0].cells[4].textContent).toBe('₹75.00');
+  expect(rows[1].cells[4].textContent).toBe('₹90.00');
+  expect(rows[0].cells[5].querySelector('.toll-status-grey')).not.toBeNull();
+  expect(rows[1].cells[5].querySelector('.toll-status-grey')).not.toBeNull();
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
@@ -466,7 +465,7 @@ test('refreshes trip Load Turn timestamps before calculating saved tolls', async
   });
 
   expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('.toll-calculation-table tbody tr').cells[6].textContent)
+  expect(container.querySelector('.toll-calculation-table tbody tr').cells[4].textContent)
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
