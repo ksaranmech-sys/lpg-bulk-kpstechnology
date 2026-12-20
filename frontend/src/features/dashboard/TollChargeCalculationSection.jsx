@@ -428,13 +428,18 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 <tbody>
                   {rows.map((row, index) => {
                     const status = TOLL_STATUS.grey;
-                    const route = [row.loading, row.unloading, row.fillingOrderLocation]
-                      .map((location) => location || '—')
-                      .join(' → ');
+                    const route = [row.loading, row.unloading, row.fillingOrderLocation];
                     return (
                       <tr key={row.id}>
                         <td data-label="S.No">{index + 1}</td>
-                        <td data-label="Route">{route}</td>
+                        <td data-label="Route" className="toll-route-cell">
+                          {route.map((location, position) => (
+                            <React.Fragment key={position}>
+                              {position > 0 && <span className="toll-route-arrow" aria-hidden="true"> → </span>}
+                              <span className="toll-route-part">{location || '—'}</span>
+                            </React.Fragment>
+                          ))}
+                        </td>
                         <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
                         <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
                         <td data-label="Toll Calculation (Document)">
