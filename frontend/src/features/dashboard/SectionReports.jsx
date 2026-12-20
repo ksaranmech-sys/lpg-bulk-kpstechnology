@@ -1,6 +1,10 @@
 import React from 'react';
-import { formatMonthLabel } from '@kps/shared';
+import { daysUntil, formatMonthLabel } from '@kps/shared';
 import { ALL_PERIODS } from './SectionReport';
+import { getMaintenanceReminderAlerts } from './maintenanceReminderAlerts';
+
+// Reminders due within 30 days (or overdue) and maintenance that is due or overdue print in red.
+const DUE_ROW_STYLE = { color: '#c62828', fontWeight: 700 };
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString('en-IN') : '-';
@@ -63,7 +67,7 @@ export function ReminderReport({ vehicles }) {
             </thead>
             <tbody>
               {reminders.map(([key, reminder]) => (
-                <tr key={key}>
+                <tr key={key} style={daysUntil(reminder.expiryDate) < 30 ? DUE_ROW_STYLE : undefined}>
                   <td>{reminder.label || key}</td>
                   <td>{formatDate(reminder.expiryDate)}</td>
                 </tr>
@@ -76,7 +80,8 @@ export function ReminderReport({ vehicles }) {
   });
 }
 
-export function MaintenanceReport({ vehicles }) {
+export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {} }) {
+  const alertKeys = new Set(getMaintenanceReminderAlerts(vehicles, latestTripKmByVehicle).map((alert) => alert.key));
   return vehicles.map((vehicle) => (
     <section key={String(vehicle._id)} className="kps-section-report-vehicle">
       <VehicleHeading vehicle={vehicle} />
@@ -86,14 +91,18 @@ export function MaintenanceReport({ vehicles }) {
             <tr><th>Component</th><th>Starting Odometer (km)</th><th>Expected (km)</th><th>Reminder (km)</th></tr>
           </thead>
           <tbody>
-            {vehicle.maintenanceComponents.map((component, index) => (
-              <tr key={`${component.name}-${index}`}>
-                <td>{component.name || '-'}</td>
-                <td>{formatNumber(component.startingOdometerKm)}</td>
-                <td>{formatNumber(component.expectedKm)}</td>
-                <td>{formatNumber(component.reminderKm)}</td>
-              </tr>
-            ))}
+            {vehicle.maintenanceComponents.map((component, index) => {
+              const base = `${vehicle._id}-${component.name}`;
+              const isDue = alertKeys.has(base) || alertKeys.has(`${base}-trip`);
+              return (
+                <tr key={`${component.name}-${index}`} style={isDue ? DUE_ROW_STYLE : undefined}>
+                  <td>{component.name || '-'}</td>
+                  <td>{formatNumber(component.startingOdometerKm)}</td>
+                  <td>{formatNumber(component.expectedKm)}</td>
+                  <td>{formatNumber(component.reminderKm)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

@@ -9,6 +9,7 @@ const REPORT_CSS = `.kps-section-report { display: none; }`;
 
 const PRINT_CSS = `
 @page { size: A4; margin: 12mm; }
+ * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }
 h2 { margin: 0 0 12px; font-size: 18px; }
 h3 { margin: 0 0 4px; font-size: 15px; }

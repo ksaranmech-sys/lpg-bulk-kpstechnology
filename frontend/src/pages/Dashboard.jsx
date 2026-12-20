@@ -176,6 +176,7 @@ export default function Dashboard() {
             vehicles={vehicles}
             loading={loading}
             setVehicles={setVehicles}
+            latestTripKmByVehicle={latestTripKmByVehicle}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
             )))}

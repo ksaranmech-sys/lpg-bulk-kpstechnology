@@ -28,6 +28,7 @@ export default function VehicleReminderMaintenanceSection({
   loading,
   setVehicles,
   onVehicleUpdated,
+  latestTripKmByVehicle = {},
 }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [periods, setPeriods] = useState({});
@@ -225,7 +226,7 @@ export default function VehicleReminderMaintenanceSection({
         <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
       </SectionReport>
       <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
-        <MaintenanceReport vehicles={vehicles} />
+        <MaintenanceReport vehicles={vehicles} latestTripKmByVehicle={latestTripKmByVehicle} />
       </SectionReport>
       <SectionReport id="report-tyre" title={reportTitle('tyre', 'Tyre Details')}>
         <TyreReport vehicles={vehicles} />
