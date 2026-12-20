@@ -36,18 +36,17 @@ async function selectMonthTab(container, index) {
   await act(async () => tab.click());
 }
 
-test('shows all vehicles, with year and month controls above the vehicle selector', async () => {
+test('shows all vehicles below the year and month controls', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = await renderSection(container);
 
   const yearSelect = container.querySelector('#vehicle-expense-year');
-  const vehicleInput = container.querySelector('#vehicle-expense-vehicle');
-  expect(yearSelect.compareDocumentPosition(vehicleInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(vehicleInput.compareDocumentPosition(container.querySelector('.vehicle-expenses-report')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(container.textContent).toContain('KA01AB1234');
-  expect(container.textContent).toContain('KA02CD5678');
+  const report = container.querySelector('.vehicle-expenses-report');
+  expect(yearSelect.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(report.textContent).toContain('KA01AB1234');
+  expect(report.textContent).toContain('KA02CD5678');
 
   await act(async () => root.unmount());
   container.remove();

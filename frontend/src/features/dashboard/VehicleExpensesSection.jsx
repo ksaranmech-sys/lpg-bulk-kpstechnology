@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { formatMonthLabel, monthKey } from '@kps/shared';
-import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 
 function formatRs(value) {
   return `Rs ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -45,22 +44,15 @@ function summarizeExpenses(expenses, vehicleId, year, month) {
   return { rows, total: rows.reduce((sum, row) => sum + row.total, 0) };
 }
 
-// One row per expense month for the selected vehicle, filterable by year and month.
+// One row per expense month for each vehicle, filterable by year and month.
 export default function VehicleExpensesSection({
   vehicles,
   driverUsers = [],
   expenses,
   loading,
   error,
-  selectedVehicleId: controlledVehicleId,
-  onSelectedVehicleId,
   hideHeading = false,
 }) {
-  const [internalVehicleId, setInternalVehicleId] = useState('');
-  const selectedVehicleId = controlledVehicleId ?? internalVehicleId;
-  const vehicleId = selectedVehicleId && vehicles.some((vehicle) => String(vehicle._id) === selectedVehicleId)
-    ? selectedVehicleId
-    : String(vehicles[0]?._id || '');
   function driverNameFor(entry) {
     const driverUser = driverUsers.find((user) => String(user.vehicle) === String(entry._id));
     return driverUser?.displayName || driverUser?.name || driverUser?.username || entry.driverName || 'Unassigned';
@@ -138,19 +130,6 @@ export default function VehicleExpensesSection({
         <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
           Download PDF
         </button>
-      </div>
-      <div className="field" style={{ maxWidth: 420, marginBottom: 12 }}>
-        {vehicles.length > 0 && (
-          <>
-            <label htmlFor="vehicle-expense-vehicle">Vehicle Number</label>
-            <SearchableVehicleSelect
-              id="vehicle-expense-vehicle"
-              vehicles={vehicles}
-              value={vehicleId}
-              onChange={(id) => (onSelectedVehicleId ? onSelectedVehicleId(id) : setInternalVehicleId(id))}
-            />
-          </>
-        )}
       </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (

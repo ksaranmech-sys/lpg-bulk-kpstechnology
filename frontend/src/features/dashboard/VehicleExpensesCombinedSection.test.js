@@ -2,20 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VehicleExpensesCombinedSection from './VehicleExpensesCombinedSection';
 
-jest.mock('./VehicleExpensesSection', () => {
-  const SearchableVehicleSelect = require('../../components/SearchableVehicleSelect').default;
-  return ({ vehicles, selectedVehicleId, onSelectedVehicleId }) => (
-    <div>
-      <SearchableVehicleSelect
-        id="combined-expense-vehicle"
-        vehicles={vehicles}
-        value={selectedVehicleId}
-        onChange={onSelectedVehicleId}
-      />
-      Expense summary for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}
-    </div>
-  );
-});
+jest.mock('./VehicleExpensesSection', () => () => <div>Expense summary</div>);
 
 jest.mock('./VehicleExpenseManagementSection', () => ({ vehicles, selectedVehicleId }) => (
   <div>Expense manager for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
@@ -55,7 +42,7 @@ test('uses one selector for the expense summary and expense manager', async () =
   expect(expensesSection.open).toBe(true);
   expect(managementSection.open).toBe(true);
   expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
-  expect(container.textContent).toContain('Expense summary for KA01AB1234');
+  expect(container.textContent).toContain('Expense summary');
   expect(container.textContent).toContain('Expense manager for KA01AB1234');
 
   const vehicleInput = container.querySelector('#combined-expense-vehicle');
@@ -71,7 +58,6 @@ test('uses one selector for the expense summary and expense manager', async () =
       .click();
   });
 
-  expect(container.textContent).toContain('Expense summary for KA02CD5678');
   expect(container.textContent).toContain('Expense manager for KA02CD5678');
 
   await act(async () => root.unmount());

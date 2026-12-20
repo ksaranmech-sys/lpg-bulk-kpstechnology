@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import VehicleExpensesSection from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -61,8 +62,6 @@ export default function VehicleExpensesCombinedSection({
         expenses={expenses}
         loading={false}
         error={error}
-        selectedVehicleId={selectedVehicleId}
-        onSelectedVehicleId={setSelectedVehicleId}
         hideHeading
       />
 
@@ -74,11 +73,19 @@ export default function VehicleExpensesCombinedSection({
           defaultOpen
           style={{ marginTop: 24 }}
         >
+          <div className="field" style={{ maxWidth: 420 }}>
+            <label htmlFor="combined-expense-vehicle">Vehicle Number</label>
+            <SearchableVehicleSelect
+              id="combined-expense-vehicle"
+              vehicles={vehicles}
+              value={selectedVehicleId}
+              onChange={setSelectedVehicleId}
+            />
+          </div>
           <VehicleExpenseManagementSection
             vehicles={vehicles}
             customerId={customerId}
             selectedVehicleId={selectedVehicleId}
-            onSelectedVehicleId={setSelectedVehicleId}
             hideVehicleSelector
             hideHeading
           />
