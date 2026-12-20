@@ -259,12 +259,14 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         />
       </DashboardDisclosure>
 
-      <TollChargeCalculationSection
-        vehicles={vehicles}
-        selectedVehicleId={selectedVehicleId}
-        month={month}
-      />
-      <TollRouteUpload customerId={customerId} />
+      <div className="toll-calculation-row">
+        <TollChargeCalculationSection
+          vehicles={vehicles}
+          selectedVehicleId={selectedVehicleId}
+          month={month}
+        />
+        <TollRouteUpload customerId={customerId} />
+      </div>
     </DashboardDisclosure>
   );
 }

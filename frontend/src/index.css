@@ -311,6 +311,18 @@ tbody tr:hover { background: #f7fbfa; }
 }
 .verification-uploads > * { min-width: 0; }
 .verification-card--wide { grid-column: 1 / -1; }
+/* Toll charge calculation on the left; Toll route card on the right, stacked on narrow screens. */
+.toll-calculation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 24px;
+  align-items: start;
+}
+.toll-calculation-row > * { min-width: 0; }
+@media (max-width: 1100px) {
+  .toll-calculation-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 .verification-card {
   display: flex;
   flex-direction: column;
