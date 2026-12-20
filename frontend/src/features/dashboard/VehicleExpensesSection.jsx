@@ -119,7 +119,7 @@ export default function VehicleExpensesSection({
       <div
         role="tablist"
         aria-label="Expense month"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))', gap: 6, marginBottom: 16 }}
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(13, minmax(64px, 1fr))', gap: 6, marginBottom: 16, overflowX: 'auto' }}
       >
         {[ALL_MONTHS, ...MONTHS].map((key) => (
           <button
@@ -129,9 +129,9 @@ export default function VehicleExpensesSection({
             aria-selected={selectedMonth === key}
             className={`btn ${selectedMonth === key ? '' : 'secondary'}`}
             onClick={() => setSelectedMonth(key)}
-            style={{ padding: '6px 8px', fontSize: 13, width: '100%' }}
+            style={{ padding: '6px 4px', fontSize: 13, width: '100%', whiteSpace: 'nowrap' }}
           >
-            {key === ALL_MONTHS ? 'All months' : shortMonthLabel(selectedYear, key)}
+            {key === ALL_MONTHS ? 'All' : shortMonthLabel(selectedYear, key)}
           </button>
         ))}
       </div>
