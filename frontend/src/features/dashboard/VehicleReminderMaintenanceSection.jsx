@@ -6,6 +6,22 @@ import VehicleMonthlyTripKm from './VehicleMonthlyTripKm';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
+import * as api from '../../api/api';
+import { buildMonthlyTripKmRows } from './monthlyTripKm';
+import {
+  ALL_PERIODS,
+  SectionPeriodControls,
+  SectionReport,
+  periodLabelFor,
+  printSectionReport,
+} from './SectionReport';
+import {
+  MaintenanceReport,
+  ReminderReport,
+  TripKmReport,
+  TyreReport,
+  WarrantyReport,
+} from './SectionReports';
 
 export default function VehicleReminderMaintenanceSection({
   vehicles,
@@ -14,6 +30,11 @@ export default function VehicleReminderMaintenanceSection({
   onVehicleUpdated,
 }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [periods, setPeriods] = useState({});
+  const [printTarget, setPrintTarget] = useState(null);
+  const [tripRowsByVehicle, setTripRowsByVehicle] = useState([]);
+  const [tripKmError, setTripKmError] = useState('');
+  const year = String(new Date().getFullYear());
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
@@ -23,7 +44,49 @@ export default function VehicleReminderMaintenanceSection({
     ));
   }, [vehicles]);
 
+  // Runs after the report for the clicked section has rendered with its data.
+  useEffect(() => {
+    if (!printTarget) return;
+    printSectionReport(printTarget.id, printTarget.title);
+    setPrintTarget(null);
+  }, [printTarget]);
+
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(selectedVehicleId));
+
+  function periodFor(sectionId) {
+    return periods[sectionId] || ALL_PERIODS;
+  }
+
+  function setPeriodFor(sectionId) {
+    return (month) => setPeriods((current) => ({ ...current, [sectionId]: month }));
+  }
+
+  function reportTitle(sectionId, title) {
+    return `${title} - ${periodLabelFor(year, periodFor(sectionId))}`;
+  }
+
+  function downloadSection(sectionId, title) {
+    setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
+  }
+
+  // Monthly Trip KM is the only dated section, so its PDF loads trips for every vehicle first.
+  async function downloadTripKm() {
+    setTripKmError('');
+    try {
+      const rows = await Promise.all(vehicles.map((vehicle) => (
+        api.listTripsForVehicle(vehicle._id).then((res) => ({
+          vehicle,
+          rows: buildMonthlyTripKmRows(res.data.trips || []),
+        }))
+      )));
+      setTripRowsByVehicle(rows);
+      downloadSection('trip-km', 'Monthly Trip KM');
+    } catch (err) {
+      setTripKmError(err.response?.data?.error || 'Failed to load trip KM for the PDF.');
+    }
+  }
+
+  const controlsDisabled = vehicles.length === 0;
 
   if (loading) return (
     <DashboardDisclosure
@@ -62,7 +125,17 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
+        <SectionPeriodControls
+          year={year}
+          selectedMonth={periodFor('warranty')}
+          onMonthChange={setPeriodFor('warranty')}
+          onDownload={() => downloadSection('warranty', 'Warranty Details')}
+          disabled={controlsDisabled}
+        />
         <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
+        <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
+          <WarrantyReport vehicles={vehicles} />
+        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -70,6 +143,13 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
+        <SectionPeriodControls
+          year={year}
+          selectedMonth={periodFor('reminder')}
+          onMonthChange={setPeriodFor('reminder')}
+          onDownload={() => downloadSection('reminder', 'Reminder / Expiry Dates')}
+          disabled={controlsDisabled}
+        />
         <VehicleReminderEditor
           vehicles={vehicles}
           setVehicles={setVehicles}
@@ -78,6 +158,9 @@ export default function VehicleReminderMaintenanceSection({
           hideVehicleSelector
           hideHeading
         />
+        <SectionReport id="report-reminder" title={reportTitle('reminder', 'Reminder / Expiry Dates')}>
+          <ReminderReport vehicles={vehicles} />
+        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -85,7 +168,18 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <VehicleMonthlyTripKm vehicleId={selectedVehicleId} />
+        <SectionPeriodControls
+          year={year}
+          selectedMonth={periodFor('trip-km')}
+          onMonthChange={setPeriodFor('trip-km')}
+          onDownload={downloadTripKm}
+          disabled={controlsDisabled}
+        />
+        {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
+        <VehicleMonthlyTripKm vehicleId={selectedVehicleId} year={year} selectedMonth={periodFor('trip-km')} />
+        <SectionReport id="report-trip-km" title={reportTitle('trip-km', 'Monthly Trip KM')}>
+          <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
+        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -93,6 +187,13 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
+        <SectionPeriodControls
+          year={year}
+          selectedMonth={periodFor('maintenance')}
+          onMonthChange={setPeriodFor('maintenance')}
+          onDownload={() => downloadSection('maintenance', 'Vehicle Maintenance')}
+          disabled={controlsDisabled}
+        />
         <VehicleMaintenanceSection
           vehicles={vehicles}
           loading={loading}
@@ -103,6 +204,9 @@ export default function VehicleReminderMaintenanceSection({
           hideHeading
           hideWarrantyAndTyres
         />
+        <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
+          <MaintenanceReport vehicles={vehicles} />
+        </SectionReport>
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -110,7 +214,17 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
+        <SectionPeriodControls
+          year={year}
+          selectedMonth={periodFor('tyre')}
+          onMonthChange={setPeriodFor('tyre')}
+          onDownload={() => downloadSection('tyre', 'Tyre Details')}
+          disabled={controlsDisabled}
+        />
         <VehicleTyreDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
+        <SectionReport id="report-tyre" title={reportTitle('tyre', 'Tyre Details')}>
+          <TyreReport vehicles={vehicles} />
+        </SectionReport>
       </DashboardDisclosure>
     </DashboardDisclosure>
   );

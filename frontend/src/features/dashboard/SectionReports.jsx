@@ -1,0 +1,162 @@
+import React from 'react';
+import { formatMonthLabel } from '@kps/shared';
+import { ALL_PERIODS } from './SectionReport';
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString('en-IN') : '-';
+}
+
+function formatNumber(value) {
+  return value == null || value === '' ? '-' : Number(value).toLocaleString('en-IN');
+}
+
+function VehicleHeading({ vehicle }) {
+  return <h3 style={{ margin: '0 0 6px' }}>{vehicle.vehicleNumber}</h3>;
+}
+
+function EmptyLine() {
+  return <p style={{ margin: '0 0 12px', color: '#666' }}>No details recorded.</p>;
+}
+
+export function filterTripRowsByPeriod(rows, year, month) {
+  return rows.filter((row) => (
+    row.monthKey.startsWith(`${year}-`) && (month === ALL_PERIODS || row.monthKey === `${year}-${month}`)
+  ));
+}
+
+export function WarrantyReport({ vehicles }) {
+  return vehicles.map((vehicle) => (
+    <section key={String(vehicle._id)} className="kps-section-report-vehicle">
+      <VehicleHeading vehicle={vehicle} />
+      {(vehicle.warrantyDetails || []).length === 0 ? <EmptyLine /> : (
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Installation Date</th><th>Warranty Period</th><th>Odometer Reading</th></tr>
+          </thead>
+          <tbody>
+            {vehicle.warrantyDetails.map((detail, index) => (
+              <tr key={`${detail.name}-${index}`}>
+                <td>{detail.name || '-'}</td>
+                <td>{formatDate(detail.installationDate)}</td>
+                <td>{detail.warrantyPeriod || '-'}</td>
+                <td>{formatNumber(detail.odometerReading)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  ));
+}
+
+export function ReminderReport({ vehicles }) {
+  return vehicles.map((vehicle) => {
+    const reminders = Object.entries(vehicle.documentReminders || {})
+      .filter(([, reminder]) => reminder?.expiryDate);
+    return (
+      <section key={String(vehicle._id)} className="kps-section-report-vehicle">
+        <VehicleHeading vehicle={vehicle} />
+        {reminders.length === 0 ? <EmptyLine /> : (
+          <table>
+            <thead>
+              <tr><th>Document</th><th>Expiry Date</th></tr>
+            </thead>
+            <tbody>
+              {reminders.map(([key, reminder]) => (
+                <tr key={key}>
+                  <td>{reminder.label || key}</td>
+                  <td>{formatDate(reminder.expiryDate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  });
+}
+
+export function MaintenanceReport({ vehicles }) {
+  return vehicles.map((vehicle) => (
+    <section key={String(vehicle._id)} className="kps-section-report-vehicle">
+      <VehicleHeading vehicle={vehicle} />
+      {(vehicle.maintenanceComponents || []).length === 0 ? <EmptyLine /> : (
+        <table>
+          <thead>
+            <tr><th>Component</th><th>Starting Odometer (km)</th><th>Expected (km)</th><th>Reminder (km)</th></tr>
+          </thead>
+          <tbody>
+            {vehicle.maintenanceComponents.map((component, index) => (
+              <tr key={`${component.name}-${index}`}>
+                <td>{component.name || '-'}</td>
+                <td>{formatNumber(component.startingOdometerKm)}</td>
+                <td>{formatNumber(component.expectedKm)}</td>
+                <td>{formatNumber(component.reminderKm)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  ));
+}
+
+export function TyreReport({ vehicles }) {
+  return vehicles.map((vehicle) => {
+    const tyres = [...(vehicle.tyres || [])]
+      .filter((tyre) => tyre.tyreNumber || tyre.tyreNumber2)
+      .sort((a, b) => Number(a.position) - Number(b.position));
+    return (
+      <section key={String(vehicle._id)} className="kps-section-report-vehicle">
+        <VehicleHeading vehicle={vehicle} />
+        {tyres.length === 0 ? <EmptyLine /> : (
+          <table>
+            <thead>
+              <tr><th>Position</th><th>Tyre Number</th><th>Second Tyre Number</th><th>Installed Odometer (km)</th><th>Expected Mileage (km)</th></tr>
+            </thead>
+            <tbody>
+              {tyres.map((tyre) => (
+                <tr key={tyre.position}>
+                  <td>{tyre.position}</td>
+                  <td>{tyre.tyreNumber || '-'}</td>
+                  <td>{tyre.tyreNumber2 || '-'}</td>
+                  <td>{formatNumber(tyre.installedOdometerKm ?? tyre.odometerKm)}</td>
+                  <td>{formatNumber(tyre.expectedMileageKm)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  });
+}
+
+// tripRowsByVehicle: [{ vehicle, rows }] where rows are buildMonthlyTripKmRows output.
+export function TripKmReport({ tripRowsByVehicle, year, selectedMonth }) {
+  return tripRowsByVehicle.map(({ vehicle, rows }) => {
+    const filtered = filterTripRowsByPeriod(rows, year, selectedMonth);
+    return (
+      <section key={String(vehicle._id)} className="kps-section-report-vehicle">
+        <VehicleHeading vehicle={vehicle} />
+        {filtered.length === 0 ? <EmptyLine /> : (
+          <table>
+            <thead>
+              <tr><th>Month</th><th>Trips</th><th>Monthly Trip KM</th><th>Cumulative Trip KM</th></tr>
+            </thead>
+            <tbody>
+              {[...filtered].reverse().map((row) => (
+                <tr key={row.monthKey}>
+                  <td>{formatMonthLabel(row.monthKey)}</td>
+                  <td>{row.tripCount}</td>
+                  <td>{Math.round(row.km)} km</td>
+                  <td>{Math.round(row.cumulativeKm)} km</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  });
+}

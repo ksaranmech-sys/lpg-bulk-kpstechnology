@@ -83,3 +83,27 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
+
+test('every section has a period selector and a Download PDF button', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <VehicleReminderMaintenanceSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }]}
+        loading={false}
+        setVehicles={() => {}}
+        onVehicleUpdated={() => {}}
+      />
+    );
+  });
+
+  const downloads = Array.from(container.querySelectorAll('button')).filter((button) => button.textContent === 'Download PDF');
+  expect(downloads).toHaveLength(5);
+  expect(container.querySelectorAll('[role="tablist"]')).toHaveLength(5);
+
+  await act(async () => root.unmount());
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});

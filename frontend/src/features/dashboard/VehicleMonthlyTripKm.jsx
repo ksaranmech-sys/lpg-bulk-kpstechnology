@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
+import { filterTripRowsByPeriod } from './SectionReports';
 
-export default function VehicleMonthlyTripKm({ vehicleId }) {
+export default function VehicleMonthlyTripKm({ vehicleId, year, selectedMonth }) {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +36,8 @@ export default function VehicleMonthlyTripKm({ vehicleId }) {
   if (loading) return <p>Loading trip KM...</p>;
   if (error) return <p className="error-text" role="alert">{error}</p>;
 
-  const rows = buildMonthlyTripKmRows(trips);
+  const rows = filterTripRowsByPeriod(buildMonthlyTripKmRows(trips), year, selectedMonth);
+  if (rows.length === 0) return <p>No trips recorded for this period.</p>;
   return (
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
