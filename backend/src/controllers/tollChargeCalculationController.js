@@ -14,7 +14,7 @@ const {
 
 const CSV_CONTENT_TYPE = 'text/csv';
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-const TOLL_RECORDS_PARSER_VERSION = 6;
+const TOLL_RECORDS_PARSER_VERSION = 7;
 
 function getFileFormat(file) {
   const extension = path.extname(file.originalname).toLowerCase();
@@ -59,6 +59,7 @@ function storedTollRecords(records) {
     date: record.date,
     amount: Number((Math.round(record.amount * 100) / 100).toFixed(2)),
     ...(record.vehicleNumber ? { vehicleNumber: record.vehicleNumber } : {}),
+    ...(record.tollRouteName ? { tollRouteName: record.tollRouteName } : {}),
   }));
 }
 

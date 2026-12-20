@@ -151,8 +151,10 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
     let vehicleColumn = 0;
     let driverMobileColumn = 0;
     let narrationColumn = 0;
+    let tollRouteColumn = 0;
     worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
       const header = normalizeHeader(getCellValue(cell));
+      if (includeTollHeaders && header === 'tollroute') tollRouteColumn = columnNumber;
       if ([
         'date',
         'settlementdate',
@@ -242,6 +244,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         vehicleColumn,
         driverMobileColumn,
         narrationColumn,
+        tollRouteColumn,
       };
     }
   }
@@ -308,6 +311,9 @@ function parseWorksheetRecords(
     const rowText = narration == null ? '' : String(narration);
     // Bank statements list every debit; only rows whose narration is an advance are kept.
     if (header.narrationColumn && !/\badvance\b/i.test(rowText)) continue;
+    const tollRouteName = header.tollRouteColumn
+      ? String(getCellValue(row.getCell(header.tollRouteColumn)) ?? '').trim()
+      : '';
     const rowVehicleNumber = (header.vehicleColumn
       ? getVehicleIdentifier(
         getCellValue(row.getCell(header.vehicleColumn)),
@@ -339,6 +345,7 @@ function parseWorksheetRecords(
         }
         : {}),
       ...(driverMobileNumber ? { driverMobileNumber } : {}),
+      ...(tollRouteName ? { tollRouteName } : {}),
     });
   }
   return { foundHeaders: true, records };

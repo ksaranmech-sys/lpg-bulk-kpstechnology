@@ -12,6 +12,13 @@ const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
 });
 
+// Grey = no data to verify yet, Green = verified correct, Red = verification mismatch.
+const TOLL_STATUS = {
+  grey: { key: 'grey', label: 'No data to verify' },
+  green: { key: 'green', label: 'Verified correct' },
+  red: { key: 'red', label: 'Verification mismatch', title: 'Mismatch toll name' },
+};
+
 function errorMessage(error, fallback = 'Failed to calculate toll charges from this document.') {
   return error.response?.data?.error
     || (error.name !== 'AxiosError' && error.message)
@@ -417,22 +424,34 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <th>Filling Order Location</th>
                     <th>Load Turn Date &amp; Time</th>
                     <th>Toll Calculation (Document)</th>
+                    <th>Toll status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row, index) => (
-                    <tr key={row.id}>
-                      <td data-label="S.No">{index + 1}</td>
-                      <td data-label="Loading">{row.loading || '—'}</td>
-                      <td data-label="Unloading">{row.unloading || '—'}</td>
-                      <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
-                      <td data-label="Filling Order Location">{row.fillingOrderLocation || '—'}</td>
-                      <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
-                      <td data-label="Toll Calculation (Document)">
-                        {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((row, index) => {
+                    const status = TOLL_STATUS.grey;
+                    return (
+                      <tr key={row.id}>
+                        <td data-label="S.No">{index + 1}</td>
+                        <td data-label="Loading">{row.loading || '—'}</td>
+                        <td data-label="Unloading">{row.unloading || '—'}</td>
+                        <td data-label="Unloading Date">{formatVerificationDate(row.unloadingDate)}</td>
+                        <td data-label="Filling Order Location">{row.fillingOrderLocation || '—'}</td>
+                        <td data-label="Load Turn Date &amp; Time">{formatDateTime(row.loadTurnDate)}</td>
+                        <td data-label="Toll Calculation (Document)">
+                          {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
+                        </td>
+                        <td data-label="Toll status">
+                          <span
+                            className={`toll-status-dot toll-status-${status.key}`}
+                            role="img"
+                            aria-label={`Toll status: ${status.label}`}
+                            title={status.title}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr style={{ fontWeight: 700 }}>
@@ -440,6 +459,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <td data-label="Toll Calculation (Document)">
                       {tollTotal == null ? '—' : tollAmountFormatter.format(tollTotal)}
                     </td>
+                    <td />
                   </tr>
                 </tfoot>
               </table>

@@ -144,6 +144,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     'Filling Order Location',
     'Load Turn Date & Time',
     'Toll Calculation (Document)',
+    'Toll status',
   ]);
   const row = container.querySelector('.toll-calculation-table tbody tr');
   expect(row.cells[0].textContent).toBe('1');
@@ -310,6 +311,8 @@ test('includes every trip whose IST Load Turn date is in the selected month', as
   expect(rows[0].cells[5].textContent).toContain('01/12/2026');
   expect(rows[0].cells[6].textContent).toBe('₹75.00');
   expect(rows[1].cells[6].textContent).toBe('₹90.00');
+  expect(rows[0].cells[7].querySelector('.toll-status-grey')).not.toBeNull();
+  expect(rows[1].cells[7].querySelector('.toll-status-grey')).not.toBeNull();
 
   await act(async () => root.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;

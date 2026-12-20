@@ -96,7 +96,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 6);
+  assert.equal(savedUpload.tollRecordsParserVersion, 7);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -209,6 +209,23 @@ test('parses tollReaderDate workbook headers', async () => {
   assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
     { date: new Date('2026-11-26T07:00:00.000Z'), amount: 2610, vehicleNumber: 'TN28BL6304' },
     { date: new Date('2026-11-26T18:32:29.000Z'), amount: 295, vehicleNumber: 'TN28BL6304' },
+  ]);
+});
+
+test('captures the Toll Route name for rows that have one', async () => {
+  const csv = Buffer.from(
+    'Txn time,Vehicle Number,Amount,Toll Route\n'
+    + '10/11/2026 14:30:45,KA01AB1234,120.50,Hosur Toll Plaza\n'
+    + '11/11/2026 08:15:00,KA02CD5678,80.00,\n'
+  );
+  assert.deepEqual(await parseTollChargeRecords(csv, 'csv'), [
+    {
+      date: new Date('2026-11-10T09:00:45.000Z'),
+      amount: 120.5,
+      vehicleNumber: 'KA01AB1234',
+      tollRouteName: 'Hosur Toll Plaza',
+    },
+    { date: new Date('2026-11-11T02:45:00.000Z'), amount: 80, vehicleNumber: 'KA02CD5678' },
   ]);
 });
 
@@ -332,7 +349,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 6);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 7);
   assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
   assert.equal(legacyUpload.tollRecords[0].amount, 375);
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');

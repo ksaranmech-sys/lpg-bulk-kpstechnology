@@ -323,6 +323,17 @@ tbody tr:hover { background: #f7fbfa; }
   .toll-upload-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
+.toll-status-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.toll-status-grey { background: #9e9e9e; }
+.toll-status-green { background: #2e7d32; }
+.toll-status-red { background: #c62828; }
+
 .verification-card {
   display: flex;
   flex-direction: column;
