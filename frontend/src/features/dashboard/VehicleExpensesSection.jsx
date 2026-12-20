@@ -99,7 +99,7 @@ export default function VehicleExpensesSection({
           {!hideHeading && <h3 className="section-title" style={{ margin: 0 }}>Vehicle Expenses</h3>}
           <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap', marginLeft: 'auto' }}>
           <div className="field" style={{ marginBottom: 0 }}>
             <label htmlFor="vehicle-expense-year">Year</label>
             <select
@@ -111,7 +111,7 @@ export default function VehicleExpensesSection({
               {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
           </div>
-          <div role="tablist" aria-label="Expense month" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div role="tablist" aria-label="Expense month" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: 560 }}>
             {[ALL_MONTHS, ...MONTHS].map((key) => (
               <button
                 key={key}
