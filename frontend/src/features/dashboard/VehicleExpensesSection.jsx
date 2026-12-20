@@ -118,7 +118,8 @@ export default function VehicleExpensesSection({
       ) : (
         <div className="vehicle-expenses-report">
           <style>{REPORT_CSS}</style>
-          <h2 className="vehicle-expenses-report-title" style={{ margin: '0 0 12px' }}>Vehicle Expenses - {periodLabel}</h2>
+          <h2 className="vehicle-expenses-report-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses - {periodLabel}</h2>
+          <p className="vehicle-expenses-report-title" style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</p>
           {printSections.map(({ vehicle: entry, driverName, summary }) => (
             <section key={String(entry._id)} className="vehicle-expenses-print-vehicle" style={{ marginBottom: 20 }}>
               <h3 style={{ margin: '0 0 4px' }}>{entry.vehicleNumber}</h3>
