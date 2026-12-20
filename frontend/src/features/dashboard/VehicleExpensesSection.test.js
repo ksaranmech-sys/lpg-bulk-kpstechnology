@@ -36,6 +36,24 @@ async function selectMonthTab(container, index) {
   await act(async () => tab.click());
 }
 
+test('shows all vehicles, with year and month controls above the vehicle selector', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = await renderSection(container);
+
+  const yearSelect = container.querySelector('#vehicle-expense-year');
+  const vehicleInput = container.querySelector('#vehicle-expense-vehicle');
+  expect(yearSelect.compareDocumentPosition(vehicleInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(vehicleInput.compareDocumentPosition(container.querySelector('.vehicle-expenses-report')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.textContent).toContain('KA01AB1234');
+  expect(container.textContent).toContain('KA02CD5678');
+
+  await act(async () => root.unmount());
+  container.remove();
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('filters the vehicle table by selected year and month', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
@@ -43,11 +61,11 @@ test('filters the vehicle table by selected year and month', async () => {
   const root = await renderSection(container);
 
   await selectYear(container, '2025');
-  expect(container.textContent).toContain('Total 2025: Rs 24,000');
+  expect(container.textContent).toContain('Total 2025: Rs 24,500');
   expect(container.textContent).toContain('January 2025');
 
   await selectMonthTab(container, 12);
-  expect(container.textContent).toContain('Total December 2025: Rs 23,000');
+  expect(container.textContent).toContain('Total December 2025: Rs 23,500');
   expect(container.textContent).not.toContain('January 2025');
 
   await act(async () => root.unmount());
@@ -70,7 +88,7 @@ test('Download PDF prints every vehicle for the selected period', async () => {
   await act(async () => downloadButton.click());
 
   expect(window.print).toHaveBeenCalledTimes(1);
-  const printArea = container.querySelector('.vehicle-expenses-print-area');
+  const printArea = container.querySelector('.vehicle-expenses-report');
   expect(printArea.textContent).toContain('KA01AB1234');
   expect(printArea.textContent).toContain('KA02CD5678');
   expect(printArea.textContent).toContain('All vehicles - December 2025: Rs 23,500');

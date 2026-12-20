@@ -2,9 +2,20 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VehicleExpensesCombinedSection from './VehicleExpensesCombinedSection';
 
-jest.mock('./VehicleExpensesSection', () => ({ vehicles, selectedVehicleId }) => (
-  <div>Expense summary for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
-));
+jest.mock('./VehicleExpensesSection', () => {
+  const SearchableVehicleSelect = require('../../components/SearchableVehicleSelect').default;
+  return ({ vehicles, selectedVehicleId, onSelectedVehicleId }) => (
+    <div>
+      <SearchableVehicleSelect
+        id="combined-expense-vehicle"
+        vehicles={vehicles}
+        value={selectedVehicleId}
+        onChange={onSelectedVehicleId}
+      />
+      Expense summary for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}
+    </div>
+  );
+});
 
 jest.mock('./VehicleExpenseManagementSection', () => ({ vehicles, selectedVehicleId }) => (
   <div>Expense manager for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>

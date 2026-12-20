@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { formatMonthLabel, monthKey } from '@kps/shared';
-
-const cell = { padding: '8px 12px' };
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 
 function formatRs(value) {
   return `Rs ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -10,18 +9,20 @@ function formatRs(value) {
 const ALL_MONTHS = 'all';
 const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 
-// Only the print layout reads this; the screen hides it via display: none.
-const PRINT_CSS = `
-.vehicle-expenses-print-area { display: none; }
+// The report is shown on screen and is also the only part printed by Download PDF.
+const REPORT_CSS = `
+.vehicle-expenses-report-title { display: none; }
+.vehicle-expenses-report table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+.vehicle-expenses-report th, .vehicle-expenses-report td { border: 1px solid #cfd8dc; padding: 6px 8px; text-align: left; }
+.vehicle-expenses-report .num { text-align: right; }
 @media print {
   @page { size: A4; margin: 12mm; }
   body * { visibility: hidden; }
-  .vehicle-expenses-print-area, .vehicle-expenses-print-area * { visibility: visible; }
-  .vehicle-expenses-print-area { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; }
+  .vehicle-expenses-report, .vehicle-expenses-report * { visibility: visible; }
+  .vehicle-expenses-report { position: absolute; left: 0; top: 0; width: 100%; color: #000; }
+  .vehicle-expenses-report-title { display: block; }
   .vehicle-expenses-print-vehicle { break-inside: avoid; margin-bottom: 16px; }
-  .vehicle-expenses-print-area table { width: 100%; border-collapse: collapse; }
-  .vehicle-expenses-print-area th, .vehicle-expenses-print-area td { border: 1px solid #999; padding: 4px 6px; font-size: 12px; text-align: left; }
-  .vehicle-expenses-print-area .num { text-align: right; }
+  .vehicle-expenses-report th, .vehicle-expenses-report td { border-color: #999; padding: 4px 6px; font-size: 12px; }
 }`;
 
 function shortMonthLabel(year, month) {
@@ -53,7 +54,6 @@ export default function VehicleExpensesSection({
   error,
   selectedVehicleId: controlledVehicleId,
   onSelectedVehicleId,
-  hideVehicleSelector = false,
   hideHeading = false,
 }) {
   const [internalVehicleId, setInternalVehicleId] = useState('');
@@ -61,7 +61,6 @@ export default function VehicleExpensesSection({
   const vehicleId = selectedVehicleId && vehicles.some((vehicle) => String(vehicle._id) === selectedVehicleId)
     ? selectedVehicleId
     : String(vehicles[0]?._id || '');
-  const vehicle = vehicles.find((entry) => String(entry._id) === vehicleId);
   function driverNameFor(entry) {
     const driverUser = driverUsers.find((user) => String(user.vehicle) === String(entry._id));
     return driverUser?.displayName || driverUser?.name || driverUser?.username || entry.driverName || 'Unassigned';
@@ -86,8 +85,6 @@ export default function VehicleExpensesSection({
   const periodLabel = selectedMonth === ALL_MONTHS
     ? selectedYear
     : formatMonthLabel(`${selectedYear}-${selectedMonth}`);
-  const vehicleSummary = summarizeExpenses(expenses, vehicleId, selectedYear, selectedMonth);
-
   function printExpenses() {
     const originalTitle = document.title;
     document.title = `Vehicle-Expenses_${periodLabel.replace(/\s+/g, '-')}`;
@@ -95,7 +92,7 @@ export default function VehicleExpensesSection({
     window.print();
   }
 
-  // The print layout covers every vehicle, not only the selected one.
+  // The report lists every vehicle, not only the selected one.
   const printSections = vehicles.map((entry) => ({
     vehicle: entry,
     driverName: driverNameFor(entry),
@@ -107,32 +104,8 @@ export default function VehicleExpensesSection({
     <div className={`${hideHeading ? '' : 'card'} customer-admin-vehicle-expenses`} style={hideHeading ? undefined : { marginTop: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         {!hideHeading && <h3 className="section-title" style={{ marginTop: 0 }}>Vehicle Expenses</h3>}
-        <div style={{ display: 'flex', alignItems: 'end', gap: 14, flexWrap: 'wrap' }}>
-          {!hideVehicleSelector && (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="vehicle-expense-vehicle">Vehicle Number</label>
-              <select
-                id="vehicle-expense-vehicle"
-                value={vehicleId}
-                onChange={(event) => onSelectedVehicleId
-                  ? onSelectedVehicleId(event.target.value)
-                  : setInternalVehicleId(event.target.value)}
-                style={{ minWidth: 180 }}
-              >
-                {vehicles.map((entry) => (
-                  <option key={entry._id} value={String(entry._id)}>{entry.vehicleNumber}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          <span style={{ fontWeight: 700, fontSize: 16, paddingBottom: 10 }}>Total {periodLabel}: {formatRs(vehicleSummary.total)}</span>
-        </div>
+        <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
       </div>
-      {vehicle && (
-        <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
-          Driver: {driverNameFor(vehicle)}
-        </p>
-      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
           <div className="field" style={{ marginBottom: 0 }}>
@@ -166,72 +139,59 @@ export default function VehicleExpensesSection({
           Download PDF
         </button>
       </div>
+      <div className="field" style={{ maxWidth: 420, marginBottom: 12 }}>
+        {vehicles.length > 0 && (
+          <>
+            <label htmlFor="vehicle-expense-vehicle">Vehicle Number</label>
+            <SearchableVehicleSelect
+              id="vehicle-expense-vehicle"
+              vehicles={vehicles}
+              value={vehicleId}
+              onChange={(id) => (onSelectedVehicleId ? onSelectedVehicleId(id) : setInternalVehicleId(id))}
+            />
+          </>
+        )}
+      </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (
         <p>No vehicles found.</p>
-      ) : vehicleSummary.rows.length === 0 ? (
-        <p>No vehicle expenses recorded for {vehicle?.vehicleNumber} in {periodLabel}.</p>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', ...cell }}>Expense Month</th>
-                <th style={{ textAlign: 'left', ...cell }}>Expense Types</th>
-                <th style={{ textAlign: 'right', ...cell }}>Month Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {vehicleSummary.rows.map((entry) => (
-                <tr key={entry.key}>
-                  <td style={{ ...cell, fontWeight: 700 }}>{formatMonthLabel(entry.key)}</td>
-                  <td style={{ ...cell, color: '#4b6470' }}>{Array.from(entry.categories).join(', ')}</td>
-                  <td style={{ ...cell, textAlign: 'right' }}>{formatRs(entry.total)}</td>
-                </tr>
-              ))}
-              <tr>
-                <td colSpan={2} style={{ ...cell, textAlign: 'right', fontWeight: 700, borderTop: '1px solid var(--border)' }}>Total {periodLabel}</td>
-                <td style={{ ...cell, textAlign: 'right', fontWeight: 700, borderTop: '1px solid var(--border)' }}>{formatRs(vehicleSummary.total)}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="vehicle-expenses-report">
+          <style>{REPORT_CSS}</style>
+          <h2 className="vehicle-expenses-report-title" style={{ margin: '0 0 12px' }}>Vehicle Expenses - {periodLabel}</h2>
+          {printSections.map(({ vehicle: entry, driverName, summary }) => (
+            <section key={String(entry._id)} className="vehicle-expenses-print-vehicle" style={{ marginBottom: 20 }}>
+              <h3 style={{ margin: '0 0 4px' }}>{entry.vehicleNumber}</h3>
+              <p style={{ margin: '0 0 6px', color: '#666', fontSize: 13 }}>Driver: {driverName}</p>
+              {summary.rows.length === 0 ? <p>No expenses recorded for {periodLabel}.</p> : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Expense Month</th>
+                      <th>Expense Types</th>
+                      <th className="num">Month Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.rows.map((row) => (
+                      <tr key={row.key}>
+                        <td style={{ fontWeight: 700 }}>{formatMonthLabel(row.key)}</td>
+                        <td style={{ color: '#4b6470' }}>{Array.from(row.categories).join(', ')}</td>
+                        <td className="num">{formatRs(row.total)}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td colSpan={2} className="num"><strong>Total {periodLabel}</strong></td>
+                      <td className="num"><strong>{formatRs(summary.total)}</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+            </section>
+          ))}
+          <p style={{ fontWeight: 700 }}>All vehicles - {periodLabel}: {formatRs(grandTotal)}</p>
         </div>
       )}
-      <div className="vehicle-expenses-print-area">
-        <style>{PRINT_CSS}</style>
-        <h2 style={{ margin: '0 0 12px' }}>Vehicle Expenses - {periodLabel}</h2>
-        {printSections.map(({ vehicle: entry, driverName, summary }) => (
-          <section key={String(entry._id)} className="vehicle-expenses-print-vehicle">
-            <h3 style={{ margin: '0 0 4px' }}>{entry.vehicleNumber}</h3>
-            <p style={{ margin: '0 0 6px' }}>Driver: {driverName}</p>
-            {summary.rows.length === 0 ? <p>No expenses recorded for {periodLabel}.</p> : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Expense Month</th>
-                    <th>Expense Types</th>
-                    <th className="num">Month Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.rows.map((row) => (
-                    <tr key={row.key}>
-                      <td>{formatMonthLabel(row.key)}</td>
-                      <td>{Array.from(row.categories).join(', ')}</td>
-                      <td className="num">{formatRs(row.total)}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td colSpan={2} className="num"><strong>Total {periodLabel}</strong></td>
-                    <td className="num"><strong>{formatRs(summary.total)}</strong></td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-          </section>
-        ))}
-        <p style={{ fontWeight: 700 }}>All vehicles - {periodLabel}: {formatRs(grandTotal)}</p>
-      </div>
     </div>
   );
 }
