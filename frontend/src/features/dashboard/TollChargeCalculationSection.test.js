@@ -378,7 +378,10 @@ test('marks a trip green when its route and toll names match, and red when names
   expect(green.querySelector('.toll-status-green')).not.toBeNull();
 
   const red = await renderStatus([{ route, tollNames: ['Chennai Toll Plaza'] }]);
-  expect(red.querySelector('.toll-status-red')).not.toBeNull();
+  const redDot = red.querySelector('.toll-status-red');
+  expect(redDot).not.toBeNull();
+  expect(redDot.title).toContain('Route toll names: Chennai Toll Plaza');
+  expect(redDot.title).toContain('Statement toll names: ATHUR TOLL PLAZA');
 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });

@@ -60,13 +60,22 @@ function sameNames(first, second) {
   return first.length === second.length && first.every((name, index) => name === second[index]);
 }
 
-export function tollStatusForRow(row, tollRoutes) {
+function tollStatusForRow(row, tollRoutes) {
   const routeKey = normalizeRouteText([row.loading, row.unloading, row.fillingOrderLocation].join(' → '));
   const matchingRoutes = tollRoutes.filter((route) => normalizeRouteText(route.route) === routeKey);
   if (!matchingRoutes.length) return TOLL_STATUS.grey;
   const tripNames = sortedTollNames(row.tollNames);
   const namesMatch = matchingRoutes.some((route) => sameNames(tripNames, sortedTollNames(route.tollNames)));
-  return namesMatch ? TOLL_STATUS.green : TOLL_STATUS.red;
+  if (namesMatch) return TOLL_STATUS.green;
+  const routeNames = matchingRoutes[0].tollNames || [];
+  return {
+    ...TOLL_STATUS.red,
+    title: [
+      'Verification mismatch',
+      `Route toll names: ${routeNames.join(', ') || 'None'}`,
+      `Statement toll names: ${(row.tollNames || []).filter(Boolean).join(', ') || 'None'}`,
+    ].join('\n'),
+  };
 }
 
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month, sideUpload = null }) {
