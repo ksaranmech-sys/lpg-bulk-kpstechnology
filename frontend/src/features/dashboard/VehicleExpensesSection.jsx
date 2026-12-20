@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { formatMonthLabel, monthKey } from '@kps/shared';
 
 function formatRs(value) {
@@ -59,20 +59,8 @@ export default function VehicleExpensesSection({
   }
 
   const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState(String(currentYear));
+  const selectedYear = String(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(ALL_MONTHS);
-
-  // Every year from the current year back to the earliest expense, so no year is skipped.
-  const yearOptions = useMemo(() => {
-    let earliest = currentYear;
-    expenses.forEach((expense) => {
-      const key = monthKey(expense.date);
-      if (key) earliest = Math.min(earliest, Number(key.slice(0, 4)));
-    });
-    const list = [];
-    for (let year = currentYear; year >= earliest; year -= 1) list.push(String(year));
-    return list;
-  }, [expenses, currentYear]);
 
   const periodLabel = selectedMonth === ALL_MONTHS
     ? selectedYear
@@ -100,17 +88,6 @@ export default function VehicleExpensesSection({
           <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginLeft: 'auto' }}>
-          <div className="field" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <label htmlFor="vehicle-expense-year" style={{ margin: 0 }}>Year</label>
-            <select
-              id="vehicle-expense-year"
-              value={selectedYear}
-              onChange={(event) => setSelectedYear(event.target.value)}
-              style={{ minWidth: 100 }}
-            >
-              {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>
-          </div>
           <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
             Download PDF
           </button>
