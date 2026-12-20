@@ -10,6 +10,7 @@ jest.mock('../../api/api', () => ({
   downloadTollChargeUploadFile: jest.fn(),
   deleteTollChargeUpload: jest.fn(),
   listTripsForVehicle: jest.fn(),
+  listParsedTollRoutes: jest.fn(),
 }));
 
 const originalTimeZone = process.env.TZ;
@@ -314,6 +315,71 @@ test('includes every trip whose IST Load Turn date is in the selected month', as
   expect(rows[1].cells[5].querySelector('.toll-status-grey')).not.toBeNull();
 
   await act(async () => root.unmount());
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test('marks a trip green when its route and toll names match, and red when names differ', async () => {
+  process.env.TZ = 'Asia/Kolkata';
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const uploads = [{
+    _id: 'statement-one',
+    originalName: 'hpcl-tolls.pdf',
+    defaultVehicleNumber: 'KA01AB1234',
+    tollRecords: [{ date: '2026-11-18T10:00:00.000Z', amount: 50, tollPlazaName: 'ATHUR TOLL PLAZA' }],
+  }];
+  api.listTollChargeUploads.mockImplementation(({ month }) => Promise.resolve({
+    data: { uploads: month === '2026-11' ? uploads : [] },
+  }));
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'trip-1',
+        loadingDate: '2026-11-17T00:00:00.000Z',
+        turnDate: '2026-11-20T12:00:00.000Z',
+        loadingLocation: 'IPPL, Chennai',
+        unloadingLocation: 'Trichy',
+        fillingOrderLocation: 'IPPL, Chennai',
+        status: 'closed',
+      }],
+    },
+  });
+
+  const renderStatus = async (routes) => {
+    api.listParsedTollRoutes.mockResolvedValue({ data: { routes } });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <TollChargeCalculationSection
+          vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } }]}
+          selectedVehicleId="vehicle-1"
+          month="2026-11"
+        />
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent === 'Calculate Toll Charges')
+        .click();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const statusCell = container.querySelector('.toll-calculation-table tbody tr').cells[5];
+    await act(async () => root.unmount());
+    return statusCell;
+  };
+
+  const route = 'IPPL, Chennai → Trichy → IPPL, Chennai';
+  const green = await renderStatus([{ route, tollNames: ['Athur Toll Plaza'] }]);
+  expect(api.listParsedTollRoutes).toHaveBeenCalledWith({ customerId: 'customer-1' });
+  expect(green.querySelector('.toll-status-green')).not.toBeNull();
+
+  const red = await renderStatus([{ route, tollNames: ['Chennai Toll Plaza'] }]);
+  expect(red.querySelector('.toll-status-red')).not.toBeNull();
+
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 

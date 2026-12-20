@@ -20,6 +20,7 @@ const routeUpload = multer({
 
 router.use(requireAuth, requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN));
 router.get('/', ctrl.listTollRouteFiles);
+router.get('/parsed', ctrl.listParsedTollRoutes);
 router.post('/', routeUpload.single('file'), ctrl.createTollRouteFile);
 router.get('/:fileId/file', ctrl.downloadTollRouteFile);
 router.delete('/:fileId', ctrl.deleteTollRouteFile);

@@ -152,9 +152,11 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
     let driverMobileColumn = 0;
     let narrationColumn = 0;
     let tollRouteColumn = 0;
+    let tollPlazaColumn = 0;
     worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
       const header = normalizeHeader(getCellValue(cell));
       if (includeTollHeaders && header === 'tollroute') tollRouteColumn = columnNumber;
+      if (includeTollHeaders && ['tollplaza', 'tollplazaname'].includes(header)) tollPlazaColumn = columnNumber;
       if ([
         'date',
         'settlementdate',
@@ -245,6 +247,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         driverMobileColumn,
         narrationColumn,
         tollRouteColumn,
+        tollPlazaColumn,
       };
     }
   }
@@ -314,6 +317,9 @@ function parseWorksheetRecords(
     const tollRouteName = header.tollRouteColumn
       ? String(getCellValue(row.getCell(header.tollRouteColumn)) ?? '').trim()
       : '';
+    const tollPlazaName = header.tollPlazaColumn
+      ? String(getCellValue(row.getCell(header.tollPlazaColumn)) ?? '').trim()
+      : '';
     const rowVehicleNumber = (header.vehicleColumn
       ? getVehicleIdentifier(
         getCellValue(row.getCell(header.vehicleColumn)),
@@ -346,6 +352,7 @@ function parseWorksheetRecords(
         : {}),
       ...(driverMobileNumber ? { driverMobileNumber } : {}),
       ...(tollRouteName ? { tollRouteName } : {}),
+      ...(tollPlazaName ? { tollPlazaName } : {}),
     });
   }
   return { foundHeaders: true, records };
@@ -371,11 +378,14 @@ function parseTollReaderPdfRecords(lines) {
     if (values.length < 3) {
       throw new Error(`Toll Reader PDF row ${pendingDebit.lineNumber} needs an Amount value.`);
     }
+    // The toll plaza name is the words before the numeric toll ID, e.g. "ATHUR TOLL PLAZA 360030".
+    const tollPlazaName = (/^\s*([A-Za-z][A-Za-z .&-]*?)\s*(?=\d)/.exec(transactionText)?.[1] || '').trim();
 
     records.push({
       date: pendingDebit.date,
       amount: parseAmount(values.at(-3)[0], `Toll Reader PDF row ${pendingDebit.lineNumber}`),
       vehicleNumber,
+      ...(tollPlazaName ? { tollPlazaName } : {}),
     });
     pendingDebit = null;
   }

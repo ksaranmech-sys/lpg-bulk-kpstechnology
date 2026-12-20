@@ -271,6 +271,7 @@ export function createEndpoints(api) {
 
     // ---- Customer-level toll route files (stored only) ----
     listTollRouteFiles: (params) => api.get('/toll-routes', { params }),
+    listParsedTollRoutes: (params) => api.get('/toll-routes/parsed', { params }),
     createTollRouteFile: (data, file) =>
       api.post('/toll-routes', buildFormData(data, file, 'file'), multipart),
     downloadTollRouteFile: (fileId) =>

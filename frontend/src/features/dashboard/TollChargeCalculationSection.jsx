@@ -4,6 +4,7 @@ import { buildTollVerificationRows, formatDateTime, previousMonth } from '@kps/s
 import { formatVerificationDate } from './dieselVerificationData';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getCalculationStorageKey } from './verificationStorage';
+import { getCustomerId } from './verificationFormat';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -14,9 +15,9 @@ const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
 
 // Grey = no data to verify yet, Green = verified correct, Red = verification mismatch.
 const TOLL_STATUS = {
-  grey: { key: 'grey', label: 'No data to verify' },
-  green: { key: 'green', label: 'Verified correct' },
-  red: { key: 'red', label: 'Verification mismatch', title: 'Mismatch toll name' },
+  grey: { key: 'grey', label: 'No data to verify', title: 'No matching route in the toll route upload' },
+  green: { key: 'green', label: 'Verified data is correct', title: 'Route and toll names match' },
+  red: { key: 'red', label: 'Verification mismatch', title: 'Route found, but toll names do not match' },
 };
 
 function errorMessage(error, fallback = 'Failed to calculate toll charges from this document.') {
@@ -37,9 +38,41 @@ function tollRecordsFromUploads(uploads) {
   });
 }
 
+function normalizeRouteText(text) {
+  return String(text || '')
+    .replace(/\s*(->|→)\s*/g, ' → ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+// Only the first word of a plaza name is compared, ignoring the words "Toll Plaza".
+function tollFirstName(name) {
+  const [firstWord = ''] = String(name || '').replace(/toll\s*plaza/gi, ' ').trim().split(/\s+/);
+  return firstWord.toUpperCase();
+}
+
+function sortedTollNames(names) {
+  return (names || []).map(tollFirstName).filter(Boolean).sort();
+}
+
+function sameNames(first, second) {
+  return first.length === second.length && first.every((name, index) => name === second[index]);
+}
+
+export function tollStatusForRow(row, tollRoutes) {
+  const routeKey = normalizeRouteText([row.loading, row.unloading, row.fillingOrderLocation].join(' → '));
+  const matchingRoutes = tollRoutes.filter((route) => normalizeRouteText(route.route) === routeKey);
+  if (!matchingRoutes.length) return TOLL_STATUS.grey;
+  const tripNames = sortedTollNames(row.tollNames);
+  const namesMatch = matchingRoutes.some((route) => sameNames(tripNames, sortedTollNames(route.tollNames)));
+  return namesMatch ? TOLL_STATUS.green : TOLL_STATUS.red;
+}
+
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month, sideUpload = null }) {
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
+  const [tollRoutes, setTollRoutes] = useState([]);
   const [selectedUploadId, setSelectedUploadId] = useState('');
   const [documentRecords, setDocumentRecords] = useState(null);
   const [trips, setTrips] = useState([]);
@@ -63,6 +96,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     ? selectedVehicleId
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(vehicleId));
+  const customerId = getCustomerId(selectedVehicle);
   const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
   const calculationStorageKey = getCalculationStorageKey('toll', vehicleId, month);
   const calculationInputSignature = `${vehicleId}:${month}:${uploads.map((upload) => String(upload._id)).join(',')}`;
@@ -199,9 +233,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     const [year, monthNumber] = month.split('-').map(Number);
     const previousMonthKey = previousMonth(new Date(year, monthNumber - 1, 1));
     try {
-      const [tripsResponse, previousUploadsResponse] = await Promise.all([
+      const [tripsResponse, previousUploadsResponse, routesResponse] = await Promise.all([
         api.listTripsForVehicle(vehicleId),
         api.listTollChargeUploads({ vehicleId, month: previousMonthKey }),
+        customerId ? api.listParsedTollRoutes({ customerId }) : null,
       ]);
       if (requestId !== tripsRequestIdRef.current) return;
       const previousMonthUploads = previousUploadsResponse.data.uploads;
@@ -209,6 +244,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         throw new Error('The previous month toll statements could not be loaded.');
       }
       setTrips(tripsResponse.data.trips || []);
+      setTollRoutes(routesResponse?.data?.routes || []);
       setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, ...uploads]));
     } catch (requestError) {
       if (requestId === tripsRequestIdRef.current) {
@@ -223,7 +259,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         setCalculating(false);
       }
     }
-  }, [month, uploads, vehicleId]);
+  }, [customerId, month, uploads, vehicleId]);
 
   const calculateAndRemember = useCallback(() => {
     localStorage.setItem(`${calculationStorageKey}:calculated`, 'true');
@@ -427,7 +463,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                 </thead>
                 <tbody>
                   {rows.map((row, index) => {
-                    const status = TOLL_STATUS.grey;
+                    const status = tollStatusForRow(row, tollRoutes);
                     const route = [row.loading, row.unloading, row.fillingOrderLocation];
                     return (
                       <tr key={row.id}>

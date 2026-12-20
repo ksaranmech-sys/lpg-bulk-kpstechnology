@@ -112,6 +112,7 @@ function buildTollVerificationRows(
         fillingOrderLocation: trip.fillingOrderLocation || '',
         loadTurnDate: trip.turnDate || null,
         tollFromDocument: interval ? amountCents / 100 : null,
+        tollNames: matchingRecords.map(({ record }) => record.tollPlazaName || ''),
       };
     });
 }

@@ -11,6 +11,7 @@ const {
   deleteTollChargeUpload,
 } = require('../src/controllers/tollChargeCalculationController');
 const { parseTollChargeRecords } = require('../src/utils/advanceVerification');
+const { parseTollRouteWorkbook } = require('../src/utils/tollRouteWorkbook');
 
 async function workbookBuffer(rows, dateNumberFormat = '') {
   const workbook = new ExcelJS.Workbook();
@@ -96,7 +97,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 7);
+  assert.equal(savedUpload.tollRecordsParserVersion, 8);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -349,7 +350,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 7);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 8);
   assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
   assert.equal(legacyUpload.tollRecords[0].amount, 375);
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
@@ -532,6 +533,7 @@ test('parses all multi-line Toll Reader PDF rows by Toll Reader Time, not file o
       date: new Date('2026-10-31T19:07:58.000Z'),
       amount: 90,
       vehicleNumber: 'KA01AH6269',
+      tollPlazaName: 'BRAHAMARAKOTLU TOLL PLAZA',
     },
     {
       date: new Date('2026-11-06T19:13:04.000Z'),
@@ -554,6 +556,28 @@ test('parses all multi-line Toll Reader PDF rows by Toll Reader Time, not file o
   }]);
 });
 
+test('reads each toll route column as a route header followed by its toll names', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Sheet1');
+  sheet.getCell('A1').value = 'IPPL, Chennai → Mannargudi → IPPL, Chennai';
+  sheet.getCell('A2').value = 'Athur Toll Plaza';
+  sheet.getCell('A3').value = 'Vanagaram Toll Plaza';
+  sheet.getCell('B1').value = 'IPPL, Chennai → Trichy → IPPL, Chennai';
+  sheet.getCell('B2').value = 'Brahamarakotlu Toll Plaza';
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  assert.deepEqual(await parseTollRouteWorkbook(buffer, 'xlsx'), [
+    {
+      route: 'IPPL, Chennai → Mannargudi → IPPL, Chennai',
+      tollNames: ['Athur Toll Plaza', 'Vanagaram Toll Plaza'],
+    },
+    {
+      route: 'IPPL, Chennai → Trichy → IPPL, Chennai',
+      tollNames: ['Brahamarakotlu Toll Plaza'],
+    },
+  ]);
+});
+
 test('keeps Toll Reader Time when a separate TXN date follows it', async () => {
   const pdf = await pdfBuffer([
     'Wallet Account Statement',
@@ -568,5 +592,6 @@ test('keeps Toll Reader Time when a separate TXN date follows it', async () => {
     date: new Date('2026-11-26T20:28:26.000Z'),
     amount: 295,
     vehicleNumber: 'TN28BL6304',
+    tollPlazaName: 'VANAGARAM TOLL PLAZA',
   }]);
 });

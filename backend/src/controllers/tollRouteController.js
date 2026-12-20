@@ -4,6 +4,7 @@ const path = require('path');
 const TollRouteFile = require('../models/TollRouteFile');
 const Customer = require('../models/Customer');
 const { ROLES } = require('../config/constants');
+const { parseTollRouteWorkbook } = require('../utils/tollRouteWorkbook');
 const {
   XLSX_CONTENT_TYPE,
   XLS_CONTENT_TYPE,
@@ -143,8 +144,32 @@ async function deleteTollRouteFile(req, res) {
   return res.json({ message: 'Toll route file deleted' });
 }
 
+async function listParsedTollRoutes(req, res) {
+  const { customerId, error } = await resolveCustomer(req.user, req.query.customerId);
+  if (error) return res.status(error.status).json({ error: error.message });
+
+  // Only Excel route files can be read into route columns; PDF and CSV files stay stored only.
+  const files = await TollRouteFile.find({
+    customer: customerId,
+    contentType: { $in: [XLS_CONTENT_TYPE, XLSX_CONTENT_TYPE] },
+  }).select('+fileData').sort({ createdAt: 1, _id: 1 });
+  const routes = [];
+  for (const file of files) {
+    try {
+      const format = getSpreadsheetFormat(file.fileData);
+      routes.push(...await parseTollRouteWorkbook(file.fileData, format));
+    } catch (parseError) {
+      return res.status(400).json({
+        error: `Toll route file "${file.originalName}" could not be read: ${parseError.message}`,
+      });
+    }
+  }
+  return res.json({ routes });
+}
+
 module.exports = {
   listTollRouteFiles,
+  listParsedTollRoutes,
   createTollRouteFile,
   downloadTollRouteFile,
   deleteTollRouteFile,
