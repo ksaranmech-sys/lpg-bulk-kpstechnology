@@ -4,20 +4,18 @@ import { formatMonthLabel } from '@kps/shared';
 export const ALL_PERIODS = 'all';
 export const PERIOD_MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 
-const REPORT_CSS = `
-.kps-section-report { display: none; }
-.kps-section-report-title { margin: 0 0 12px; }
-.kps-section-report table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-.kps-section-report th, .kps-section-report td { border: 1px solid #cfd8dc; padding: 6px 8px; text-align: left; }
-@media print {
-  @page { size: A4; margin: 12mm; }
-  body * { visibility: hidden; }
-  .kps-section-report.kps-section-report-printing,
-  .kps-section-report.kps-section-report-printing * { visibility: visible; }
-  .kps-section-report.kps-section-report-printing { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; }
-  .kps-section-report th, .kps-section-report td { border-color: #999; padding: 4px 6px; font-size: 12px; }
-  .kps-section-report-vehicle { break-inside: avoid; margin-bottom: 16px; }
-}`;
+// Hidden on screen. Download PDF prints a copy of it inside a separate frame (see printSectionReport).
+const REPORT_CSS = `.kps-section-report { display: none; }`;
+
+const PRINT_CSS = `
+@page { size: A4; margin: 12mm; }
+body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+h3 { margin: 0 0 4px; font-size: 15px; }
+p { margin: 0 0 12px; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+th, td { border: 1px solid #999; padding: 4px 6px; font-size: 12px; text-align: left; }
+.kps-section-report-vehicle { break-inside: avoid; margin-bottom: 16px; }`;
 
 export function periodLabelFor(year, month) {
   return month === ALL_PERIODS ? year : formatMonthLabel(`${year}-${month}`);
@@ -67,14 +65,20 @@ export function SectionReport({ id, title, children }) {
 export function printSectionReport(reportId, title) {
   const report = document.getElementById(reportId);
   if (!report) return;
-  const originalTitle = document.title;
-  document.title = title;
-  report.classList.add('kps-section-report-printing');
-  const restore = () => {
-    report.classList.remove('kps-section-report-printing');
-    document.title = originalTitle;
-    window.removeEventListener('afterprint', restore);
-  };
-  window.addEventListener('afterprint', restore);
-  window.print();
+  const copy = report.cloneNode(true);
+  copy.querySelectorAll('style').forEach((style) => style.remove());
+  copy.classList.remove('kps-section-report');
+
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style>${PRINT_CSS}</style></head><body>${copy.outerHTML}</body></html>`);
+  doc.close();
+  doc.title = title;
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 1000);
 }
