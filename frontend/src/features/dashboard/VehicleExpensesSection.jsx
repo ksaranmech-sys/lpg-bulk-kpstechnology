@@ -95,41 +95,45 @@ export default function VehicleExpensesSection({
   return (
     <div className={`${hideHeading ? '' : 'card'} customer-admin-vehicle-expenses`} style={hideHeading ? undefined : { marginTop: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          {!hideHeading && <h3 className="section-title" style={{ margin: 0 }}>Vehicle Expenses</h3>}
+        <div>
+          {!hideHeading && <h3 className="section-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses</h3>}
           <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap', marginLeft: 'auto' }}>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="vehicle-expense-year">Year</label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginLeft: 'auto' }}>
+          <div className="field" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label htmlFor="vehicle-expense-year" style={{ margin: 0 }}>Year</label>
             <select
               id="vehicle-expense-year"
               value={selectedYear}
               onChange={(event) => setSelectedYear(event.target.value)}
-              style={{ minWidth: 110 }}
+              style={{ minWidth: 100 }}
             >
               {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
-          </div>
-          <div role="tablist" aria-label="Expense month" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: 560 }}>
-            {[ALL_MONTHS, ...MONTHS].map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={selectedMonth === key}
-                className={`btn ${selectedMonth === key ? '' : 'secondary'}`}
-                onClick={() => setSelectedMonth(key)}
-                style={{ padding: '6px 12px', fontSize: 13 }}
-              >
-                {key === ALL_MONTHS ? 'All months' : shortMonthLabel(selectedYear, key)}
-              </button>
-            ))}
           </div>
           <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
             Download PDF
           </button>
         </div>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Expense month"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))', gap: 6, marginBottom: 16 }}
+      >
+        {[ALL_MONTHS, ...MONTHS].map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={selectedMonth === key}
+            className={`btn ${selectedMonth === key ? '' : 'secondary'}`}
+            onClick={() => setSelectedMonth(key)}
+            style={{ padding: '6px 8px', fontSize: 13, width: '100%' }}
+          >
+            {key === ALL_MONTHS ? 'All months' : shortMonthLabel(selectedYear, key)}
+          </button>
+        ))}
       </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (
