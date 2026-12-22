@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import ReminderCenter from './ReminderCenter';
+import { notifyVehicleDataChanged } from '../utils/vehicleDataRefresh';
 
 export default function Layout({ children, reminders = [] }) {
   const { user, signOut } = useAuth();
@@ -30,6 +31,7 @@ export default function Layout({ children, reminders = [] }) {
     setStartTripError('');
     try {
       const res = await api.createTrip(vehicleId, {});
+      notifyVehicleDataChanged(vehicleId);
       navigate(`/trips/${res.data.trip._id}`);
     } catch (err) {
       setStartTripError(err.response?.data?.error || 'Unable to start a trip. Please try again.');

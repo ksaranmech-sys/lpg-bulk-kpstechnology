@@ -4,7 +4,11 @@ import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
 import VehicleTyreDetails from './VehicleTyreDetails';
 import VehicleWarrantyDetails from './VehicleWarrantyDetails';
 import CumulativeTripKmBox from './CumulativeTripKmBox';
-import { notifyVehicleDataChanged, VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
+import {
+  latestOdometerFromTrips,
+  notifyVehicleDataChanged,
+  VEHICLE_DATA_CHANGED_EVENT,
+} from '../../utils/vehicleDataRefresh';
 
 const STANDARD_COMPONENTS = [
   'Engine Oil',
@@ -66,17 +70,20 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [latestCumulativeTripKm, setLatestCumulativeTripKm] = useState(null);
+  const [latestOdometerKm, setLatestOdometerKm] = useState(vehicle?.lastKnownOdometer ?? null);
 
   useEffect(() => {
     setComponents(maintenanceRows(vehicle?.maintenanceComponents));
     setIsEditing(false);
     setNewComponentName('');
     setError('');
-  }, [vehicle?._id, vehicle?.maintenanceComponents]);
+    setLatestOdometerKm(vehicle?.lastKnownOdometer ?? null);
+  }, [vehicle?._id, vehicle?.maintenanceComponents, vehicle?.lastKnownOdometer]);
 
   useEffect(() => {
     if (!vehicle?._id) {
       setLatestCumulativeTripKm(null);
+      setLatestOdometerKm(null);
       return undefined;
     }
     let cancelled = false;
@@ -85,6 +92,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
         if (cancelled) return;
         const rows = buildMonthlyTripKmRows(res.data.trips || []);
         setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+        setLatestOdometerKm(latestOdometerFromTrips(res.data.trips || [], vehicle.lastKnownOdometer));
       })
       .catch(() => {
         if (!cancelled) setLatestCumulativeTripKm(null);
@@ -92,7 +100,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
     return () => {
       cancelled = true;
     };
-  }, [vehicle?._id]);
+  }, [vehicle?._id, vehicle?.lastKnownOdometer]);
 
   useEffect(() => {
     if (!vehicle?._id) return undefined;
@@ -107,6 +115,10 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
         const res = tripsResponse;
         const rows = buildMonthlyTripKmRows(res.data.trips || []);
         setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+        setLatestOdometerKm(latestOdometerFromTrips(
+          res.data.trips || [],
+          vehicleResponse.data.vehicle?.lastKnownOdometer
+        ));
       }).catch(() => setLatestCumulativeTripKm(null));
     }
     window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
@@ -115,7 +127,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
       window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
       window.removeEventListener('focus', refreshTripMileage);
     };
-  }, [vehicle?._id, onVehicleUpdated]);
+  }, [vehicle?._id, vehicle?.lastKnownOdometer, onVehicleUpdated]);
 
   if (!vehicle) return null;
 
@@ -216,7 +228,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
             </thead>
             <tbody>
               {components.map((component, index) => {
-                const tillNowKm = usedKm(component, vehicle.lastKnownOdometer);
+                const tillNowKm = usedKm(component, latestOdometerKm);
                 const tillNowTripKm = tripKmTillNow(component, latestCumulativeTripKm);
                 return (
                   <tr key={`${component.name}-${index}`}>

@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { VEHICLE_TYRE_POSITIONS } from '@kps/shared';
 import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
-import { notifyVehicleDataChanged, VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
+import {
+  latestOdometerFromTrips,
+  notifyVehicleDataChanged,
+  VEHICLE_DATA_CHANGED_EVENT,
+} from '../../utils/vehicleDataRefresh';
 import CumulativeTripKmBox from './CumulativeTripKmBox';
 
 const MAX_MILEAGE_DIGITS = 7;
@@ -48,14 +52,17 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [latestCumulativeTripKm, setLatestCumulativeTripKm] = useState(null);
+  const [latestOdometerKm, setLatestOdometerKm] = useState(vehicle?.lastKnownOdometer ?? null);
 
   useEffect(() => {
     setTyres(tyreRows(vehicle?.tyres));
-  }, [vehicle?._id, vehicle?.tyres]);
+    setLatestOdometerKm(vehicle?.lastKnownOdometer ?? null);
+  }, [vehicle?._id, vehicle?.tyres, vehicle?.lastKnownOdometer]);
 
   useEffect(() => {
     if (!vehicle?._id) {
       setLatestCumulativeTripKm(null);
+      setLatestOdometerKm(null);
       return undefined;
     }
     let cancelled = false;
@@ -64,6 +71,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
         if (cancelled) return;
         const rows = buildMonthlyTripKmRows(res.data.trips || []);
         setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+        setLatestOdometerKm(latestOdometerFromTrips(res.data.trips || [], vehicle.lastKnownOdometer));
       })
       .catch(() => {
         if (!cancelled) setLatestCumulativeTripKm(null);
@@ -71,7 +79,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
     return () => {
       cancelled = true;
     };
-  }, [vehicle?._id]);
+  }, [vehicle?._id, vehicle?.lastKnownOdometer]);
 
   useEffect(() => {
     if (!vehicle?._id) return undefined;
@@ -89,6 +97,10 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
               const res = tripsResponse;
               const rows = buildMonthlyTripKmRows(res.data.trips || []);
               setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+              setLatestOdometerKm(latestOdometerFromTrips(
+                res.data.trips || [],
+                vehicleResponse.data.vehicle?.lastKnownOdometer
+              ));
             }
           })
           .catch(() => {
@@ -104,7 +116,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
       window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
       window.removeEventListener('focus', refreshTripMileage);
     };
-  }, [vehicle?._id, onVehicleUpdated]);
+  }, [vehicle?._id, vehicle?.lastKnownOdometer, onVehicleUpdated]);
 
   function updateTyre(position, field, value) {
     setTyres((current) => current.map((tyre) => (
@@ -239,7 +251,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
                       inputMode="numeric"
                       pattern="[0-9]*"
                       maxLength={MAX_MILEAGE_DIGITS}
-                      value={mileageUntilNow(tyre, vehicle.lastKnownOdometer)}
+                      value={mileageUntilNow(tyre, latestOdometerKm)}
                       placeholder="Calculated automatically"
                       readOnly
                     />

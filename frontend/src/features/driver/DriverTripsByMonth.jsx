@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { formatTripRoute, isCurrentOrPreviousMonth, formatMonthLabel, tripHistoryMonthKey } from '@kps/shared';
 import * as api from '../../api/api';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 // Closed trips grouped by history month (close date or later entry date), newest first.
 function groupClosedTripsByCloseMonth(trips) {
@@ -65,6 +66,7 @@ export default function DriverTripsByMonth({ vehicle, setError, setShowArchivedL
     setError('');
     try {
       const res = await api.createTrip(vehicle._id, {});
+      notifyVehicleDataChanged(vehicle._id);
       navigate(`/trips/${res.data.trip._id}`);
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to start a trip. Please try again.');

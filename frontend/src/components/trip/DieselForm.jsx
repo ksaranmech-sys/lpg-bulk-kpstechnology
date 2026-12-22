@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { dieselEntryError } from '@kps/shared';
 import * as api from '../../api/api';
 import { getEntryMaxDate, getEntryMinDate, getOdometerMinKm } from './tripDates';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function DieselForm({
   tripId,
@@ -39,6 +40,7 @@ export default function DieselForm({
         { volumeLitres, totalValue, paymentMethod, loadingPointTankFill: dieselFilledConfirmed, odometerKm: odometerKm || undefined, filledAt: filledAt || undefined, lat: gps?.lat, lng: gps?.lng },
         photo
       );
+      notifyVehicleDataChanged(trip.vehicle);
       setVolume(''); setTotalValue(''); setPaymentMethod('diesel_card'); setOdo(''); setFilledAt(''); setPhoto(null); setDieselFilledConfirmed(false);
       if (closeAfterSave) {
         await onSaved();

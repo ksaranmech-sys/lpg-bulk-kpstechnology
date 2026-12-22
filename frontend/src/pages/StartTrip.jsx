@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as api from '../api/api';
 import Layout from '../components/Layout';
+import { notifyVehicleDataChanged } from '../utils/vehicleDataRefresh';
 
 export default function StartTrip() {
   const { vehicleId } = useParams();
@@ -20,6 +21,7 @@ export default function StartTrip() {
       setCreating(true);
       try {
         const trip = await api.createTrip(vehicleId, {});
+        notifyVehicleDataChanged(vehicleId);
         navigate(`/trips/${trip.data.trip._id}`);
       } catch (err) {
         setError(err.response?.data?.error || 'Failed to start trip');

@@ -1,4 +1,12 @@
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
+import { latestOdometerFromTrips } from '../../utils/vehicleDataRefresh';
+
+test('uses the highest odometer from trip starts and diesel entries', () => {
+  expect(latestOdometerFromTrips([
+    { startOdometerKm: 1556575, dieselEntries: [{ odometerKm: 1562000 }, { odometerKm: null }] },
+    { startOdometerKm: 1570000, dieselEntries: [{ odometerKm: 1568000 }] },
+  ], 1550000)).toBe(1570000);
+});
 
 test('builds cumulative driver KM per month and includes months without trips', () => {
   const rows = buildMonthlyTripKmRows([
