@@ -10,20 +10,41 @@ export function notifyVehicleDataChanged(vehicleId = '') {
   }));
 }
 
-// Trips arrive newest first, so the odometer comes from the latest trip that has readings.
+// The odometer is the most recent reading by date (diesel fill date, or trip start date).
+// Trips arrive newest first, so trip order breaks ties when dates are missing.
 export function latestOdometerFromTrips(trips = [], fallback = null) {
+  let latest = null;
   for (const trip of trips || []) {
+    const tripTime = timeOf(trip.loadingDate) ?? timeOf(trip.createdAt) ?? 0;
     const readings = [
-      trip.startOdometerKm,
+      { odometer: trip.startOdometerKm, time: tripTime },
       ...(Array.isArray(trip.dieselEntries)
-        ? trip.dieselEntries.map((entry) => entry.odometerKm)
+        ? trip.dieselEntries.map((entry) => ({ odometer: entry.odometerKm, time: timeOf(entry.filledAt) ?? tripTime }))
         : []),
     ]
-      .filter((reading) => reading != null && reading !== '')
-      .map(Number)
-      .filter((reading) => Number.isFinite(reading) && reading >= 0);
-    if (readings.length) return Math.max(...readings);
+      .map((reading) => ({ odometer: toReading(reading.odometer), time: reading.time }))
+      .filter((reading) => reading.odometer != null);
+    if (!readings.length) continue;
+
+    const tripLatest = readings.reduce((best, reading) => (
+      reading.time > best.time || (reading.time === best.time && reading.odometer > best.odometer) ? reading : best
+    ));
+    if (!latest || tripLatest.time > latest.time) latest = tripLatest;
   }
+  if (latest) return latest.odometer;
   return fallback == null ? null : Number(fallback);
 }
+
+function timeOf(value) {
+  if (value == null || value === '') return null;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? time : null;
+}
+
+function toReading(value) {
+  if (value == null || value === '') return null;
+  const reading = Number(value);
+  return Number.isFinite(reading) && reading >= 0 ? reading : null;
+}
+
 
