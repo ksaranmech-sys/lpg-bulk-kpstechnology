@@ -1,7 +1,7 @@
 const Trip = require('../models/Trip');
 const User = require('../models/User');
 const { ROLES } = require('../config/constants');
-const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable } = require('../utils/tripEditPolicy');
+const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable, isRecentTripEditable } = require('../utils/tripEditPolicy');
 
 async function scopeToTrip(req, res, next) {
   const trip = await getTripOr404(req, res);
@@ -39,7 +39,8 @@ async function scopeToOpenTripForUser(req, res, next) {
     req.user.role === ROLES.VEHICLE_USER &&
     currentUser?.role === ROLES.VEHICLE_USER &&
     currentUser.isActive &&
-    String(trip.vehicle) === String(assignedVehicle)
+    String(trip.vehicle) === String(assignedVehicle) &&
+    (trip.status === 'open' || isRecentTripEditable(trip))
   ) {
     return next();
   }

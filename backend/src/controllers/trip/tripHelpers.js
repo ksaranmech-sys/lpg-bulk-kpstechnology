@@ -5,7 +5,7 @@ const User = require('../../models/User');
 const { computeTripSettlement } = require('../../utils/tripCalculations');
 const { TRIP_STATUS, ROLES, DIESEL_MIN_LITRES, DIESEL_MIN_RATE_PER_LITRE } = require('../../config/constants');
 const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
-const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable } = require('../../utils/tripEditPolicy');
+const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable, isRecentTripEditable } = require('../../utils/tripEditPolicy');
 
 function getClosingDieselDate(trip, fallback = null) {
   const closingEntry = trip.dieselEntries?.[trip.dieselEntries.length - 1];
@@ -247,9 +247,9 @@ async function getOpenTripOr404(req, res) {
     res.status(403).json({ error: 'Only the assigned user can edit an open trip' });
     return null;
   }
-  // Once the driver has pressed Trip Close, the trip is locked from further driver edits -
-  // only customer admins / super admins can still adjust it from here.
-  if (trip.status !== TRIP_STATUS.OPEN) {
+  // Once the driver has pressed Trip Close, the trip is locked from further driver edits,
+  // except for entries from the last 30 days.
+  if (trip.status !== TRIP_STATUS.OPEN && !isRecentTripEditable(trip)) {
     res.status(403).json({ error: 'This trip is already closed and can no longer be edited.' });
     return null;
   }

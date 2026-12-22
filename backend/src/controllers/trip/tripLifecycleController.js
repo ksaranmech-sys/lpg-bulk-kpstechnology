@@ -18,7 +18,7 @@ const {
   normalizeLocation,
 } = require('../../utils/corporationKm');
 const { computeTripIncome, resolveCorporation } = require('../../utils/tripIncome');
-const { isClosedTripEditable } = require('../../utils/tripEditPolicy');
+const { isClosedTripEditable, isRecentTripEditable } = require('../../utils/tripEditPolicy');
 const {
   getTripCloseDate,
   getEntryFloorDate,
@@ -244,6 +244,8 @@ async function getTrip(req, res) {
   const routeKmTable = routeKmTableForTrip(result, metaRoutes.loadRouteKmTable());
   result.editWindowClosed = [ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN].includes(req.user?.role) &&
     !isClosedTripEditable(trip);
+  // Drivers can edit closed-trip entries only within the last 30 days.
+  result.recentEntriesEditable = isRecentTripEditable(trip);
   result.odometerKm = trip.status === TRIP_STATUS.CLOSED && trip.settlement?.totalKm != null
     ? trip.settlement.totalKm
     : calculateTripKm(trip, nextTrip);

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isClosedTripEditable, isStatementMonthEditable } = require('../src/utils/tripEditPolicy');
+const { isClosedTripEditable, isRecentTripEditable, isStatementMonthEditable } = require('../src/utils/tripEditPolicy');
 
 test('allows trips within 60 days of the trip date', () => {
   const trip = { loadingDate: '2026-10-01T00:00:00.000Z' };
@@ -8,6 +8,13 @@ test('allows trips within 60 days of the trip date', () => {
   assert.equal(isClosedTripEditable(trip, new Date('2026-11-30T00:00:00.000Z')), true);
   assert.equal(isClosedTripEditable(trip, new Date('2026-11-30T00:00:01.000Z')), false);
 });
+
+test('recent edit window for drivers is 30 days from the trip date', () => {
+  const trip = { loadingDate: '2026-10-01T00:00:00.000Z' };
+  assert.equal(isRecentTripEditable(trip, new Date('2026-10-31T00:00:00.000Z')), true);
+  assert.equal(isRecentTripEditable(trip, new Date('2026-10-31T00:00:01.000Z')), false);
+});
+
 
 test('anchors the window on the trip salary date when its dates span months', () => {
   const trip = {

@@ -22,6 +22,7 @@ import UnloadingForm from '../components/trip/UnloadingForm';
 import UnloadingDetailsSummary from '../components/trip/UnloadingDetailsSummary';
 import EntriesSummary from '../components/trip/EntriesSummary';
 import TripIncomeSummary from '../components/trip/TripIncomeSummary';
+import { notifyVehicleDataChanged } from '../utils/vehicleDataRefresh';
 
 export default function TripDetail() {
   const { tripId } = useParams();
@@ -37,7 +38,11 @@ export default function TripDetail() {
   const [scrollTarget, setScrollTarget] = useState(null);
 
   const load = useCallback(
-    () => api.getTrip(tripId).then((res) => setTrip(res.data.trip)),
+    () => api.getTrip(tripId).then((res) => {
+      setTrip(res.data.trip);
+      // Entry edits change odometer, trip KM and expenses shown on the dashboard reminders.
+      notifyVehicleDataChanged(res.data.trip?.vehicle);
+    }),
     [tripId]
   );
   useEffect(() => { load(); }, [load]);
@@ -67,8 +72,8 @@ export default function TripDetail() {
   const unloadingDateText = formatDateLong(trip.unloadingDate);
 
   const routeUnloadingOptions = Array.from(new Set((meta.routeKmTable || []).map((row) => row.unloadingLocation).filter(Boolean)));
-  // Drivers cannot edit trips they've already closed. Admin edits are permitted through the salary deadline.
-  const lockedForDriver = user?.role === 'vehicle_user' && trip.status !== 'open';
+  // Drivers can edit closed trips only for entries from the last 30 days.
+  const lockedForDriver = user?.role === 'vehicle_user' && trip.status !== 'open' && !trip.recentEntriesEditable;
   const readOnly = lockedForDriver || trip.editWindowClosed;
 
   return (
@@ -86,6 +91,14 @@ export default function TripDetail() {
           Customer: {trip.customer?.companyName || 'Unknown'}
         </p>
       </div>
+      {trip.status !== 'open' && trip.recentEntriesEditable && user?.role === 'vehicle_user' && (
+        <p
+          role="status"
+          style={{ padding: 10, border: '1px solid #bfdbfe', borderRadius: 8, background: '#eff6ff', color: '#1e40af' }}
+        >
+          This trip is closed. Entries from the last 30 days can still be edited.
+        </p>
+      )}
       {trip.editWindowClosed && (
         <p
           role="status"

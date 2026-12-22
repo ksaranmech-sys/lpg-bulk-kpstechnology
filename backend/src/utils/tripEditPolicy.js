@@ -1,6 +1,8 @@
 const { getTripClosedDate } = require('./tripSalaryDate');
 
 const EDIT_WINDOW_DAYS = 60;
+// Entries from the last 30 days stay editable by drivers and admins, even after the trip is closed.
+const RECENT_EDIT_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CLOSED_TRIP_EDIT_ERROR =
@@ -21,12 +23,20 @@ function latestTripDateUpTo(trip, now) {
     .reduce((latest, date) => (!latest || date > latest ? date : latest), null);
 }
 
-function isClosedTripEditable(trip, now = new Date()) {
+function isWithinEditWindow(trip, days, now = new Date()) {
   const tripDate = latestTripDateUpTo(trip, now) || validDate(trip?.createdAt);
   if (!tripDate || tripDate.getTime() > now.getTime()) return false;
 
   const elapsed = now.getTime() - tripDate.getTime();
-  return elapsed <= EDIT_WINDOW_DAYS * DAY_MS;
+  return elapsed <= days * DAY_MS;
+}
+
+function isClosedTripEditable(trip, now = new Date()) {
+  return isWithinEditWindow(trip, EDIT_WINDOW_DAYS, now);
+}
+
+function isRecentTripEditable(trip, now = new Date()) {
+  return isWithinEditWindow(trip, RECENT_EDIT_WINDOW_DAYS, now);
 }
 
 // Statements belong to a calendar month (YYYY-MM). The window closes 60 days after the month ends (IST).
@@ -48,5 +58,6 @@ module.exports = {
   CLOSED_TRIP_EDIT_ERROR,
   STATEMENT_EDIT_ERROR,
   isClosedTripEditable,
+  isRecentTripEditable,
   isStatementMonthEditable,
 };
