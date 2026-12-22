@@ -14,6 +14,30 @@ function formatNumber(value) {
   return value == null || value === '' ? '-' : Number(value).toLocaleString('en-IN');
 }
 
+function usedOdometerKm(component, currentOdometer) {
+  if (component.startingOdometerKm == null || currentOdometer == null) return null;
+  const usage = Number(currentOdometer) - Number(component.startingOdometerKm);
+  return Number.isFinite(usage) && usage >= 0 ? usage : null;
+}
+
+function usedTripKm(component, latestTripKm) {
+  if (component.startingTripKm == null || latestTripKm == null) return null;
+  const usage = Number(latestTripKm) - Number(component.startingTripKm);
+  return Number.isFinite(usage) && usage >= 0 ? usage : null;
+}
+
+function splitStartingValues(component) {
+  const odometer = formatNumber(component.startingOdometerKm);
+  const trip = formatNumber(component.startingTripKm);
+  return `${odometer} / ${trip}`;
+}
+
+function splitTillNowValues(component, vehicle, latestTripKm) {
+  const odometer = formatNumber(usedOdometerKm(component, vehicle.lastKnownOdometer));
+  const trip = formatNumber(usedTripKm(component, latestTripKm));
+  return `${odometer} / ${trip}`;
+}
+
 function VehicleHeading({ vehicle }) {
   return <h3 style={{ margin: '0 0 6px' }}>{vehicle.vehicleNumber}</h3>;
 }
@@ -109,16 +133,24 @@ export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {}, dueOnl
       {components.length === 0 ? <EmptyLine /> : (
         <table>
           <thead>
-            <tr><th>Component</th><th>Starting Odometer (km)</th><th>Expected (km)</th><th>Reminder (km)</th></tr>
+            <tr>
+              <th>Component</th>
+              <th>Starting Odo (KM) / Starting Cumulative Trip KM</th>
+              <th>Till now KM (ODO) / Trip KM</th>
+              <th>Expected KM</th>
+              <th>Reminder KM</th>
+            </tr>
           </thead>
           <tbody>
             {components.map((component, index) => {
               const base = `${vehicle._id}-${component.name}`;
               const isDue = alertKeys.has(base) || alertKeys.has(`${base}-trip`);
+              const latestTripKm = latestTripKmByVehicle[vehicle._id];
               return (
                 <tr key={`${component.name}-${index}`} style={isDue ? DUE_ROW_STYLE : undefined}>
                   <td>{component.name || '-'}</td>
-                  <td>{formatNumber(component.startingOdometerKm)}</td>
+                  <td>{splitStartingValues(component)}</td>
+                  <td>{splitTillNowValues(component, vehicle, latestTripKm)}</td>
                   <td>{formatNumber(component.expectedKm)}</td>
                   <td>{formatNumber(component.reminderKm)}</td>
                 </tr>
