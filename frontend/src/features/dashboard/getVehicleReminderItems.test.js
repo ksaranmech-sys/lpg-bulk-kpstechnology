@@ -42,6 +42,7 @@ test('includes expired documents and those expiring in under 30 days, but exclud
   const reminders = getVehicleReminderItems([{
     _id: 'vehicle-3',
     vehicleNumber: 'KA03EF9012',
+    customerReminderDays: 29,
     documentReminders: {
       expired: { label: 'Expired Permit', expiryDate: dateOffsetByDays(-1) },
       in29Days: { label: 'Permit', expiryDate: dateOffsetByDays(29) },
@@ -50,6 +51,20 @@ test('includes expired documents and those expiring in under 30 days, but exclud
   }], { includeMaintenanceReminders: false });
 
   expect(reminders.map((reminder) => reminder.itemName)).toEqual(['Expired Permit', 'Permit']);
+});
+
+test('uses the customer-configured popup reminder days', () => {
+  const reminders = getVehicleReminderItems([{
+    _id: 'vehicle-4',
+    vehicleNumber: 'KA04GH3456',
+    customerReminderDays: 10,
+    documentReminders: {
+      in10Days: { label: 'Fitness', expiryDate: dateOffsetByDays(10) },
+      in11Days: { label: 'Permit', expiryDate: dateOffsetByDays(11) },
+    },
+  }], { includeMaintenanceReminders: false });
+
+  expect(reminders.map((reminder) => reminder.itemName)).toEqual(['Fitness']);
 });
 
 test('can exclude document reminders when the current view only exposes maintenance alerts', () => {

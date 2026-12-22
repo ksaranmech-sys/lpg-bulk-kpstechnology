@@ -31,6 +31,7 @@ router.post('/:customerId/users/:userId/monthly-summary/token', requireRole(ROLE
 router.get('/:customerId/income', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.getCustomerMonthlyIncome);
 router.patch('/:customerId/income/:tripId', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.incomeRowUpdate, ownCustomerOnly, ctrl.updateCustomerMonthlyIncomeRow);
 router.patch('/:customerId', requireRole(ROLES.SUPER_ADMIN), rules.updateCustomer, ctrl.updateCustomer);
+router.patch('/:customerId/reminder-days', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.updateCustomerReminderDays);
 router.patch('/:customerId/status', requireRole(ROLES.SUPER_ADMIN), rules.customerId, ctrl.setCustomerStatus);
 router.delete('/:customerId', requireRole(ROLES.SUPER_ADMIN), rules.customerId, ctrl.deleteCustomer);
 

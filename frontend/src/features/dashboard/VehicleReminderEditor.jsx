@@ -10,10 +10,14 @@ export default function VehicleReminderEditor({
   onSelectedVehicleId,
   hideVehicleSelector = false,
   hideHeading = false,
+  periodControls = null,
 }) {
   const [internalVehicleId, setInternalVehicleId] = useState('');
   const selectedVehicleId = controlledVehicleId ?? internalVehicleId;
   const [reminderDates, setReminderDates] = useState({});
+  const [reminderDays, setReminderDays] = useState('');
+  const [reminderDaysSaving, setReminderDaysSaving] = useState(false);
+  const [reminderDaysMessage, setReminderDaysMessage] = useState('');
   const [reminderDirty, setReminderDirty] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
   const [reminderMessage, setReminderMessage] = useState('');
@@ -31,10 +35,19 @@ export default function VehicleReminderEditor({
   useEffect(() => {
     if (!reminderVehicle) {
       setReminderDates({});
+      setReminderDays('');
       setReminderDirty(false);
       setReminderMessage('');
       return;
     }
+    const customer = reminderVehicle.customer;
+    setReminderDays(String(
+      Number.isInteger(customer?.reminderDays) ? customer.reminderDays
+        : (Number.isInteger(reminderVehicle.customerReminderDays)
+          ? reminderVehicle.customerReminderDays
+          : (Number.isInteger(reminderVehicle.reminderDays) ? reminderVehicle.reminderDays : 30))
+    ));
+    setReminderDaysMessage('');
     setReminderDates(Object.fromEntries(
       Object.entries(reminderVehicle.documentReminders || {}).map(([key, reminder]) => [
         key,
@@ -66,11 +79,80 @@ export default function VehicleReminderEditor({
     }
   }
 
+  async function saveReminderDays(event) {
+    event.preventDefault();
+    if (!reminderVehicle) return;
+    const customer = reminderVehicle.customer;
+    const customerId = customer?._id || customer;
+    if (!customerId) {
+      setReminderDaysMessage('Customer information is unavailable.');
+      return;
+    }
+    const days = Number.parseInt(reminderDays, 10);
+    if (!Number.isInteger(days) || days < 0 || days > 365) {
+      setReminderDaysMessage('Enter a whole number from 0 to 365.');
+      return;
+    }
+    setReminderDaysSaving(true);
+    setReminderDaysMessage('');
+    try {
+      await api.updateCustomerReminderDays(customerId, days);
+      setVehicles((current) => current.map((vehicle) => {
+        const vehicleCustomer = vehicle.customer;
+        const vehicleCustomerId = vehicleCustomer?._id || vehicleCustomer;
+        if (String(vehicleCustomerId) !== String(customerId)) return vehicle;
+        return {
+          ...vehicle,
+          customerReminderDays: days,
+          customer: {
+            ...(typeof vehicleCustomer === 'object' ? vehicleCustomer : {}),
+            _id: vehicleCustomerId,
+            reminderDays: days,
+          },
+        };
+      }));
+      setReminderDaysMessage('Reminder days saved.');
+    } catch (error) {
+      setReminderDaysMessage(error.response?.data?.error || 'Failed to save reminder days.');
+    } finally {
+      setReminderDaysSaving(false);
+    }
+  }
+
   if (vehicles.length === 0) return null;
 
   return (
     <div className={!hideHeading ? 'card' : undefined} style={!hideHeading ? { marginTop: 24, order: 9999 } : undefined}>
-      {!hideHeading && <h3 className="section-title" style={{ marginTop: 0 }}>Reminder / Expiry Dates</h3>}
+      {(periodControls || !hideHeading) && (
+        <div className="section-detail-header">
+          <h3 className="section-title section-detail-title">
+            {!hideHeading ? 'Reminder / Expiry Dates' : `Reminder / Expiry Dates - ${reminderVehicle?.vehicleNumber || ''}`}
+          </h3>
+          <form className="reminder-days-setting" onSubmit={saveReminderDays}>
+            <label htmlFor="customer-reminder-days">Reminder days</label>
+            <input
+              id="customer-reminder-days"
+              type="number"
+              min="0"
+              max="365"
+              value={reminderDays}
+              onChange={(event) => {
+                setReminderDays(event.target.value);
+                setReminderDaysMessage('');
+              }}
+            />
+            <button className="btn" type="submit" disabled={!reminderVehicle || reminderDaysSaving}>
+              {reminderDaysSaving ? 'Saving...' : 'Save'}
+            </button>
+            {reminderDaysMessage && (
+              <span className={`reminder-days-message${reminderDaysMessage.includes('saved') ? ' success' : ''}`}>
+                {reminderDaysMessage}
+              </span>
+            )}
+          </form>
+          {periodControls && <div className="section-detail-periods">{periodControls}</div>}
+        </div>
+      )}
       {!hideVehicleSelector && (
         <div className="field" style={{ maxWidth: 420 }}>
           <label htmlFor="document-reminder-vehicle">Select Vehicle</label>

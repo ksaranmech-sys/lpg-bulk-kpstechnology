@@ -168,6 +168,20 @@ async function updateCustomer(req, res) {
 }
 
 // PATCH /api/v1/customers/:customerId/status (super_admin only)
+async function updateCustomerReminderDays(req, res) {
+  const reminderDays = Number(req.body?.reminderDays);
+  if (!Number.isInteger(reminderDays) || reminderDays < 0 || reminderDays > 365) {
+    return res.status(400).json({ error: 'Reminder days must be a whole number from 0 to 365' });
+  }
+  const customer = await Customer.findByIdAndUpdate(
+    req.params.customerId,
+    { reminderDays },
+    { new: true, runValidators: true }
+  );
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
+  return res.json({ customer });
+}
+
 async function setCustomerStatus(req, res) {
   const { isActive } = req.body;
   if (typeof isActive !== 'boolean') {
@@ -240,6 +254,7 @@ module.exports = {
   listCustomers,
   getCustomer,
   updateCustomer,
+  updateCustomerReminderDays,
   setCustomerStatus,
   deleteCustomer,
   addVehicle,

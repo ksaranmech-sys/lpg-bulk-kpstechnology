@@ -150,6 +150,198 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
 
 .field { margin-bottom: 12px; }
 
+.section-period-form {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  flex-wrap: nowrap;
+}
+
+.section-period-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+}
+
+.section-period-field label {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.section-period-field select {
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 34px 7px 10px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.section-period-year { width: 112px; }
+.section-period-month { width: 150px; }
+
+.section-period-form .btn {
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.vehicle-expense-period-form {
+  width: auto;
+  margin: 0;
+  margin-left: auto;
+}
+
+.tyre-details-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+
+.tyre-details-title {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tyre-details-periods {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.tyre-details-periods .section-period-form {
+  width: auto;
+  margin: 0;
+}
+
+.section-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+
+.section-detail-title {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.section-detail-periods {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.section-detail-periods .section-period-form {
+  width: auto;
+  margin: 0;
+}
+
+.reminder-days-setting {
+  display: grid;
+  grid-template-columns: 112px auto;
+  align-items: end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.reminder-days-setting label {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.reminder-days-setting input {
+  width: 112px;
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+
+.reminder-days-setting .btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.reminder-days-setting .btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.reminder-days-message {
+  grid-column: 1 / -1;
+  color: #b42318;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.reminder-days-message.success { color: #1a7f4b; }
+
+@media (max-width: 900px) {
+  .tyre-details-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .section-detail-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .tyre-details-periods {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .tyre-details-periods .section-period-form {
+    justify-content: flex-end;
+  }
+
+  .section-detail-periods {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .section-detail-periods .section-period-form {
+    justify-content: flex-end;
+  }
+
+}
+
+@media (max-width: 640px) {
+  .section-period-form,
+  .vehicle-expense-period-form {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .section-period-year { width: 105px; }
+  .section-period-month { width: 145px; }
+}
+
 .trip-overview-table,
 .trip-km-table,
 .trip-detail-table,
@@ -363,7 +555,51 @@ tbody tr:hover { background: #f7fbfa; }
 .toll-status-wrap:focus .toll-status-tooltip,
 .toll-status-wrap:focus-within .toll-status-tooltip { display: block; }
 .toll-status-tooltip strong { display: block; margin-bottom: 4px; }
-.toll-tooltip-line { display: block; }
+.toll-status-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.toll-pdf-button {
+  border: 1px solid #9fb6c2;
+  border-radius: 4px;
+  background: #fff;
+  color: #126b7a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toll-pdf-button:hover,
+.toll-pdf-button:focus {
+  background: #edf7f9;
+  border-color: #126b7a;
+}
+.toll-tooltip-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  gap: 14px;
+  min-width: 420px;
+}
+.toll-tooltip-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.toll-tooltip-column > strong {
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+.toll-tooltip-route,
+.toll-tooltip-statement {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
 .toll-tooltip-route { color: #2e7d32; font-weight: 600; }
 .toll-tooltip-statement { color: #c62828; font-weight: 600; }
 .toll-calculation-table th:nth-child(1),
@@ -1459,7 +1695,7 @@ tbody tr:hover { background: #f7fbfa; }
 .dashboard-disclosure > summary::after {
   content: '▼';
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 8px;
   color: #176f78;
   font-size: 11px;
   transition: transform 0.15s ease;
@@ -1484,6 +1720,54 @@ tbody tr:hover { background: #f7fbfa; }
 .dashboard-disclosure > summary > .dashboard-disclosure-title {
   flex: 1 1 auto;
   margin: 0 !important;
+}
+
+.dashboard-disclosure-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.dashboard-disclosure-actions .field {
+  margin: 0;
+}
+
+.combined-reminder-vehicle {
+  min-width: 190px;
+  width: 190px;
+}
+
+.combined-reminder-vehicle label {
+  margin: 0 0 3px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.combined-reminder-vehicle select {
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 34px 7px 10px;
+  font-size: 14px;
+}
+
+.dashboard-disclosure-actions > .btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 7px 14px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .dashboard-disclosure-actions {
+    flex-wrap: wrap;
+  }
+
+  .combined-reminder-vehicle {
+    min-width: 160px;
+    width: 160px;
+  }
 }
 
 .dashboard-disclosure-content {

@@ -155,8 +155,22 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
     let tollPlazaColumn = 0;
     worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
       const header = normalizeHeader(getCellValue(cell));
-      if (includeTollHeaders && header === 'tollroute') tollRouteColumn = columnNumber;
-      if (includeTollHeaders && ['tollplaza', 'tollplazaname'].includes(header)) tollPlazaColumn = columnNumber;
+      if (includeTollHeaders && [
+        'tollroute',
+        'tollroutename',
+        'route',
+        'routename',
+      ].includes(header)) tollRouteColumn = columnNumber;
+      if (includeTollHeaders && [
+        'tollplaza',
+        'tollplazaname',
+        'plaza',
+        'plazaname',
+        'tollname',
+        'readername',
+        'sitename',
+        'locationname',
+      ].includes(header)) tollPlazaColumn = columnNumber;
       if ([
         'date',
         'settlementdate',

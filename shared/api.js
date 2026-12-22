@@ -219,6 +219,7 @@ export function createEndpoints(api) {
       return `${api.defaults.baseURL}/customers/${customerId}/users/${driverId}/monthly-summary?${query}`;
     },
     updateCustomer: (customerId, data) => api.patch(`/customers/${customerId}`, data),
+    updateCustomerReminderDays: (customerId, reminderDays) => api.patch(`/customers/${customerId}/reminder-days`, { reminderDays }),
     setCustomerStatus: (customerId, isActive) => api.patch(`/customers/${customerId}/status`, { isActive }),
     deleteCustomer: (customerId) => api.delete(`/customers/${customerId}`),
     addVehicleToCustomer: (customerId, data) => api.post(`/customers/${customerId}/vehicles`, data),

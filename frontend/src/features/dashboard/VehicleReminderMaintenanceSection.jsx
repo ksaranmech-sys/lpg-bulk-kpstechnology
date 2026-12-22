@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
 import VehicleMonthlyTripKm from './VehicleMonthlyTripKm';
@@ -35,7 +34,8 @@ export default function VehicleReminderMaintenanceSection({
   const [printTarget, setPrintTarget] = useState(null);
   const [tripRowsByVehicle, setTripRowsByVehicle] = useState([]);
   const [tripKmError, setTripKmError] = useState('');
-  const year = String(new Date().getFullYear());
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [combinedVehicleId, setCombinedVehicleId] = useState('all');
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
@@ -88,6 +88,19 @@ export default function VehicleReminderMaintenanceSection({
   }
 
   const controlsDisabled = vehicles.length === 0;
+  const combinedVehicles = combinedVehicleId === 'all'
+    ? vehicles
+    : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
+
+  function downloadMaintenanceAndReminders() {
+    const reportVehicle = combinedVehicleId === 'all'
+      ? 'All Vehicles'
+      : combinedVehicles[0]?.vehicleNumber || 'Selected Vehicle';
+    setPrintTarget({
+      id: 'report-maintenance-reminders',
+      title: `Vehicle Maintenance and Reminders - ${reportVehicle}`,
+    });
+  }
 
   if (loading) return (
     <DashboardDisclosure
@@ -108,33 +121,56 @@ export default function VehicleReminderMaintenanceSection({
       className="card"
       dashboardSection="vehicle-reminders-maintenance"
       style={{ order: 9999 }}
+      summaryActions={(
+        <>
+          <div className="combined-reminder-vehicle field">
+            <label htmlFor="combined-reminder-vehicle">Vehicle</label>
+            <select
+              id="combined-reminder-vehicle"
+              value={combinedVehicleId}
+              onChange={(event) => {
+                const nextVehicleId = event.target.value;
+                setCombinedVehicleId(nextVehicleId);
+                if (nextVehicleId !== 'all') setSelectedVehicleId(nextVehicleId);
+              }}
+            >
+              <option value="all">All vehicles</option>
+              {vehicles.map((vehicle) => (
+                <option key={vehicle._id} value={vehicle._id}>
+                  {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={downloadMaintenanceAndReminders}
+          >
+            Download PDF
+          </button>
+        </>
+      )}
     >
-      <div className="field" style={{ maxWidth: 420 }}>
-        <label htmlFor="reminder-maintenance-vehicle">Select Vehicle</label>
-        <SearchableVehicleSelect
-          id="reminder-maintenance-vehicle"
-          vehicles={vehicles}
-          value={selectedVehicleId}
-          onChange={setSelectedVehicleId}
-          getOptionLabel={(vehicle) => (
-            `${vehicle.vehicleNumber}${vehicle.driverName ? ` | ${vehicle.driverName}` : ''}`
-          )}
-        />
-      </div>
-
       <DashboardDisclosure
         title="Warranty Details/Major work done"
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <SectionPeriodControls
-          year={year}
-          selectedMonth={periodFor('warranty')}
-          onMonthChange={setPeriodFor('warranty')}
-          onDownload={() => downloadSection('warranty', 'Warranty Details')}
-          disabled={controlsDisabled}
+        <VehicleWarrantyDetails
+          vehicle={selectedVehicle}
+          onVehicleUpdated={onVehicleUpdated}
+          periodControls={(
+            <SectionPeriodControls
+              year={year}
+              onYearChange={setYear}
+              selectedMonth={periodFor('warranty')}
+              onMonthChange={setPeriodFor('warranty')}
+              onDownload={() => downloadSection('warranty', 'Warranty Details')}
+              disabled={controlsDisabled}
+            />
+          )}
         />
-        <VehicleWarrantyDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -142,13 +178,6 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <SectionPeriodControls
-          year={year}
-          selectedMonth={periodFor('reminder')}
-          onMonthChange={setPeriodFor('reminder')}
-          onDownload={() => downloadSection('reminder', 'Reminder / Expiry Dates')}
-          disabled={controlsDisabled}
-        />
         <VehicleReminderEditor
           vehicles={vehicles}
           setVehicles={setVehicles}
@@ -156,6 +185,16 @@ export default function VehicleReminderMaintenanceSection({
           onSelectedVehicleId={setSelectedVehicleId}
           hideVehicleSelector
           hideHeading
+          periodControls={(
+            <SectionPeriodControls
+              year={year}
+              onYearChange={setYear}
+              selectedMonth={periodFor('reminder')}
+              onMonthChange={setPeriodFor('reminder')}
+              onDownload={() => downloadSection('reminder', 'Reminder / Expiry Dates')}
+              disabled={controlsDisabled}
+            />
+          )}
         />
       </DashboardDisclosure>
 
@@ -164,15 +203,23 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <SectionPeriodControls
+        {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
+        <VehicleMonthlyTripKm
+          vehicleId={selectedVehicleId}
+          vehicleNumber={selectedVehicle?.vehicleNumber}
           year={year}
           selectedMonth={periodFor('trip-km')}
-          onMonthChange={setPeriodFor('trip-km')}
-          onDownload={downloadTripKm}
-          disabled={controlsDisabled}
+          periodControls={(
+            <SectionPeriodControls
+              year={year}
+              onYearChange={setYear}
+              selectedMonth={periodFor('trip-km')}
+              onMonthChange={setPeriodFor('trip-km')}
+              onDownload={downloadTripKm}
+              disabled={controlsDisabled}
+            />
+          )}
         />
-        {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
-        <VehicleMonthlyTripKm vehicleId={selectedVehicleId} year={year} selectedMonth={periodFor('trip-km')} />
       </DashboardDisclosure>
 
       <DashboardDisclosure
@@ -180,13 +227,6 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <SectionPeriodControls
-          year={year}
-          selectedMonth={periodFor('maintenance')}
-          onMonthChange={setPeriodFor('maintenance')}
-          onDownload={() => downloadSection('maintenance', 'Vehicle Maintenance')}
-          disabled={controlsDisabled}
-        />
         <VehicleMaintenanceSection
           vehicles={vehicles}
           loading={loading}
@@ -196,6 +236,16 @@ export default function VehicleReminderMaintenanceSection({
           hideVehicleSelector
           hideHeading
           hideWarrantyAndTyres
+          periodControls={(
+            <SectionPeriodControls
+              year={year}
+              onYearChange={setYear}
+              selectedMonth={periodFor('maintenance')}
+              onMonthChange={setPeriodFor('maintenance')}
+              onDownload={() => downloadSection('maintenance', 'Vehicle Maintenance')}
+              disabled={controlsDisabled}
+            />
+          )}
         />
       </DashboardDisclosure>
 
@@ -204,18 +254,37 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <SectionPeriodControls
-          year={year}
-          selectedMonth={periodFor('tyre')}
-          onMonthChange={setPeriodFor('tyre')}
-          onDownload={() => downloadSection('tyre', 'Tyre Details')}
-          disabled={controlsDisabled}
+        <VehicleTyreDetails
+          vehicle={selectedVehicle}
+          onVehicleUpdated={onVehicleUpdated}
+          periodControls={(
+            <SectionPeriodControls
+              year={year}
+              onYearChange={setYear}
+              selectedMonth={periodFor('tyre')}
+              onMonthChange={setPeriodFor('tyre')}
+              onDownload={() => downloadSection('tyre', 'Tyre Details')}
+              disabled={controlsDisabled}
+            />
+          )}
         />
-        <VehicleTyreDetails vehicle={selectedVehicle} onVehicleUpdated={onVehicleUpdated} />
       </DashboardDisclosure>
     </DashboardDisclosure>
     {/* Reports sit outside the disclosures: closed <details> would hide them from the print. */}
     <div>
+      <SectionReport
+        id="report-maintenance-reminders"
+        title={`Vehicle Maintenance and Reminders - ${combinedVehicleId === 'all'
+          ? 'All Vehicles'
+          : combinedVehicles[0]?.vehicleNumber || 'Selected Vehicle'}`}
+      >
+        <MaintenanceReport
+          vehicles={combinedVehicles}
+          latestTripKmByVehicle={latestTripKmByVehicle}
+          dueOnly
+        />
+        <ReminderReport vehicles={combinedVehicles} dueOnly />
+      </SectionReport>
       <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
         <WarrantyReport vehicles={vehicles} />
       </SectionReport>

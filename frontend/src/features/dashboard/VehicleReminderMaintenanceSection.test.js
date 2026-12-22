@@ -2,24 +2,39 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VehicleReminderMaintenanceSection from './VehicleReminderMaintenanceSection';
 
-jest.mock('./VehicleReminderEditor', () => ({ vehicles, selectedVehicleId }) => (
-  <div>Reminder for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
+jest.mock('./VehicleReminderEditor', () => ({ vehicles, selectedVehicleId, periodControls }) => (
+  <div>
+    <span>Reminder for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</span>
+    {periodControls}
+  </div>
 ));
 
-jest.mock('./VehicleMaintenanceSection', () => ({ vehicles, selectedVehicleId }) => (
-  <div>Maintenance for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
+jest.mock('./VehicleMaintenanceSection', () => ({ vehicles, selectedVehicleId, periodControls }) => (
+  <div>
+    <span>Maintenance for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</span>
+    {periodControls}
+  </div>
 ));
 
-jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId }) => (
-  <div>Trip KM for {vehicleId}</div>
+jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId, periodControls }) => (
+  <div>
+    <span>Trip KM for {vehicleId}</span>
+    {periodControls}
+  </div>
 ));
 
-jest.mock('../driver/VehicleWarrantyDetails', () => ({ vehicle }) => (
-  <div>Warranty for {vehicle?.vehicleNumber}</div>
+jest.mock('../driver/VehicleWarrantyDetails', () => ({ vehicle, periodControls }) => (
+  <div>
+    <span>Warranty for {vehicle?.vehicleNumber}</span>
+    {periodControls}
+  </div>
 ));
 
-jest.mock('../driver/VehicleTyreDetails', () => ({ vehicle }) => (
-  <div>Tyres for {vehicle?.vehicleNumber}</div>
+jest.mock('../driver/VehicleTyreDetails', () => ({ vehicle, periodControls }) => (
+  <div>
+    <span>Tyres for {vehicle?.vehicleNumber}</span>
+    {periodControls}
+  </div>
 ));
 
 test('uses one vehicle selector for reminders and maintenance', async () => {
@@ -42,7 +57,9 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
     );
   });
 
-  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
+  const combinedVehicleSelect = container.querySelector('#combined-reminder-vehicle');
+  expect(combinedVehicleSelect).not.toBeNull();
+  expect(combinedVehicleSelect.value).toBe('all');
   expect(container.textContent).toContain('Reminder for KA01AB1234');
   expect(container.textContent).toContain('Maintenance for KA01AB1234');
   expect(container.textContent).toContain('Warranty for KA01AB1234');
@@ -62,17 +79,9 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
     .filter((child) => child.tagName === 'DETAILS')
     .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px', '12px']);
 
-  const vehicleInput = container.querySelector('#reminder-maintenance-vehicle');
-  await act(async () => vehicleInput.focus());
   await act(async () => {
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    setValue.call(vehicleInput, 'KA02CD5678');
-    vehicleInput.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => {
-    Array.from(container.querySelectorAll('[role="option"]'))
-      .find((option) => option.textContent === 'KA02CD5678')
-      .click();
+    combinedVehicleSelect.value = 'vehicle-2';
+    combinedVehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
 
   expect(container.textContent).toContain('Reminder for KA02CD5678');
@@ -101,8 +110,16 @@ test('every section has a period selector and a Download PDF button', async () =
   });
 
   const downloads = Array.from(container.querySelectorAll('button')).filter((button) => button.textContent === 'Download PDF');
-  expect(downloads).toHaveLength(5);
-  expect(container.querySelectorAll('[role="tablist"]')).toHaveLength(5);
+  expect(downloads).toHaveLength(6);
+  const combinedVehicleSelect = container.querySelector('#combined-reminder-vehicle');
+  expect(combinedVehicleSelect).not.toBeNull();
+  expect(combinedVehicleSelect.value).toBe('all');
+  expect(Array.from(combinedVehicleSelect.options).map((option) => option.textContent)).toContain('All vehicles');
+  const yearLabels = Array.from(container.querySelectorAll('label')).filter((label) => label.textContent === 'Year');
+  const monthLabels = Array.from(container.querySelectorAll('label')).filter((label) => label.textContent === 'Month');
+  expect(yearLabels).toHaveLength(5);
+  expect(monthLabels).toHaveLength(5);
+  expect(container.querySelectorAll('.section-period-form')).toHaveLength(5);
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

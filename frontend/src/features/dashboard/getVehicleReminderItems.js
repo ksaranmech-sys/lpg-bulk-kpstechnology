@@ -9,7 +9,14 @@ export function getVehicleReminderItems(vehicles = [], {
   const expiryReminders = includeExpiryReminders
     ? vehicles.flatMap((vehicle) => (
       Object.entries(vehicle.documentReminders || {})
-        .filter(([, reminder]) => reminder?.expiryDate && daysUntil(reminder.expiryDate) < 30)
+        .filter(([, reminder]) => {
+          if (!reminder?.expiryDate) return false;
+          const remaining = daysUntil(reminder.expiryDate);
+          const customer = vehicle.customer;
+          const reminderDays = Number(customer?.reminderDays ?? vehicle.customerReminderDays);
+          const threshold = Number.isInteger(reminderDays) && reminderDays >= 0 ? reminderDays : 30;
+          return remaining <= threshold;
+        })
         .map(([key, reminder]) => ({
           key: `document-${vehicle._id}-${key}`,
           type: 'document',

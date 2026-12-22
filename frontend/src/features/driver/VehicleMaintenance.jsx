@@ -57,7 +57,7 @@ function tripKmTillNow(component, latestCumulativeTripKm) {
   return Number.isFinite(usage) && usage >= 0 ? usage : null;
 }
 
-export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarrantyAndTyres = false }) {
+export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarrantyAndTyres = false, periodControls = null }) {
   const [components, setComponents] = useState(() => maintenanceRows(vehicle?.maintenanceComponents));
   const [newComponentName, setNewComponentName] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -165,11 +165,12 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
 
   return (
     <section className="card" aria-labelledby="vehicle-maintenance-title">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
-        <h3 id="vehicle-maintenance-title" className="section-title" style={{ margin: 0 }}>
+      <div className="section-detail-header">
+        <h3 id="vehicle-maintenance-title" className="section-title section-detail-title">
           Vehicle Maintenance - {vehicle.vehicleNumber}
         </h3>
         <CumulativeTripKmBox latestCumulativeTripKm={latestCumulativeTripKm} />
+        {periodControls && <div className="section-detail-periods">{periodControls}</div>}
       </div>
       <p style={{ color: '#666', marginTop: -4 }}>
         Enter the odometer reading when each component was serviced and its expected service interval.

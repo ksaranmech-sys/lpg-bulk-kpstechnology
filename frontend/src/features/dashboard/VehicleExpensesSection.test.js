@@ -23,10 +23,12 @@ async function renderSection(container) {
   return root;
 }
 
-// Tab 0 is "All months"; tabs 1-12 are January-December.
-async function selectMonthTab(container, index) {
-  const tab = container.querySelectorAll('[role="tab"]')[index];
-  await act(async () => tab.click());
+async function selectMonth(container, monthNumber) {
+  const select = container.querySelector('#vehicle-expense-month');
+  await act(async () => {
+    select.value = monthNumber;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 test('shows all vehicles below the header controls', async () => {
@@ -56,7 +58,7 @@ test('filters the vehicle table by month for the current year', async () => {
   expect(container.textContent).toContain(`Total ${year}: Rs 24,500`);
   expect(container.textContent).toContain(`January ${year}`);
 
-  await selectMonthTab(container, 12);
+  await selectMonth(container, '12');
   expect(container.textContent).toContain(`Total December ${year}: Rs 23,500`);
   expect(container.textContent).not.toContain(`January ${year}`);
 
@@ -73,7 +75,7 @@ test('Download PDF prints every vehicle for the selected period', async () => {
   const originalPrint = window.print;
   window.print = jest.fn();
 
-  await selectMonthTab(container, 12);
+  await selectMonth(container, '12');
   const downloadButton = Array.from(container.querySelectorAll('button'))
     .find((button) => button.textContent.trim() === 'Download PDF');
   await act(async () => downloadButton.click());

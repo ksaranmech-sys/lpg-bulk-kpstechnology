@@ -15,7 +15,7 @@ function numberOrNull(value) {
   return value === '' ? null : Number(value);
 }
 
-export default function VehicleWarrantyDetails({ vehicle, onVehicleUpdated }) {
+export default function VehicleWarrantyDetails({ vehicle, onVehicleUpdated, periodControls = null }) {
   const [details, setDetails] = useState(() => warrantyRows(vehicle?.warrantyDetails));
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -85,9 +85,12 @@ export default function VehicleWarrantyDetails({ vehicle, onVehicleUpdated }) {
 
   return (
     <section className="card" aria-labelledby="vehicle-warranty-title">
-      <h4 id="vehicle-warranty-title" className="section-title" style={{ marginTop: 0 }}>
-        Warranty Details - {vehicle.vehicleNumber}
-      </h4>
+      <div className="section-detail-header">
+        <h4 id="vehicle-warranty-title" className="section-title section-detail-title">
+          Warranty Details - {vehicle.vehicleNumber}
+        </h4>
+        {periodControls && <div className="section-detail-periods">{periodControls}</div>}
+      </div>
       {details.length === 0 && !editing ? <p>No warranty details added.</p> : (
         <form onSubmit={saveWarranties}>
           <div style={{ overflowX: 'auto' }}>

@@ -43,7 +43,7 @@ function mileageInputValue(value) {
   return value.replace(/\D/g, '').slice(0, MAX_MILEAGE_DIGITS);
 }
 
-export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
+export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodControls = null }) {
   const [tyres, setTyres] = useState(() => tyreRows(vehicle?.tyres));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -107,9 +107,10 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated }) {
 
   return (
     <form className="card" style={{ marginTop: 24 }} onSubmit={saveTyres}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
-        <h3 className="section-title" style={{ margin: 0 }}>Tyre Details - {vehicle.vehicleNumber}</h3>
+      <div className="tyre-details-header">
+        <h3 className="section-title tyre-details-title">Tyre Details - {vehicle.vehicleNumber}</h3>
         <CumulativeTripKmBox latestCumulativeTripKm={latestCumulativeTripKm} />
+        {periodControls && <div className="tyre-details-periods">{periodControls}</div>}
       </div>
       <p style={{ color: '#666', marginTop: -4 }}>
         Enter tyre numbers and ODO readings. Mileage is calculated using the vehicle's latest ODO and can be edited.

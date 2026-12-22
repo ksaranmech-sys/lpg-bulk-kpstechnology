@@ -5,6 +5,7 @@ import { formatVerificationDate } from './dieselVerificationData';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getCalculationStorageKey } from './verificationStorage';
 import { getCustomerId } from './verificationFormat';
+import { SectionReport, printSectionReport } from './SectionReport';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -40,9 +41,11 @@ function tollRecordsFromUploads(uploads) {
 
 function normalizeRouteText(text) {
   return String(text || '')
-    .replace(/\s*(->|→)\s*/g, ' → ')
-    .replace(/\s+/g, ' ')
-    .trim()
+    .replace(/\s*(?:->|→)\s*/g, ' → ')
+    .split('→')
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' → ')
     .toUpperCase();
 }
 
@@ -79,7 +82,9 @@ function unmatchedTollNames(names, otherNames) {
 }
 
 function tollStatusForRow(row, tollRoutes) {
-  const routeKey = normalizeRouteText([row.loading, row.unloading, row.fillingOrderLocation].join(' → '));
+  const routeKey = normalizeRouteText(
+    [row.loading, row.unloading, row.fillingOrderLocation].filter(Boolean).join(' → ')
+  );
   const matchingRoutes = tollRoutes.filter((route) => normalizeRouteText(route.route) === routeKey);
   if (!matchingRoutes.length) return TOLL_STATUS.grey;
   const tripNames = sortedTollNames(row.tollNames);
@@ -508,33 +513,57 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                           {row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}
                         </td>
                         <td data-label="Toll status">
-                          {status.key === 'red' ? (
-                            <span className="toll-status-wrap" tabIndex={0}>
-                              <span
-                                className="toll-status-dot toll-status-red"
-                                role="img"
-                                aria-label={`Toll status: ${status.label}`}
-                              />
-                              <span className="toll-status-tooltip" role="tooltip">
-                                <strong>Verification mismatch</strong>
-                                <span className="toll-tooltip-line">
-                                  Route toll names:{' '}
-                                  <span className="toll-tooltip-route">{status.routeOnlyNames.join(', ') || 'None'}</span>
-                                </span>
-                                <span className="toll-tooltip-line">
-                                  Statement toll names:{' '}
-                                  <span className="toll-tooltip-statement">{status.statementOnlyNames.join(', ') || 'None'}</span>
+                          <span className="toll-status-actions">
+                            {status.key === 'red' ? (
+                              <span className="toll-status-wrap" tabIndex={0}>
+                                <span
+                                  className="toll-status-dot toll-status-red"
+                                  role="img"
+                                  aria-label={`Toll status: ${status.label}`}
+                                />
+                                <span className="toll-status-tooltip" role="tooltip">
+                                  <strong>Verification mismatch</strong>
+                                  <span className="toll-tooltip-columns">
+                                    <span className="toll-tooltip-column">
+                                      <strong>Route toll names</strong>
+                                      <span className="toll-tooltip-route">
+                                        {(status.routeOnlyNames.length ? status.routeOnlyNames : ['None']).map((name) => (
+                                          <span key={name}>{name}</span>
+                                        ))}
+                                      </span>
+                                    </span>
+                                    <span className="toll-tooltip-column">
+                                      <strong>Statement toll names</strong>
+                                      <span className="toll-tooltip-statement">
+                                        {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
+                                          <span key={name}>{name}</span>
+                                        ))}
+                                      </span>
+                                    </span>
+                                  </span>
                                 </span>
                               </span>
-                            </span>
-                          ) : (
-                            <span
-                              className={`toll-status-dot toll-status-${status.key}`}
-                              role="img"
-                              aria-label={`Toll status: ${status.label}`}
-                              title={status.title}
-                            />
-                          )}
+                            ) : (
+                              <span
+                                className={`toll-status-dot toll-status-${status.key}`}
+                                role="img"
+                                aria-label={`Toll status: ${status.label}`}
+                                title={status.title}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              className="toll-pdf-button"
+                              onClick={() => printSectionReport(
+                                'toll-charge-comparison-report',
+                                `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
+                              )}
+                              aria-label="Download toll comparison PDF"
+                              title="Download toll comparison PDF"
+                            >
+                              PDF ↓
+                            </button>
+                          </span>
                         </td>
                       </tr>
                     );
@@ -552,6 +581,42 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
               </table>
             </div>
           )}
+      <SectionReport
+        id="toll-charge-comparison-report"
+        title={`Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`}
+      >
+        {rows.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>S.No</th>
+                <th>Route</th>
+                <th>Unloading Date</th>
+                <th>Load Turn Date &amp; Time</th>
+                <th>Toll Calculation</th>
+                <th>Toll Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => {
+                const status = tollStatusForRow(row, tollRoutes);
+                return (
+                  <tr key={row.id}>
+                    <td>{index + 1}</td>
+                    <td>{[row.loading, row.unloading, row.fillingOrderLocation].filter(Boolean).join(' → ')}</td>
+                    <td>{formatVerificationDate(row.unloadingDate)}</td>
+                    <td>{formatDateTime(row.loadTurnDate)}</td>
+                    <td>{row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}</td>
+                    <td>{status.label}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p>No toll comparison data available.</p>
+        )}
+      </SectionReport>
       </div>
     </DashboardDisclosure>
   );

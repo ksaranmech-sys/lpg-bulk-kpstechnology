@@ -22,28 +22,52 @@ export function periodLabelFor(year, month) {
   return month === ALL_PERIODS ? year : formatMonthLabel(`${year}-${month}`);
 }
 
-// Period tabs (All + 12 months) on the left and Download PDF on the right, in one row.
-export function SectionPeriodControls({ year, selectedMonth, onMonthChange, onDownload, disabled = false }) {
+// Year and month selectors stay in one compact row beside Download PDF.
+export function SectionPeriodControls({
+  year,
+  selectedMonth,
+  onMonthChange,
+  onYearChange,
+  onDownload,
+  disabled = false,
+  yearOptions,
+}) {
+  const currentYear = new Date().getFullYear();
+  const years = yearOptions || Array.from({ length: 11 }, (_, index) => String(currentYear - 5 + index));
+  const yearSelectId = React.useId();
+  const monthSelectId = React.useId();
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-      <div
-        role="tablist"
-        aria-label={`Period for ${year}`}
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(13, minmax(44px, 1fr))', gap: 6, flex: 1, minWidth: 0, overflowX: 'auto' }}
-      >
-        {[ALL_PERIODS, ...PERIOD_MONTHS].map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={selectedMonth === key}
-            className={`btn ${selectedMonth === key ? '' : 'secondary'}`}
-            onClick={() => onMonthChange(key)}
-            style={{ padding: '6px 4px', fontSize: 13, width: '100%', whiteSpace: 'nowrap' }}
-          >
-            {key === ALL_PERIODS ? 'All' : new Date(Number(year), Number(key) - 1, 1).toLocaleDateString('en-IN', { month: 'short' })}
-          </button>
-        ))}
+    <div className="section-period-form">
+      <div className="section-period-field section-period-year">
+        <label htmlFor={yearSelectId}>Year</label>
+        <select
+          id={yearSelectId}
+          value={year}
+          onChange={(event) => onYearChange?.(event.target.value)}
+          disabled={!onYearChange}
+        >
+          {years.map((optionYear) => (
+            <option key={optionYear} value={optionYear}>{optionYear}</option>
+          ))}
+        </select>
+      </div>
+      <div className="section-period-field section-period-month">
+        <label htmlFor={monthSelectId}>Month</label>
+        <select
+          id={monthSelectId}
+          value={selectedMonth}
+          onChange={(event) => onMonthChange(event.target.value)}
+        >
+          <option value={ALL_PERIODS}>All</option>
+          {PERIOD_MONTHS.map((key) => (
+            <option key={key} value={key}>
+              {new Date(Number(year), Number(key) - 1, 1).toLocaleDateString('en-IN', {
+                month: 'long',
+              })}
+            </option>
+          ))}
+        </select>
       </div>
       <button type="button" className="btn" onClick={onDownload} disabled={disabled} style={{ flex: 'none' }}>
         Download PDF

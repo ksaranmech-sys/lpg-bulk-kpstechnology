@@ -78,7 +78,7 @@ export const {
   updateOtherExpense, deleteOtherExpense,
   createCustomer, listCustomers, getCustomer, getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow,
   getDriverMonthlySalary, downloadDriverMonthlySummary, getDriverMonthlySummaryUrl,
-  updateCustomer, setCustomerStatus, deleteCustomer,
+  updateCustomer, updateCustomerReminderDays, setCustomerStatus, deleteCustomer,
   addVehicleToCustomer, createVehicleUser, updateVehicleUser, deleteVehicleUser,
   bulkUpdateVehicleUsers, bulkDeleteVehicleUsers,
   listLeaves, createLeave, updateLeave, deleteLeave,

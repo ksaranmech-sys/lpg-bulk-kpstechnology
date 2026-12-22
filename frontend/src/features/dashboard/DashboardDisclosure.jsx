@@ -9,6 +9,7 @@ export default function DashboardDisclosure({
   dashboardSection,
   testId,
   defaultOpen = false,
+  summaryActions = null,
   children,
 }) {
   const Heading = `h${headingLevel}`;
@@ -24,6 +25,14 @@ export default function DashboardDisclosure({
     >
       <summary>
         <Heading className="dashboard-disclosure-title section-title">{title}</Heading>
+        {summaryActions && (
+          <div
+            className="dashboard-disclosure-actions"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {summaryActions}
+          </div>
+        )}
       </summary>
       <div className="dashboard-disclosure-content">{children}</div>
     </details>

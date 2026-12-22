@@ -4,7 +4,7 @@ import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
 import { filterTripRowsByPeriod } from './SectionReports';
 
-export default function VehicleMonthlyTripKm({ vehicleId, year, selectedMonth }) {
+export default function VehicleMonthlyTripKm({ vehicleId, vehicleNumber = '', year, selectedMonth, periodControls = null }) {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +39,12 @@ export default function VehicleMonthlyTripKm({ vehicleId, year, selectedMonth })
   const rows = filterTripRowsByPeriod(buildMonthlyTripKmRows(trips), year, selectedMonth);
   if (rows.length === 0) return <p>No trips recorded for this period.</p>;
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <section className="card">
+      <div className="section-detail-header">
+        <h3 className="section-title section-detail-title">Monthly Trip KM - {vehicleNumber}</h3>
+        {periodControls && <div className="section-detail-periods">{periodControls}</div>}
+      </div>
+      <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr>
@@ -60,6 +65,7 @@ export default function VehicleMonthlyTripKm({ vehicleId, year, selectedMonth })
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </section>
   );
 }

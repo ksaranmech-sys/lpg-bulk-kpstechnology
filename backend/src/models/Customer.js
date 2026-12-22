@@ -15,6 +15,7 @@ const customerSchema = new mongoose.Schema(
     gstRegistered: { type: Boolean, default: false },
     proprietor: { type: Boolean, default: false },
     partnership: { type: Boolean, default: false },
+    reminderDays: { type: Number, min: 0, max: 365, default: 30 },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

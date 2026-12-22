@@ -382,6 +382,9 @@ test('marks a trip green when its route and toll names match, and red when names
   expect(redDot).not.toBeNull();
   expect(red.querySelector('.toll-tooltip-route').textContent).toBe('Chennai Toll Plaza');
   expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('None');
+  expect(red.querySelector('.toll-tooltip-columns')).not.toBeNull();
+  expect(red.querySelectorAll('.toll-tooltip-column')).toHaveLength(2);
+  expect(red.querySelector('.toll-pdf-button')).not.toBeNull();
 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
@@ -460,6 +463,26 @@ test('uses the earliest vehicle-specific toll timestamp for its first trip', () 
 
   expect(rows).toHaveLength(1);
   expect(rows[0].tollFromDocument).toBe(65);
+});
+
+test('uses Toll Route as a fallback for Toll Plaza in trip verification', () => {
+  const rows = buildTollVerificationRows([
+    {
+      _id: 'trip-1',
+      loadingDate: '2026-11-19T00:00:00.000Z',
+      turnDate: '2026-11-20T12:00:00.000Z',
+      status: 'closed',
+    },
+  ], '2026-11', [
+    {
+      date: '2026-11-20T10:00:00.000Z',
+      amount: 25,
+      vehicleNumber: 'KA01AB1234',
+      tollRouteName: 'Athur Toll Plaza',
+    },
+  ], 'KA01AB1234');
+
+  expect(rows[0].tollNames).toEqual(['Athur Toll Plaza']);
 });
 
 test('uses IST month boundaries when selecting trips and keeps the Load Turn cutoff exclusive', () => {

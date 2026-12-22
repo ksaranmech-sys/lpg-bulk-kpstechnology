@@ -24,10 +24,6 @@ const REPORT_CSS = `
   .vehicle-expenses-report th, .vehicle-expenses-report td { border-color: #999; padding: 4px 6px; font-size: 12px; }
 }`;
 
-function shortMonthLabel(year, month) {
-  return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString('en-IN', { month: 'short' });
-}
-
 // Month rows (newest first) and total for one vehicle in a year, or in one month of that year.
 function summarizeExpenses(expenses, vehicleId, year, month) {
   const months = {};
@@ -59,7 +55,8 @@ export default function VehicleExpensesSection({
   }
 
   const currentYear = new Date().getFullYear();
-  const selectedYear = String(currentYear);
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
+  const yearOptions = Array.from({ length: 11 }, (_, index) => String(currentYear - 5 + index));
   const [selectedMonth, setSelectedMonth] = useState(ALL_MONTHS);
 
   const periodLabel = selectedMonth === ALL_MONTHS
@@ -87,30 +84,43 @@ export default function VehicleExpensesSection({
           {!hideHeading && <h3 className="section-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses</h3>}
           <span style={{ fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginLeft: 'auto' }}>
+        <form
+          onSubmit={(event) => event.preventDefault()}
+          className="section-period-form vehicle-expense-period-form"
+        >
+          <div className="section-period-field section-period-year">
+            <label htmlFor="vehicle-expense-year">Year</label>
+            <select
+              id="vehicle-expense-year"
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(event.target.value)}
+            >
+              {yearOptions.map((optionYear) => (
+                <option key={optionYear} value={optionYear}>{optionYear}</option>
+              ))}
+            </select>
+          </div>
+          <div className="section-period-field section-period-month">
+            <label htmlFor="vehicle-expense-month">Month</label>
+            <select
+              id="vehicle-expense-month"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+            >
+              <option value={ALL_MONTHS}>All</option>
+              {MONTHS.map((key) => (
+                <option key={key} value={key}>
+                  {new Date(Number(selectedYear), Number(key) - 1, 1).toLocaleDateString('en-IN', {
+                    month: 'long',
+                  })}
+                </option>
+              ))}
+            </select>
+          </div>
           <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
             Download PDF
           </button>
-        </div>
-      </div>
-      <div
-        role="tablist"
-        aria-label="Expense month"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(13, minmax(64px, 1fr))', gap: 6, marginBottom: 16, overflowX: 'auto' }}
-      >
-        {[ALL_MONTHS, ...MONTHS].map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={selectedMonth === key}
-            className={`btn ${selectedMonth === key ? '' : 'secondary'}`}
-            onClick={() => setSelectedMonth(key)}
-            style={{ padding: '6px 4px', fontSize: 13, width: '100%', whiteSpace: 'nowrap' }}
-          >
-            {key === ALL_MONTHS ? 'All' : shortMonthLabel(selectedYear, key)}
-          </button>
-        ))}
+        </form>
       </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (

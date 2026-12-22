@@ -1,6 +1,6 @@
 const Vehicle = require('../models/Vehicle');
-const User = require('../models/User');
 const Customer = require('../models/Customer');
+const User = require('../models/User');
 const Trip = require('../models/Trip');
 const VehicleExpense = require('../models/VehicleExpense');
 const Leave = require('../models/Leave');
@@ -39,7 +39,7 @@ function withTyreMileage(tyres = [], currentOdometer) {
   });
 }
 
-function getDocumentReminderStatus(doc, key) {
+function getDocumentReminderStatus(doc, key, reminderDays) {
   if (!doc || !doc.expiryDate) return { due: false, status: 'Not set' };
 
   const expiry = new Date(doc.expiryDate);
@@ -48,7 +48,9 @@ function getDocumentReminderStatus(doc, key) {
   expiry.setHours(0, 0, 0, 0);
 
   const diffDays = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
-  const threshold = REMINDER_DEFINITIONS[key]?.reminderDays ?? 15;
+  const threshold = Number.isInteger(reminderDays) && reminderDays >= 0
+    ? reminderDays
+    : (REMINDER_DEFINITIONS[key]?.reminderDays ?? 15);
 
   if (diffDays < 0) return { due: true, status: `Expired ${Math.abs(diffDays)} day(s) ago` };
   if (diffDays <= threshold) return { due: true, status: `${diffDays} day(s) remaining` };
@@ -57,14 +59,20 @@ function getDocumentReminderStatus(doc, key) {
 
 async function withVehicleDetails(vehicles) {
   const vehicleIds = vehicles.map((vehicle) => vehicle._id);
-  const [drivers, tyreExpenses] = await Promise.all([
+  const customerIds = [...new Set(vehicles.map((vehicle) => String(vehicle.customer?._id || vehicle.customer)).filter(Boolean))];
+  const [drivers, tyreExpenses, customers] = await Promise.all([
     User.find({ role: ROLES.VEHICLE_USER, isActive: true, vehicle: { $in: vehicleIds } })
       .select('name mobileNumber vehicle joiningDate resigningDate isActive'),
     VehicleExpense.find({ vehicle: { $in: vehicleIds }, tyrePosition: { $exists: true, $ne: '' } })
       .select('vehicle category tyrePosition tyreNumber tyreNumber2 date createdAt')
       .sort('-date -createdAt')
       .lean(),
+    Customer.find({ _id: { $in: customerIds } }).select('reminderDays').lean(),
   ]);
+  const reminderDaysByCustomer = new Map(customers.map((customer) => [
+    String(customer._id),
+    Number.isInteger(customer.reminderDays) && customer.reminderDays >= 0 ? customer.reminderDays : 30,
+  ]));
   const driversByVehicle = new Map();
   drivers.forEach((driver) => {
     const key = String(driver.vehicle);
@@ -73,6 +81,8 @@ async function withVehicleDetails(vehicles) {
 
   return vehicles.map((vehicle) => {
     const result = vehicle.toObject();
+    const customerId = String(result.customer?._id || result.customer || '');
+    const reminderDays = reminderDaysByCustomer.get(customerId) ?? 30;
     const driver = pickCurrentDriver(driversByVehicle.get(String(vehicle._id)));
     const documentReminders = {};
     Object.entries(REMINDER_DEFINITIONS).forEach(([key, def]) => {
@@ -81,11 +91,12 @@ async function withVehicleDetails(vehicles) {
         ...doc,
         label: def.label,
         reminderDays: def.reminderDays,
-        ...getDocumentReminderStatus(doc, key),
+        ...getDocumentReminderStatus(doc, key, reminderDays),
       };
     });
     return {
       ...result,
+      customerReminderDays: reminderDays,
       tyres: withTyreMileage(
         withTyreExpenseNumbers(result.tyres, result._id, tyreExpenses),
         result.lastKnownOdometer,
@@ -114,13 +125,13 @@ async function listVehicles(req, res) {
     filter.customer = req.query.customerId;
   }
 
-  const vehicles = await Vehicle.find(filter).populate('customer', 'companyName').sort('vehicleNumber');
+  const vehicles = await Vehicle.find(filter).populate('customer', 'companyName reminderDays').sort('vehicleNumber');
   res.json({ vehicles: await withVehicleDetails(vehicles) });
 }
 
 // GET /api/v1/vehicles/:vehicleId
 async function getVehicle(req, res) {
-  const vehicle = await Vehicle.findById(req.params.vehicleId).populate('customer', 'companyName');
+  const vehicle = await Vehicle.findById(req.params.vehicleId).populate('customer', 'companyName reminderDays');
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
   res.json({ vehicle: (await withVehicleDetails([vehicle]))[0] });
 }

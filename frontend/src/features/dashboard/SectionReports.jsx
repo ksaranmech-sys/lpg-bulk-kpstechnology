@@ -53,10 +53,19 @@ export function WarrantyReport({ vehicles }) {
   ));
 }
 
-export function ReminderReport({ vehicles }) {
+export function ReminderReport({ vehicles, dueOnly = false }) {
   return vehicles.map((vehicle) => {
+    const customer = vehicle.customer;
+    const configuredDays = Number(customer?.reminderDays ?? vehicle.customerReminderDays);
+    const reminderThreshold = Number.isInteger(configuredDays) && configuredDays >= 0
+      ? configuredDays
+      : 30;
     const reminders = Object.entries(vehicle.documentReminders || {})
-      .filter(([, reminder]) => reminder?.expiryDate);
+      .filter(([, reminder]) => {
+        if (!reminder?.expiryDate) return false;
+        if (!dueOnly) return true;
+        return daysUntil(reminder.expiryDate) <= reminderThreshold;
+      });
     return (
       <section key={String(vehicle._id)} className="kps-section-report-vehicle">
         <VehicleHeading vehicle={vehicle} />
@@ -67,7 +76,12 @@ export function ReminderReport({ vehicles }) {
             </thead>
             <tbody>
               {reminders.map(([key, reminder]) => (
-                <tr key={key} style={daysUntil(reminder.expiryDate) < 30 ? DUE_ROW_STYLE : undefined}>
+                <tr
+                  key={key}
+                  style={daysUntil(reminder.expiryDate) <= (dueOnly ? reminderThreshold : 30)
+                    ? DUE_ROW_STYLE
+                    : undefined}
+                >
                   <td>{reminder.label || key}</td>
                   <td>{formatDate(reminder.expiryDate)}</td>
                 </tr>
@@ -76,22 +90,29 @@ export function ReminderReport({ vehicles }) {
           </table>
         )}
       </section>
-    );
+      );
   });
 }
 
-export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {} }) {
+export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {}, dueOnly = false }) {
   const alertKeys = new Set(getMaintenanceReminderAlerts(vehicles, latestTripKmByVehicle).map((alert) => alert.key));
-  return vehicles.map((vehicle) => (
+  return vehicles.map((vehicle) => {
+    const components = dueOnly
+      ? (vehicle.maintenanceComponents || []).filter((component) => {
+        const base = `${vehicle._id}-${component.name}`;
+        return alertKeys.has(base) || alertKeys.has(`${base}-trip`);
+      })
+      : (vehicle.maintenanceComponents || []);
+    return (
     <section key={String(vehicle._id)} className="kps-section-report-vehicle">
       <VehicleHeading vehicle={vehicle} />
-      {(vehicle.maintenanceComponents || []).length === 0 ? <EmptyLine /> : (
+      {components.length === 0 ? <EmptyLine /> : (
         <table>
           <thead>
             <tr><th>Component</th><th>Starting Odometer (km)</th><th>Expected (km)</th><th>Reminder (km)</th></tr>
           </thead>
           <tbody>
-            {vehicle.maintenanceComponents.map((component, index) => {
+            {components.map((component, index) => {
               const base = `${vehicle._id}-${component.name}`;
               const isDue = alertKeys.has(base) || alertKeys.has(`${base}-trip`);
               return (
@@ -107,7 +128,8 @@ export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {} }) {
         </table>
       )}
     </section>
-  ));
+    );
+  });
 }
 
 export function TyreReport({ vehicles }) {
