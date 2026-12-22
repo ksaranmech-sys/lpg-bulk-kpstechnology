@@ -10,10 +10,9 @@ export function notifyVehicleDataChanged(vehicleId = '') {
   }));
 }
 
-// The odometer is the most recent reading by date (diesel fill date, or trip start date).
-// Trips arrive newest first, so trip order breaks ties when dates are missing.
+// Trips arrive newest first. The odometer comes from the newest trip that has readings;
+// within that trip, the latest-dated reading (diesel fill date, or trip date for the start reading) wins.
 export function latestOdometerFromTrips(trips = [], fallback = null) {
-  let latest = null;
   for (const trip of trips || []) {
     const tripTime = timeOf(trip.loadingDate) ?? timeOf(trip.createdAt) ?? 0;
     const readings = [
@@ -29,9 +28,8 @@ export function latestOdometerFromTrips(trips = [], fallback = null) {
     const tripLatest = readings.reduce((best, reading) => (
       reading.time > best.time || (reading.time === best.time && reading.odometer > best.odometer) ? reading : best
     ));
-    if (!latest || tripLatest.time > latest.time) latest = tripLatest;
+    return tripLatest.odometer;
   }
-  if (latest) return latest.odometer;
   return fallback == null ? null : Number(fallback);
 }
 
