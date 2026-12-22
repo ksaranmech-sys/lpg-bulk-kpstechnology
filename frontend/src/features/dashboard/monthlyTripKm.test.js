@@ -1,11 +1,16 @@
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
 import { latestOdometerFromTrips } from '../../utils/vehicleDataRefresh';
 
-test('uses the highest odometer from trip starts and diesel entries', () => {
+test('uses the odometer from the latest trip, not an older outlier reading', () => {
   expect(latestOdometerFromTrips([
     { startOdometerKm: 1556575, dieselEntries: [{ odometerKm: 1562000 }, { odometerKm: null }] },
-    { startOdometerKm: 1570000, dieselEntries: [{ odometerKm: 1568000 }] },
-  ], 1550000)).toBe(1570000);
+    { startOdometerKm: 9999999, dieselEntries: [] },
+  ], 1550000)).toBe(1562000);
+});
+
+test('skips trips without readings and falls back to the last known odometer', () => {
+  expect(latestOdometerFromTrips([{ startOdometerKm: null, dieselEntries: [] }], 1550000)).toBe(1550000);
+  expect(latestOdometerFromTrips([{ startOdometerKm: null }, { startOdometerKm: 1200 }], 1)).toBe(1200);
 });
 
 test('builds cumulative driver KM per month and includes months without trips', () => {
