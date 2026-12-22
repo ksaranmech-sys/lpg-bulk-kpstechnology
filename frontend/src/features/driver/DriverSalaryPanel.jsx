@@ -3,6 +3,7 @@ import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shar
 import * as api from '../../api/api';
 import SalaryTripsTable from './SalaryTripsTable';
 import SalarySummaryTable from './SalarySummaryTable';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function DriverSalaryPanel({ customerId, driverId, data, driver, vehicle, setError }) {
   const [salaryMonth, setSalaryMonth] = useState(currentMonth);
@@ -46,6 +47,7 @@ export default function DriverSalaryPanel({ customerId, driverId, data, driver, 
     setClosingTripId(tripId);
     try {
       await api.closeTrip(tripId);
+      notifyVehicleDataChanged(vehicle?._id);
       loadSalary();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to close trip');

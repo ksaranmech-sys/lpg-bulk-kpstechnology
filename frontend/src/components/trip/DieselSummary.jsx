@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { dieselEntryError } from '@kps/shared';
 import * as api from '../../api/api';
 import { getEntryMaxDate, getEntryMinDate, getOdometerMinKm } from './tripDates';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function DieselSummary({ trip, tripId, onSaved }) {
   const entries = trip.dieselEntries || [];
@@ -45,6 +46,7 @@ export default function DieselSummary({ trip, tripId, onSaved }) {
         filledAt: date || undefined,
       });
       setEditingIndex(null);
+      notifyVehicleDataChanged(trip.vehicle);
       onSaved();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update diesel entry');

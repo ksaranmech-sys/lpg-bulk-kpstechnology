@@ -6,6 +6,7 @@ import VehicleMaintenance from './VehicleMaintenance';
 jest.mock('../../api/api', () => ({
   listVehicleHistory: jest.fn().mockResolvedValue({ data: { history: [] } }),
   listTripsForVehicle: jest.fn().mockResolvedValue({ data: { trips: [] } }),
+  getVehicle: jest.fn(),
   updateVehicleMaintenance: jest.fn(),
 }));
 jest.mock('./VehicleTyreDetails', () => () => null);
@@ -92,6 +93,25 @@ test('maintenance fields are read-only until edit and save returns to read-only 
   expect(container.querySelector('[aria-label="Engine Oil expected KM"]').readOnly).toBe(true);
   expect(container.querySelector('button[type="submit"]')).toBeNull();
   expect(container.querySelector('[role="status"]').textContent).toBe('Vehicle maintenance reminders saved.');
+
+  await act(async () => root.unmount());
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('recalculates maintenance usage immediately when starting values change', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockEmptyHistory();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<VehicleMaintenance vehicle={vehicle} onVehicleUpdated={jest.fn()} />);
+  });
+
+  await act(async () => container.querySelector('button[type="button"]').click());
+  const startingOdometer = container.querySelector('[aria-label="Engine Oil starting odometer"]');
+  const tillNowOdometer = container.querySelector('[aria-label="Engine Oil till now KM"]');
+  await act(async () => changeInputValue(startingOdometer, '900'));
+  expect(tillNowOdometer.value).toBe('200');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

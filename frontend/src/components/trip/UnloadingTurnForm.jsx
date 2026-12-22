@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import * as api from '../../api/api';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function UnloadingTurnForm({ tripId, trip, onSaved }) {
   const [turnNumber, setTurnNumber] = useState(trip.unTurnNumber != null ? String(trip.unTurnNumber) : '');
@@ -11,6 +12,7 @@ export default function UnloadingTurnForm({ tripId, trip, onSaved }) {
     setError('');
     try {
       await api.setUnloadingTurnDetails(tripId, { turnNumber: Number(turnNumber), turnDate });
+      notifyVehicleDataChanged(trip.vehicle);
       onSaved();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save Unload Turn details.');

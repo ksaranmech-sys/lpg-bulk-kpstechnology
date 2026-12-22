@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { VEHICLE_TYRE_POSITIONS } from '@kps/shared';
 import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
+import { notifyVehicleDataChanged, VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 import CumulativeTripKmBox from './CumulativeTripKmBox';
 
 const MAX_MILEAGE_DIGITS = 7;
@@ -26,14 +27,12 @@ function tyreRows(tyres = []) {
 }
 
 function mileageUntilNow(tyre, currentOdometer) {
-  if (tyre.manualMileageKm !== '') return tyre.manualMileageKm;
   if (tyre.installedOdometerKm === '' || currentOdometer == null) return '';
   const mileage = Number(currentOdometer) - Number(tyre.installedOdometerKm);
   return Number.isFinite(mileage) && mileage >= 0 ? String(mileage) : '';
 }
 
 function tripMileageUntilNow(tyre, latestCumulativeTripKm) {
-  if (tyre.manualTripMileageKm !== '') return tyre.manualTripMileageKm;
   if (tyre.startingTripKm === '' || latestCumulativeTripKm == null) return '';
   const mileage = Number(latestCumulativeTripKm) - Number(tyre.startingTripKm);
   return Number.isFinite(mileage) && mileage >= 0 ? String(mileage) : '';
@@ -74,6 +73,39 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
     };
   }, [vehicle?._id]);
 
+  useEffect(() => {
+    if (!vehicle?._id) return undefined;
+    function refreshTripMileage(event) {
+      const changedVehicleId = event.detail?.vehicleId;
+      if (!changedVehicleId || String(changedVehicleId) === String(vehicle._id)) {
+        let cancelled = false;
+        Promise.all([
+          api.listTripsForVehicle(vehicle._id),
+          api.getVehicle(vehicle._id),
+        ])
+          .then(([tripsResponse, vehicleResponse]) => {
+            if (!cancelled) {
+              onVehicleUpdated?.(vehicleResponse.data.vehicle);
+              const res = tripsResponse;
+              const rows = buildMonthlyTripKmRows(res.data.trips || []);
+              setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setLatestCumulativeTripKm(null);
+          });
+        return () => { cancelled = true; };
+      }
+      return undefined;
+    }
+    window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
+    window.addEventListener('focus', refreshTripMileage);
+    return () => {
+      window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
+      window.removeEventListener('focus', refreshTripMileage);
+    };
+  }, [vehicle?._id, onVehicleUpdated]);
+
   function updateTyre(position, field, value) {
     setTyres((current) => current.map((tyre) => (
       tyre.position === position ? { ...tyre, [field]: value } : tyre
@@ -90,11 +122,12 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
         ...tyre,
         installedOdometerKm: tyre.installedOdometerKm === '' ? null : Number(tyre.installedOdometerKm),
         startingTripKm: tyre.startingTripKm === '' ? null : Number(tyre.startingTripKm),
-        manualMileageKm: tyre.manualMileageKm === '' ? null : Number(tyre.manualMileageKm),
-        manualTripMileageKm: tyre.manualTripMileageKm === '' ? null : Number(tyre.manualTripMileageKm),
+        manualMileageKm: null,
+        manualTripMileageKm: null,
         expectedMileageKm: tyre.expectedMileageKm === '' ? null : Number(tyre.expectedMileageKm),
       })));
       onVehicleUpdated?.(response.data.vehicle);
+      notifyVehicleDataChanged(vehicle._id);
       setMessage('Tyre details saved.');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save tyre details');
@@ -208,11 +241,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
                       maxLength={MAX_MILEAGE_DIGITS}
                       value={mileageUntilNow(tyre, vehicle.lastKnownOdometer)}
                       placeholder="Calculated automatically"
-                      onChange={(event) => updateTyre(
-                        tyre.position,
-                        'manualMileageKm',
-                        mileageInputValue(event.target.value)
-                      )}
+                      readOnly
                     />
                     <span aria-hidden="true">/</span>
                     <input
@@ -225,11 +254,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
                       maxLength={MAX_MILEAGE_DIGITS}
                       value={tripMileageUntilNow(tyre, latestCumulativeTripKm)}
                       placeholder="Calculated automatically"
-                      onChange={(event) => updateTyre(
-                        tyre.position,
-                        'manualTripMileageKm',
-                        mileageInputValue(event.target.value)
-                      )}
+                      readOnly
                     />
                   </div>
                 </td>

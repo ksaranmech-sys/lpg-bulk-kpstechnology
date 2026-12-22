@@ -3,11 +3,28 @@ import { formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
 import { filterTripRowsByPeriod } from './SectionReports';
+import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 export default function VehicleMonthlyTripKm({ vehicleId, vehicleNumber = '', year, selectedMonth, periodControls = null }) {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+
+  useEffect(() => {
+    function refresh(event) {
+      const changedVehicleId = event.detail?.vehicleId;
+      if (!changedVehicleId || !vehicleId || String(changedVehicleId) === String(vehicleId)) {
+        setRefreshVersion((current) => current + 1);
+      }
+    }
+    window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [vehicleId]);
 
   useEffect(() => {
     if (!vehicleId) {
@@ -31,7 +48,7 @@ export default function VehicleMonthlyTripKm({ vehicleId, vehicleNumber = '', ye
     return () => {
       cancelled = true;
     };
-  }, [vehicleId]);
+  }, [vehicleId, refreshVersion]);
 
   if (loading) return <p>Loading trip KM...</p>;
   if (error) return <p className="error-text" role="alert">{error}</p>;

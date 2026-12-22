@@ -4,6 +4,7 @@ import { buildMonthlyTripKmRows } from '../dashboard/monthlyTripKm';
 import VehicleTyreDetails from './VehicleTyreDetails';
 import VehicleWarrantyDetails from './VehicleWarrantyDetails';
 import CumulativeTripKmBox from './CumulativeTripKmBox';
+import { notifyVehicleDataChanged, VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 const STANDARD_COMPONENTS = [
   'Engine Oil',
@@ -93,6 +94,29 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
     };
   }, [vehicle?._id]);
 
+  useEffect(() => {
+    if (!vehicle?._id) return undefined;
+    function refreshTripMileage(event) {
+      const changedVehicleId = event.detail?.vehicleId;
+      if (changedVehicleId && String(changedVehicleId) !== String(vehicle._id)) return;
+      Promise.all([
+        api.listTripsForVehicle(vehicle._id),
+        api.getVehicle(vehicle._id),
+      ]).then(([tripsResponse, vehicleResponse]) => {
+        onVehicleUpdated?.(vehicleResponse.data.vehicle);
+        const res = tripsResponse;
+        const rows = buildMonthlyTripKmRows(res.data.trips || []);
+        setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
+      }).catch(() => setLatestCumulativeTripKm(null));
+    }
+    window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
+    window.addEventListener('focus', refreshTripMileage);
+    return () => {
+      window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refreshTripMileage);
+      window.removeEventListener('focus', refreshTripMileage);
+    };
+  }, [vehicle?._id, onVehicleUpdated]);
+
   if (!vehicle) return null;
 
   function updateComponent(index, field, value) {
@@ -154,6 +178,7 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
         reminderKm: numberOrNull(component.reminderKm),
       })));
       onVehicleUpdated?.(response.data.vehicle);
+      notifyVehicleDataChanged(vehicle._id);
       setIsEditing(false);
       setMessage('Vehicle maintenance reminders saved.');
     } catch (err) {

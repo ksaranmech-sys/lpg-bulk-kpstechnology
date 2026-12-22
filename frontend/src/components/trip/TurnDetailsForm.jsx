@@ -4,6 +4,7 @@ import { toDateInputValue, toTimeInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../ComboBoxInput';
 import { getTurnReturnKmOneWay } from './tripKm';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
   const navigate = useNavigate();
@@ -60,6 +61,7 @@ export default function TurnDetailsForm({ tripId, trip, meta, onSaved }) {
           ? { manualKmReturn: Number(manualKmReturn) }
           : {}),
       });
+      notifyVehicleDataChanged(trip.vehicle);
       // Saving the Load Turn closes the trip on the server.
       navigate('/');
     } catch (err) {

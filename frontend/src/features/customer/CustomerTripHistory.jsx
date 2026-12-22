@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatTripRoute, isArchivedTrip } from '@kps/shared';
 import * as api from '../../api/api';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
+import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function CustomerTripHistory({ vehicles }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
@@ -48,6 +49,7 @@ export default function CustomerTripHistory({ vehicles }) {
   async function closeTrip(tripId) {
     try {
       await api.closeTrip(tripId);
+      notifyVehicleDataChanged(selectedVehicleId);
       setClosedTrips((current) => current.map((trip) => (
         trip._id === tripId ? { ...trip, status: 'closed' } : trip
       )));
@@ -63,6 +65,7 @@ export default function CustomerTripHistory({ vehicles }) {
     setTripHistoryError('');
     try {
       await Promise.all(selectedTripsToClose.map((tripId) => api.closeTrip(tripId)));
+      notifyVehicleDataChanged(selectedVehicleId);
       setClosedTrips((current) => current.map((trip) => (
         selectedTripsToClose.includes(trip._id) ? { ...trip, status: 'closed' } : trip
       )));
