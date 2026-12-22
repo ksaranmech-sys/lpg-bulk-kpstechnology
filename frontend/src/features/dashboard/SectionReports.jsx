@@ -32,8 +32,11 @@ function splitStartingValues(component) {
   return `${odometer} / ${trip}`;
 }
 
-function splitTillNowValues(component, vehicle, latestTripKm) {
-  const odometer = formatNumber(usedOdometerKm(component, vehicle.lastKnownOdometer));
+function splitTillNowValues(component, vehicle, latestTripKm, latestOdometer) {
+  const odometer = formatNumber(usedOdometerKm(
+    component,
+    latestOdometer ?? vehicle.lastKnownOdometer
+  ));
   const trip = formatNumber(usedTripKm(component, latestTripKm));
   return `${odometer} / ${trip}`;
 }
@@ -118,8 +121,17 @@ export function ReminderReport({ vehicles, dueOnly = false }) {
   });
 }
 
-export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {}, dueOnly = false }) {
-  const alertKeys = new Set(getMaintenanceReminderAlerts(vehicles, latestTripKmByVehicle).map((alert) => alert.key));
+export function MaintenanceReport({
+  vehicles,
+  latestTripKmByVehicle = {},
+  latestOdometerByVehicle = {},
+  dueOnly = false,
+}) {
+  const alertKeys = new Set(getMaintenanceReminderAlerts(
+    vehicles,
+    latestTripKmByVehicle,
+    latestOdometerByVehicle
+  ).map((alert) => alert.key));
   return vehicles.map((vehicle) => {
     const components = dueOnly
       ? (vehicle.maintenanceComponents || []).filter((component) => {
@@ -146,11 +158,12 @@ export function MaintenanceReport({ vehicles, latestTripKmByVehicle = {}, dueOnl
               const base = `${vehicle._id}-${component.name}`;
               const isDue = alertKeys.has(base) || alertKeys.has(`${base}-trip`);
               const latestTripKm = latestTripKmByVehicle[vehicle._id];
+              const latestOdometer = latestOdometerByVehicle[vehicle._id];
               return (
                 <tr key={`${component.name}-${index}`} style={isDue ? DUE_ROW_STYLE : undefined}>
                   <td>{component.name || '-'}</td>
                   <td>{splitStartingValues(component)}</td>
-                  <td>{splitTillNowValues(component, vehicle, latestTripKm)}</td>
+                  <td>{splitTillNowValues(component, vehicle, latestTripKm, latestOdometer)}</td>
                   <td>{formatNumber(component.expectedKm)}</td>
                   <td>{formatNumber(component.reminderKm)}</td>
                 </tr>

@@ -5,6 +5,7 @@ export function getVehicleReminderItems(vehicles = [], {
   includeExpiryReminders = true,
   includeMaintenanceReminders = true,
   latestTripKmByVehicle = {},
+  latestOdometerByVehicle = {},
 } = {}) {
   const expiryReminders = includeExpiryReminders
     ? vehicles.flatMap((vehicle) => (
@@ -27,7 +28,11 @@ export function getVehicleReminderItems(vehicles = [], {
     ))
     : [];
   const maintenanceReminders = includeMaintenanceReminders
-    ? getMaintenanceReminderAlerts(vehicles, latestTripKmByVehicle).map((alert) => {
+    ? getMaintenanceReminderAlerts(
+      vehicles,
+      latestTripKmByVehicle,
+      latestOdometerByVehicle
+    ).map((alert) => {
       const unit = alert.measure === 'trip' ? ' (Trip KM)' : '';
       return {
         key: `maintenance-${alert.key}`,

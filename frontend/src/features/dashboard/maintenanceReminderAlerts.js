@@ -12,7 +12,11 @@ function buildAlert(vehicle, component, measure, usedKm, expectedKm, reminderKm)
 }
 
 // latestTripKmByVehicle maps vehicle id to its latest cumulative trip KM.
-export function getMaintenanceReminderAlerts(vehicles = [], latestTripKmByVehicle = {}) {
+export function getMaintenanceReminderAlerts(
+  vehicles = [],
+  latestTripKmByVehicle = {},
+  latestOdometerByVehicle = {}
+) {
   return vehicles.flatMap((vehicle) => (
     (vehicle.maintenanceComponents || []).flatMap((component) => {
       const expectedKm = Number(component.expectedKm);
@@ -26,7 +30,9 @@ export function getMaintenanceReminderAlerts(vehicles = [], latestTripKmByVehicl
       ) return [];
 
       const alerts = [];
-      const currentOdometer = Number(vehicle.lastKnownOdometer);
+      const currentOdometer = Number(
+        latestOdometerByVehicle[vehicle._id] ?? vehicle.lastKnownOdometer
+      );
       const startingOdometer = Number(component.startingOdometerKm);
       if (
         vehicle.lastKnownOdometer != null

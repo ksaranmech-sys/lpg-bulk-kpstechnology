@@ -21,6 +21,7 @@ import {
   TyreReport,
   WarrantyReport,
 } from './SectionReports';
+import { latestOdometerFromTrips } from '../../utils/vehicleDataRefresh';
 
 export default function VehicleReminderMaintenanceSection({
   vehicles,
@@ -38,6 +39,7 @@ export default function VehicleReminderMaintenanceSection({
   const [combinedVehicleId, setCombinedVehicleId] = useState('all');
   const [freshCombinedVehicles, setFreshCombinedVehicles] = useState(null);
   const [freshLatestTripKmByVehicle, setFreshLatestTripKmByVehicle] = useState({});
+  const [freshLatestOdometerByVehicle, setFreshLatestOdometerByVehicle] = useState({});
   const [pdfLoading, setPdfLoading] = useState(false);
 
   useEffect(() => {
@@ -88,11 +90,16 @@ export default function VehicleReminderMaintenanceSection({
         const rows = buildMonthlyTripKmRows(trips);
         return [vehicleId, rows.length ? rows[rows.length - 1].cumulativeKm : 0];
       }));
+      const nextLatestOdometerByVehicle = Object.fromEntries(tripResponses.map(({ vehicleId, trips }) => {
+        const vehicle = responses.find((entry) => String(entry._id) === vehicleId);
+        return [vehicleId, latestOdometerFromTrips(trips, vehicle?.lastKnownOdometer)];
+      }).filter(([, odometer]) => odometer != null));
       setVehicles((current) => current.map((vehicle) => (
         responses.find((entry) => String(entry._id) === String(vehicle._id)) || vehicle
       )));
       setFreshCombinedVehicles(responses);
       setFreshLatestTripKmByVehicle(nextLatestTripKmByVehicle);
+      setFreshLatestOdometerByVehicle(nextLatestOdometerByVehicle);
       setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to recalculate vehicle data for the PDF.');
@@ -151,8 +158,13 @@ export default function VehicleReminderMaintenanceSection({
         const rows = buildMonthlyTripKmRows(trips);
         return [vehicleId, rows.length ? rows[rows.length - 1].cumulativeKm : 0];
       }));
+      const nextLatestOdometerByVehicle = Object.fromEntries(tripResponses.map(({ vehicleId, trips }) => {
+        const vehicle = responses.find((entry) => String(entry._id) === vehicleId);
+        return [vehicleId, latestOdometerFromTrips(trips, vehicle?.lastKnownOdometer)];
+      }).filter(([, odometer]) => odometer != null));
       setFreshCombinedVehicles(responses);
       setFreshLatestTripKmByVehicle(nextLatestTripKmByVehicle);
+      setFreshLatestOdometerByVehicle(nextLatestOdometerByVehicle);
       setVehicles((current) => current.map((vehicle) => (
         responses.find((entry) => String(entry._id) === String(vehicle._id)) || vehicle
       )));
@@ -351,6 +363,7 @@ export default function VehicleReminderMaintenanceSection({
               ? freshLatestTripKmByVehicle
               : latestTripKmByVehicle
           }
+          latestOdometerByVehicle={freshLatestOdometerByVehicle}
           dueOnly
         />
         <ReminderReport vehicles={freshCombinedVehicles || combinedVehicles} dueOnly />
@@ -365,7 +378,15 @@ export default function VehicleReminderMaintenanceSection({
         <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
       </SectionReport>
       <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
-        <MaintenanceReport vehicles={vehicles} latestTripKmByVehicle={latestTripKmByVehicle} />
+        <MaintenanceReport
+          vehicles={freshCombinedVehicles || vehicles}
+          latestTripKmByVehicle={
+            Object.keys(freshLatestTripKmByVehicle).length
+              ? freshLatestTripKmByVehicle
+              : latestTripKmByVehicle
+          }
+          latestOdometerByVehicle={freshLatestOdometerByVehicle}
+        />
       </SectionReport>
       <SectionReport id="report-tyre" title={reportTitle('tyre', 'Tyre Details')}>
         <TyreReport vehicles={vehicles} />
