@@ -12,6 +12,7 @@ const { ROLES, VEHICLE_CORPORATIONS } = require('../config/constants');
 const { sendVehicleReminderEmail } = require('../utils/mailer');
 const { pickCurrentDriver } = require('../utils/driverAssignment');
 const { withTyreExpenseNumbers } = require('../utils/vehicleTyres');
+const { latestOdometerFromTrips } = require('../utils/latestOdometer');
 const { captureVehicleSnapshot, saveVehicleWithHistory } = require('../utils/vehicleHistory');
 
 const REMINDER_DEFINITIONS = {
@@ -69,20 +70,14 @@ async function withVehicleDetails(vehicles) {
       .lean(),
     Customer.find({ _id: { $in: customerIds } }).select('reminderDays').lean(),
     Trip.find({ vehicle: { $in: vehicleIds } })
-      .select('vehicle startOdometerKm dieselEntries.odometerKm')
+      .select('vehicle loadingDate createdAt startOdometerKm dieselEntries.odometerKm dieselEntries.filledAt')
+      .sort('-createdAt')
       .lean(),
   ]);
-  const latestOdometerByVehicle = new Map();
+  const tripsByVehicle = new Map();
   trips.forEach((trip) => {
     const vehicleId = String(trip.vehicle);
-    const readings = [
-      trip.startOdometerKm,
-      ...(trip.dieselEntries || []).map((entry) => entry.odometerKm),
-    ].map(Number).filter((reading) => Number.isFinite(reading) && reading >= 0);
-    if (!readings.length) return;
-    const highest = Math.max(...readings);
-    const previous = latestOdometerByVehicle.get(vehicleId);
-    if (previous == null || highest > previous) latestOdometerByVehicle.set(vehicleId, highest);
+    tripsByVehicle.set(vehicleId, [...(tripsByVehicle.get(vehicleId) || []), trip]);
   });
   const reminderDaysByCustomer = new Map(customers.map((customer) => [
     String(customer._id),
@@ -98,7 +93,7 @@ async function withVehicleDetails(vehicles) {
     const result = vehicle.toObject();
     const customerId = String(result.customer?._id || result.customer || '');
     const reminderDays = reminderDaysByCustomer.get(customerId) ?? 30;
-    const freshOdometer = latestOdometerByVehicle.get(String(vehicle._id));
+    const freshOdometer = latestOdometerFromTrips(tripsByVehicle.get(String(vehicle._id)) || []);
     if (freshOdometer != null) result.lastKnownOdometer = freshOdometer;
     const driver = pickCurrentDriver(driversByVehicle.get(String(vehicle._id)));
     const documentReminders = {};

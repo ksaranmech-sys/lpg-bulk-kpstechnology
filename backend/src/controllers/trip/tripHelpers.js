@@ -5,6 +5,7 @@ const User = require('../../models/User');
 const { computeTripSettlement } = require('../../utils/tripCalculations');
 const { TRIP_STATUS, ROLES, DIESEL_MIN_LITRES, DIESEL_MIN_RATE_PER_LITRE } = require('../../config/constants');
 const { findCurrentDriverForVehicle } = require('../../utils/driverAssignment');
+const { latestOdometerFromTrips } = require('../../utils/latestOdometer');
 const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable, isRecentTripEditable } = require('../../utils/tripEditPolicy');
 
 function getClosingDieselDate(trip, fallback = null) {
@@ -100,21 +101,12 @@ async function validateOdometerKm(trip, odometerKm) {
   return null;
 }
 
-function getHighestOdometerReading(trips) {
-  const readings = trips.flatMap((trip) => [
-    trip.startOdometerKm,
-    ...(trip.dieselEntries || []).map((entry) => entry.odometerKm),
-  ]).filter((reading) => reading != null && reading !== '')
-    .map(Number)
-    .filter((reading) => Number.isFinite(reading) && reading >= 0);
-  return readings.reduce((highest, reading) => Math.max(highest, reading), null);
-}
-
 async function refreshVehicleLastKnownOdometer(vehicleId) {
   const trips = await Trip.find({ vehicle: vehicleId })
-  .select('startOdometerKm dieselEntries.odometerKm')
+  .select('loadingDate createdAt startOdometerKm dieselEntries.odometerKm dieselEntries.filledAt')
+  .sort('-createdAt')
   .lean();
-  const lastKnownOdometer = getHighestOdometerReading(trips);
+  const lastKnownOdometer = latestOdometerFromTrips(trips);
   await Vehicle.findByIdAndUpdate(vehicleId, { lastKnownOdometer });
   return lastKnownOdometer;
 }
@@ -266,7 +258,6 @@ module.exports = {
   isWithinInclusiveDateRange,
   getPreviousTripMaxOdometer,
   validateOdometerKm,
-  getHighestOdometerReading,
   refreshVehicleLastKnownOdometer,
   getMissingTripRouteFields,
   hasValidGpsCoordinates,
