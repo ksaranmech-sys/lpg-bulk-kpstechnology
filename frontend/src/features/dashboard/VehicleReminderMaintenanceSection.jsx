@@ -21,7 +21,7 @@ import {
   TyreReport,
   WarrantyReport,
 } from './SectionReports';
-import { latestOdometerFromTrips } from '../../utils/vehicleDataRefresh';
+import { latestOdometerFromTrips, notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function VehicleReminderMaintenanceSection({
   vehicles,
@@ -100,6 +100,8 @@ export default function VehicleReminderMaintenanceSection({
       setFreshCombinedVehicles(responses);
       setFreshLatestTripKmByVehicle(nextLatestTripKmByVehicle);
       setFreshLatestOdometerByVehicle(nextLatestOdometerByVehicle);
+      // Lets the dashboard usage hook (which feeds the reminder popup) reload the same recalculated figures.
+      notifyVehicleDataChanged();
       setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to recalculate vehicle data for the PDF.');
@@ -168,6 +170,7 @@ export default function VehicleReminderMaintenanceSection({
       setVehicles((current) => current.map((vehicle) => (
         responses.find((entry) => String(entry._id) === String(vehicle._id)) || vehicle
       )));
+      notifyVehicleDataChanged();
       setPrintTarget({
         id: 'report-maintenance-reminders',
         title: `Vehicle Maintenance and Reminders - ${reportVehicle}`,

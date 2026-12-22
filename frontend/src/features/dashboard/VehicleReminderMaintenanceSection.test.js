@@ -1,6 +1,13 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VehicleReminderMaintenanceSection from './VehicleReminderMaintenanceSection';
+import * as api from '../../api/api';
+import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
+
+jest.mock('../../api/api', () => ({
+  getVehicle: jest.fn(),
+  listTripsForVehicle: jest.fn(),
+}));
 
 jest.mock('./VehicleReminderEditor', () => ({ vehicles, selectedVehicleId, periodControls }) => (
   <div>
@@ -91,6 +98,41 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('Download PDF recalculates vehicle data and notifies the dashboard so the reminder popup updates', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const vehicle = { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' };
+  api.getVehicle.mockResolvedValue({ data: { vehicle } });
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  const onDataChanged = jest.fn();
+  window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, onDataChanged);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      <VehicleReminderMaintenanceSection
+        vehicles={[vehicle]}
+        loading={false}
+        setVehicles={() => {}}
+        onVehicleUpdated={() => {}}
+      />
+    );
+  });
+
+  const download = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Download PDF');
+  await act(async () => {
+    download.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(api.getVehicle).toHaveBeenCalledWith('vehicle-1');
+  expect(onDataChanged).toHaveBeenCalledTimes(1);
+
+  window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, onDataChanged);
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
 test('every section has a period selector and a Download PDF button', async () => {
