@@ -36,6 +36,9 @@ export default function VehicleReminderMaintenanceSection({
   const [tripKmError, setTripKmError] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [combinedVehicleId, setCombinedVehicleId] = useState('all');
+  const [freshCombinedVehicles, setFreshCombinedVehicles] = useState(null);
+  const [freshLatestTripKmByVehicle, setFreshLatestTripKmByVehicle] = useState({});
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
@@ -48,8 +51,11 @@ export default function VehicleReminderMaintenanceSection({
   // Runs after the report for the clicked section has rendered with its data.
   useEffect(() => {
     if (!printTarget) return;
-    printSectionReport(printTarget.id, printTarget.title);
-    setPrintTarget(null);
+    const frame = window.requestAnimationFrame(() => {
+      printSectionReport(printTarget.id, printTarget.title);
+      setPrintTarget(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [printTarget]);
 
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(selectedVehicleId));
@@ -66,15 +72,44 @@ export default function VehicleReminderMaintenanceSection({
     return `${title} - ${periodLabelFor(year, periodFor(sectionId))}`;
   }
 
-  function downloadSection(sectionId, title) {
-    setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
+  async function downloadSection(sectionId, title) {
+    setPdfLoading(true);
+    try {
+      const responses = await Promise.all(
+        vehicles.map((vehicle) => api.getVehicle(vehicle._id).then((response) => response.data.vehicle))
+      );
+      const tripResponses = await Promise.all(
+        responses.map((vehicle) => api.listTripsForVehicle(vehicle._id).then((response) => ({
+          vehicleId: String(vehicle._id),
+          trips: response.data.trips || [],
+        })))
+      );
+      const nextLatestTripKmByVehicle = Object.fromEntries(tripResponses.map(({ vehicleId, trips }) => {
+        const rows = buildMonthlyTripKmRows(trips);
+        return [vehicleId, rows.length ? rows[rows.length - 1].cumulativeKm : 0];
+      }));
+      setVehicles((current) => current.map((vehicle) => (
+        responses.find((entry) => String(entry._id) === String(vehicle._id)) || vehicle
+      )));
+      setFreshCombinedVehicles(responses);
+      setFreshLatestTripKmByVehicle(nextLatestTripKmByVehicle);
+      setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
+    } catch (err) {
+      setTripKmError(err.response?.data?.error || 'Failed to recalculate vehicle data for the PDF.');
+    } finally {
+      setPdfLoading(false);
+    }
   }
 
   // Monthly Trip KM is the only dated section, so its PDF loads trips for every vehicle first.
   async function downloadTripKm() {
     setTripKmError('');
+    setPdfLoading(true);
     try {
-      const rows = await Promise.all(vehicles.map((vehicle) => (
+      const scopes = combinedVehicleId === 'all'
+        ? vehicles
+        : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
+      const rows = await Promise.all(scopes.map((vehicle) => (
         api.listTripsForVehicle(vehicle._id).then((res) => ({
           vehicle,
           rows: buildMonthlyTripKmRows(res.data.trips || []),
@@ -84,6 +119,8 @@ export default function VehicleReminderMaintenanceSection({
       downloadSection('trip-km', 'Monthly Trip KM');
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to load trip KM for the PDF.');
+    } finally {
+      setPdfLoading(false);
     }
   }
 
@@ -92,14 +129,42 @@ export default function VehicleReminderMaintenanceSection({
     ? vehicles
     : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
 
-  function downloadMaintenanceAndReminders() {
+  async function downloadMaintenanceAndReminders() {
+    setPdfLoading(true);
     const reportVehicle = combinedVehicleId === 'all'
       ? 'All Vehicles'
       : combinedVehicles[0]?.vehicleNumber || 'Selected Vehicle';
-    setPrintTarget({
-      id: 'report-maintenance-reminders',
-      title: `Vehicle Maintenance and Reminders - ${reportVehicle}`,
-    });
+    try {
+      const scopedVehicles = combinedVehicleId === 'all'
+        ? vehicles
+        : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
+      const responses = await Promise.all(
+        scopedVehicles.map((vehicle) => api.getVehicle(vehicle._id).then((response) => response.data.vehicle))
+      );
+      const tripResponses = await Promise.all(
+        responses.map((vehicle) => api.listTripsForVehicle(vehicle._id).then((response) => ({
+          vehicleId: String(vehicle._id),
+          trips: response.data.trips || [],
+        })))
+      );
+      const nextLatestTripKmByVehicle = Object.fromEntries(tripResponses.map(({ vehicleId, trips }) => {
+        const rows = buildMonthlyTripKmRows(trips);
+        return [vehicleId, rows.length ? rows[rows.length - 1].cumulativeKm : 0];
+      }));
+      setFreshCombinedVehicles(responses);
+      setFreshLatestTripKmByVehicle(nextLatestTripKmByVehicle);
+      setVehicles((current) => current.map((vehicle) => (
+        responses.find((entry) => String(entry._id) === String(vehicle._id)) || vehicle
+      )));
+      setPrintTarget({
+        id: 'report-maintenance-reminders',
+        title: `Vehicle Maintenance and Reminders - ${reportVehicle}`,
+      });
+    } catch (err) {
+      setTripKmError(err.response?.data?.error || 'Failed to recalculate PDF data.');
+    } finally {
+      setPdfLoading(false);
+    }
   }
 
   if (loading) return (
@@ -146,8 +211,9 @@ export default function VehicleReminderMaintenanceSection({
             type="button"
             className="btn"
             onClick={downloadMaintenanceAndReminders}
+            disabled={pdfLoading}
           >
-            Download PDF
+            {pdfLoading ? 'Calculating...' : 'Download PDF'}
           </button>
         </>
       )}
@@ -279,11 +345,15 @@ export default function VehicleReminderMaintenanceSection({
           : combinedVehicles[0]?.vehicleNumber || 'Selected Vehicle'}`}
       >
         <MaintenanceReport
-          vehicles={combinedVehicles}
-          latestTripKmByVehicle={latestTripKmByVehicle}
+          vehicles={freshCombinedVehicles || combinedVehicles}
+          latestTripKmByVehicle={
+            Object.keys(freshLatestTripKmByVehicle).length
+              ? freshLatestTripKmByVehicle
+              : latestTripKmByVehicle
+          }
           dueOnly
         />
-        <ReminderReport vehicles={combinedVehicles} dueOnly />
+        <ReminderReport vehicles={freshCombinedVehicles || combinedVehicles} dueOnly />
       </SectionReport>
       <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
         <WarrantyReport vehicles={vehicles} />
