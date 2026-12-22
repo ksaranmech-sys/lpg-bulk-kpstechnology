@@ -60,7 +60,7 @@ function getDocumentReminderStatus(doc, key, reminderDays) {
 async function withVehicleDetails(vehicles) {
   const vehicleIds = vehicles.map((vehicle) => vehicle._id);
   const customerIds = [...new Set(vehicles.map((vehicle) => String(vehicle.customer?._id || vehicle.customer)).filter(Boolean))];
-  const [drivers, tyreExpenses, customers] = await Promise.all([
+  const [drivers, tyreExpenses, customers, trips] = await Promise.all([
     User.find({ role: ROLES.VEHICLE_USER, isActive: true, vehicle: { $in: vehicleIds } })
       .select('name mobileNumber vehicle joiningDate resigningDate isActive'),
     VehicleExpense.find({ vehicle: { $in: vehicleIds }, tyrePosition: { $exists: true, $ne: '' } })
@@ -68,7 +68,22 @@ async function withVehicleDetails(vehicles) {
       .sort('-date -createdAt')
       .lean(),
     Customer.find({ _id: { $in: customerIds } }).select('reminderDays').lean(),
+    Trip.find({ vehicle: { $in: vehicleIds } })
+      .select('vehicle startOdometerKm dieselEntries.odometerKm')
+      .lean(),
   ]);
+  const latestOdometerByVehicle = new Map();
+  trips.forEach((trip) => {
+    const vehicleId = String(trip.vehicle);
+    const readings = [
+      trip.startOdometerKm,
+      ...(trip.dieselEntries || []).map((entry) => entry.odometerKm),
+    ].map(Number).filter((reading) => Number.isFinite(reading) && reading >= 0);
+    if (!readings.length) return;
+    const highest = Math.max(...readings);
+    const previous = latestOdometerByVehicle.get(vehicleId);
+    if (previous == null || highest > previous) latestOdometerByVehicle.set(vehicleId, highest);
+  });
   const reminderDaysByCustomer = new Map(customers.map((customer) => [
     String(customer._id),
     Number.isInteger(customer.reminderDays) && customer.reminderDays >= 0 ? customer.reminderDays : 30,
@@ -83,6 +98,8 @@ async function withVehicleDetails(vehicles) {
     const result = vehicle.toObject();
     const customerId = String(result.customer?._id || result.customer || '');
     const reminderDays = reminderDaysByCustomer.get(customerId) ?? 30;
+    const freshOdometer = latestOdometerByVehicle.get(String(vehicle._id));
+    if (freshOdometer != null) result.lastKnownOdometer = freshOdometer;
     const driver = pickCurrentDriver(driversByVehicle.get(String(vehicle._id)));
     const documentReminders = {};
     Object.entries(REMINDER_DEFINITIONS).forEach(([key, def]) => {

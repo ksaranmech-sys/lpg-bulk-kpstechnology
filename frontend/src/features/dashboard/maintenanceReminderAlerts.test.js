@@ -94,6 +94,28 @@ test('alerts only below the reminder threshold and keeps overdue components in t
   });
 });
 
+test('uses a fresh odometer map even when the vehicle cache is stale', () => {
+ const vehicle = {
+   _id: 'vehicle-1',
+   vehicleNumber: 'TN28BJ6378',
+   lastKnownOdometer: null,
+   maintenanceComponents: [{
+     name: 'Engine Oil',
+     startingOdometerKm: 110000,
+     expectedKm: 80000,
+     reminderKm: 5000,
+   }],
+ };
+
+ expect(getMaintenanceReminderAlerts([vehicle], {}, {
+   'vehicle-1': 1556575,
+ })[0]).toMatchObject({
+   measure: 'odo',
+   remainingKm: -1366575,
+   overdue: true,
+ });
+});
+
 test('does not alert at the exact reminder threshold, including when both values are zero', () => {
   const vehicle = {
     _id: 'vehicle-1',

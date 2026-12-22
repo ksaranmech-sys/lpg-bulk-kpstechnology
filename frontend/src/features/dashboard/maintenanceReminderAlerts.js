@@ -35,7 +35,7 @@ export function getMaintenanceReminderAlerts(
       );
       const startingOdometer = Number(component.startingOdometerKm);
       if (
-        vehicle.lastKnownOdometer != null
+        Number.isFinite(currentOdometer)
         && component.startingOdometerKm != null
         && [currentOdometer, startingOdometer].every(Number.isFinite)
         && currentOdometer >= startingOdometer
