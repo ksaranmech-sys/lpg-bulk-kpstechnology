@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client';
 import * as api from '../../api/api';
 import { buildTollVerificationRows, formatDateTime } from '@kps/shared';
 import TollChargeCalculationSection from './TollChargeCalculationSection';
+import { printSectionReport } from './SectionReport';
+
+jest.mock('./SectionReport', () => ({
+  ...jest.requireActual('./SectionReport'),
+  printSectionReport: jest.fn(),
+}));
 
 jest.mock('../../api/api', () => ({
   listTollChargeUploads: jest.fn(),
@@ -386,6 +392,66 @@ test('marks a trip green when its route and toll names match, and red when names
   expect(red.querySelectorAll('.toll-tooltip-column')).toHaveLength(2);
   expect(red.querySelector('.toll-pdf-button')).not.toBeNull();
 
+  delete window.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test('a row PDF prints only that trip', async () => {
+  process.env.TZ = 'Asia/Kolkata';
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  printSectionReport.mockClear();
+  api.listTollChargeUploads.mockResolvedValue({
+    data: {
+      uploads: [{
+        _id: 'statement-one',
+        originalName: 'hpcl-tolls.pdf',
+        defaultVehicleNumber: 'KA01AB1234',
+        tollRecords: [{ date: '2026-11-18T10:00:00.000Z', amount: 50, tollPlazaName: 'ATHUR TOLL PLAZA' }],
+      }],
+    },
+  });
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [
+        { _id: 'trip-1', loadingDate: '2026-11-17T00:00:00.000Z', turnDate: '2026-11-20T12:00:00.000Z', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Trichy', fillingOrderLocation: 'IPPL, Chennai', status: 'closed' },
+        { _id: 'trip-2', loadingDate: '2026-11-21T00:00:00.000Z', turnDate: '2026-11-22T12:00:00.000Z', loadingLocation: 'IPPL, Chennai', unloadingLocation: 'Trichy', fillingOrderLocation: 'IPPL, Chennai', status: 'closed' },
+      ],
+    },
+  });
+  api.listParsedTollRoutes.mockResolvedValue({ data: { routes: [] } });
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <TollChargeCalculationSection
+        vehicles={[{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', customer: { _id: 'customer-1' } }]}
+        selectedVehicleId="vehicle-1"
+        month="2026-11"
+      />
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Calculate Toll Charges')
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  let printedRows = null;
+  printSectionReport.mockImplementation(() => {
+    printedRows = Array.from(document.querySelectorAll('#toll-charge-comparison-report tbody tr'))
+      .map((tr) => tr.cells[0].textContent);
+  });
+  await act(async () => {
+    container.querySelectorAll('.toll-pdf-button')[1].click();
+  });
+  expect(printSectionReport).toHaveBeenCalledTimes(1);
+  expect(printedRows).toEqual(['2']);
+  await act(async () => root.unmount());
+  container.remove();
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 

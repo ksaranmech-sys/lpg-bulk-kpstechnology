@@ -118,6 +118,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [uploadsError, setUploadsError] = useState('');
   const [tripError, setTripError] = useState('');
   const [message, setMessage] = useState('');
+  const [printRowId, setPrintRowId] = useState(null);
   const fileInputRef = useRef(null);
   const tripsRequestIdRef = useRef(0);
   const restoredCalculationInputRef = useRef('');
@@ -218,6 +219,21 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     const values = rows.map((row) => row.tollFromDocument).filter((value) => value != null);
     return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
   }, [rows]);
+
+  // A row's PDF button sets printRowId; the hidden report then holds only that trip until it prints.
+  const reportRows = useMemo(
+    () => (printRowId ? rows.filter((row) => row.id === printRowId) : rows),
+    [rows, printRowId]
+  );
+
+  useEffect(() => {
+    if (!printRowId) return;
+    printSectionReport(
+      'toll-charge-comparison-report',
+      `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
+    );
+    setPrintRowId(null);
+  }, [printRowId, selectedVehicle?.vehicleNumber, month]);
 
   function clearFile() {
     setFile(null);
@@ -554,10 +570,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                             <button
                               type="button"
                               className="toll-pdf-button"
-                              onClick={() => printSectionReport(
-                                'toll-charge-comparison-report',
-                                `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
-                              )}
+                              onClick={() => setPrintRowId(row.id)}
                               aria-label="Download toll comparison PDF"
                               title="Download toll comparison PDF"
                             >
@@ -585,7 +598,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         id="toll-charge-comparison-report"
         title={`Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`}
       >
-        {rows.length > 0 ? (
+        {reportRows.length > 0 ? (
           <table>
             <thead>
               <tr>
@@ -598,11 +611,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => {
+              {reportRows.map((row) => {
                 const status = tollStatusForRow(row, tollRoutes);
                 return (
                   <tr key={row.id}>
-                    <td>{index + 1}</td>
+                    <td>{rows.indexOf(row) + 1}</td>
                     <td>{[row.loading, row.unloading, row.fillingOrderLocation].filter(Boolean).join(' → ')}</td>
                     <td>{formatVerificationDate(row.unloadingDate)}</td>
                     <td>{formatDateTime(row.loadTurnDate)}</td>
