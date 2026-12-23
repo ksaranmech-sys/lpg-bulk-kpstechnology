@@ -196,16 +196,35 @@ async function deleteLoadingExpense(req, res) {
   res.json({ trip });
 }
 
+// A closed trip's KM and mileage depend on its next trip's odometer, which can change after close.
+// Recalculate from the current readings (ascending createdAt) and save only when a figure changed.
+async function recalculateClosedTripSettlements(orderedTrips) {
+  for (let index = 0; index < orderedTrips.length; index += 1) {
+    const trip = orderedTrips[index];
+    if (trip.status !== TRIP_STATUS.CLOSED) continue;
+    const nextTrip = orderedTrips[index + 1] || null;
+    const result = computeTripSettlement(trip, nextTrip);
+    if (!result.ready) continue;
+    const stored = trip.settlement || {};
+    const changed = stored.totalKm !== result.settlement.totalKm
+      || stored.mileageKmPerLitre !== result.settlement.mileageKmPerLitre
+      || stored.totalDieselLitres !== result.settlement.totalDieselLitres;
+    if (!changed) continue;
+    trip.settlement = result.settlement;
+    trip.nextTrip = nextTrip?._id || trip.nextTrip;
+    await trip.save();
+  }
+}
+
 // GET /api/v1/vehicles/:vehicleId/trips?status=open|closed
 async function listTripsForVehicle(req, res) {
   const { vehicleId } = req.params;
-  const filter = { vehicle: vehicleId };
-  if (req.query.status) filter.status = req.query.status;
 
-  const trips = await Trip.find(filter).sort('-createdAt');
+  const trips = await Trip.find({ vehicle: vehicleId }).sort('-createdAt');
   for (const trip of trips) {
     if (normalizeTurnDateTripStatus(trip)) await trip.save();
   }
+  await recalculateClosedTripSettlements([...trips].reverse());
   const visibleTrips = req.query.status
     ? trips.filter((trip) => trip.status === req.query.status)
     : trips;

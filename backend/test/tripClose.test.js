@@ -19,6 +19,31 @@ const {
 const { getCorporationKmDetails } = require('../src/utils/corporationKm');
 const { getDriverKmShare } = require('../src/utils/salary');
 const { refreshRelatedSettlements } = require('../src/controllers/trip/tripHelpers');
+test('trip list recalculates a closed trip settlement from the current next-trip odometer', async () => {
+  const vehicle = 'vehicle-1';
+  const closed = {
+    _id: 'trip-a', vehicle, status: 'closed', createdAt: new Date('2026-07-01'),
+    dieselEntries: [{ volumeLitres: 100, amount: 9000, odometerKm: 1000 }],
+    settlement: { totalKm: 400, mileageKmPerLitre: 4, totalDieselLitres: 100 },
+    save: async () => {},
+  };
+  const open = {
+    _id: 'trip-b', vehicle, status: 'open', createdAt: new Date('2026-07-10'),
+    dieselEntries: [{ volumeLitres: 100, amount: 9000, odometerKm: 1500 }],
+    save: async () => {},
+  };
+  const originalFind = Trip.find;
+  Trip.find = () => ({ sort: async () => [open, closed] });
+  const res = { json(body) { this.body = body; } };
+  try {
+    await tripController.listTripsForVehicle({ params: { vehicleId: vehicle }, query: {} }, res);
+  } finally {
+    Trip.find = originalFind;
+  }
+  const listedClosed = res.body.trips.find((trip) => trip._id === 'trip-a');
+  assert.equal(listedClosed.settlement.totalKm, 500);
+  assert.equal(listedClosed.settlement.mileageKmPerLitre, 5);
+});
 
 test('editing a trip odometer refreshes the previous closed trip settlement even without a nextTrip link', async () => {
   const vehicle = 'vehicle-1';
