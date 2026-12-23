@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import {
   formatDateTime,
@@ -112,6 +112,45 @@ function LoadingSummary({ trip, onEdit }) {
   );
 }
 
+// Start odometer is shared with the web and reminders/maintenance, so it can be corrected here too.
+function StartOdometerField({ trip, reload, locked }) {
+  const current = trip.startOdometerKm != null ? String(trip.startOdometerKm) : '';
+  const [value, setValue] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => { setValue(current); }, [current]);
+
+  async function save() {
+    const number = Number(value);
+    if (value === '' || !Number.isFinite(number) || number < 0) {
+      setError('Start odometer must be a non-negative number.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api.setStartOdometer(trip._id, number);
+      await reload();
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to save start odometer.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (locked) {
+    return <Muted>Start Odometer: {current ? `${current} km` : 'Not entered'}</Muted>;
+  }
+  return (
+    <View style={{ marginBottom: spacing.md }}>
+      <ErrorText>{error}</ErrorText>
+      <Field label="Start Odometer (km)"><NumberInput value={value} onChangeText={setValue} placeholder="e.g. 166575" /></Field>
+      <Button title="Save Start Odometer" variant="secondary" onPress={save} loading={busy} />
+    </View>
+  );
+}
+
 export default function LoadingSection({ trip, meta, reload, locked, onAdded = reload }) {
   const [editing, setEditing] = useState(false);
   const hasLoadingDetails = Boolean(trip.loadingLocation && trip.loadingDate);
@@ -119,6 +158,7 @@ export default function LoadingSection({ trip, meta, reload, locked, onAdded = r
 
   return (
     <Card title="Loading Details & Expenses">
+      <StartOdometerField trip={trip} reload={reload} locked={locked} />
       {hasLoadingDetails && !showForm && (
         <LoadingSummary trip={trip} onEdit={locked ? null : () => setEditing(true)} />
       )}
