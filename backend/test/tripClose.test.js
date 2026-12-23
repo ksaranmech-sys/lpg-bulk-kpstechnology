@@ -78,6 +78,42 @@ test('editing a trip odometer refreshes the previous closed trip settlement even
   assert.equal(previous.settlement.mileageKmPerLitre, 5);
 });
 
+test('start odometer update rejects negatives and saves a valid reading on an open trip', async () => {
+  const Vehicle = require('../src/models/Vehicle');
+  const { updateStartOdometer } = require('../src/controllers/trip/tripEntriesController');
+  const trip = {
+    _id: 'trip-s', vehicle: 'vehicle-1', customer: 'customer-1', status: 'open', createdAt: new Date(Date.now() - 86400000),
+    startOdometerKm: 1666575, dieselEntries: [],
+    save: async () => {},
+  };
+  const originals = { findById: Trip.findById, find: Trip.find, findOne: Trip.findOne, update: Vehicle.findByIdAndUpdate };
+  const updates = [];
+  Trip.findById = async () => trip;
+  Trip.find = () => ({ select() { return this; }, sort() { return this; }, lean: async () => [] });
+  Trip.findOne = () => ({ sort: async () => null });
+  Vehicle.findByIdAndUpdate = async (id, data) => { updates.push(data); };
+  const reqFor = (startOdometerKm) => ({
+    params: { tripId: 'trip-s' },
+    body: { startOdometerKm },
+    user: { role: 'super_admin', id: 'admin-1' },
+  });
+  const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+  try {
+    await updateStartOdometer(reqFor(-5), res);
+    assert.equal(res.code, 400);
+    assert.equal(trip.startOdometerKm, 1666575);
+
+    await updateStartOdometer(reqFor(166575), res);
+  } finally {
+    Trip.findById = originals.findById;
+    Trip.find = originals.find;
+    Trip.findOne = originals.findOne;
+    Vehicle.findByIdAndUpdate = originals.update;
+  }
+  assert.equal(trip.startOdometerKm, 166575);
+  assert.equal(updates.length, 1);
+});
+
 test('tripController exposes a closeTrip endpoint', () => {
   assert.equal(typeof tripController.closeTrip, 'function');
 });

@@ -173,6 +173,7 @@ export function createEndpoints(api) {
     updateAdvance: (tripId, index, data) => api.patch(`/trips/${tripId}/advances/${index}`, data),
     deleteAdvance: (tripId, index) => api.delete(`/trips/${tripId}/advances/${index}`),
     setLoadingDetails: (tripId, data) => api.patch(`/trips/${tripId}/loading`, data),
+    setStartOdometer: (tripId, startOdometerKm) => api.patch(`/trips/${tripId}/start-odometer`, { startOdometerKm }),
     setLoadingDetailsWithPhoto: (tripId, fields, file) =>
       api.patch(`/trips/${tripId}/loading`, buildFormData(fields, file, 'parkingPhoto'), multipart),
     deleteLoadingExpense: (tripId) => api.delete(`/trips/${tripId}/loading-expense`),

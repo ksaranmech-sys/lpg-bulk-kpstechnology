@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import AdvanceSection from '../components/trip/AdvanceSection';
 import LoadingDetailsForm from '../components/trip/LoadingDetailsForm';
 import LoadingDetailsSummary from '../components/trip/LoadingDetailsSummary';
+import StartOdometerForm from '../components/trip/StartOdometerForm';
 import TurnDetailsForm from '../components/trip/TurnDetailsForm';
 import TurnDetailsSummary from '../components/trip/TurnDetailsSummary';
 import UnloadingTurnForm from '../components/trip/UnloadingTurnForm';
@@ -115,6 +116,7 @@ export default function TripDetail() {
         </div>
         <div className="card" ref={sectionRef('loading')}>
           <h3 className="section-title" style={{ marginTop: 0 }}>Loading Details & Expenses</h3>
+          <StartOdometerForm tripId={tripId} trip={trip} onSaved={load} />
           {hasLoadingDetails && (
             <LoadingDetailsSummary trip={trip} onEdit={() => setEditingLoadingDetails(true)} />
           )}

@@ -69,7 +69,7 @@ export const {
   listVehicles, getVehicle, updateVehicle, updateVehicleTyres, updateVehicleMaintenance, updateVehicleWarranties, deleteVehicle, updateVehicleReminderDates, listVehicleHistory, sendVehicleReminder,
   listTripsForVehicle, createTrip, getTrip, deleteTrip,
   addAdvance, updateAdvance, deleteAdvance,
-  setLoadingDetails, deleteLoadingExpense,
+  setLoadingDetails, deleteLoadingExpense, setStartOdometer,
   setUnloading, setTurnDetails, setUnloadingTurnDetails, deleteUnloadingTurnDetails,
   closeTrip, sendReport, reportDownloadUrl,
   updateDieselEntry, deleteDieselEntry,

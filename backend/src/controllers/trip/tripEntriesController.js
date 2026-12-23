@@ -194,6 +194,26 @@ async function deleteDieselEntry(req, res) {
   res.json({ trip });
 }
 
+// PATCH /api/v1/trips/:tripId/start-odometer   body: { startOdometerKm }
+async function updateStartOdometer(req, res) {
+  const trip = await getOpenTripOr404(req, res);
+  if (!trip) return;
+
+  const raw = req.body.startOdometerKm;
+  const odometer = raw == null || raw === '' ? NaN : Number(raw);
+  const odometerError = validateOdometerKm(odometer);
+  if (odometerError || raw == null || raw === '') {
+    return res.status(400).json({ error: 'startOdometerKm must be a non-negative number' });
+  }
+
+  trip.startOdometerKm = odometer;
+  await trip.save();
+  await refreshVehicleLastKnownOdometer(trip.vehicle);
+  await refreshRelatedSettlements(trip);
+
+  res.json({ trip });
+}
+
 async function addDefEntry(req, res) {
   const trip = await getOpenTripOr404(req, res);
   if (!trip) return;
@@ -383,4 +403,5 @@ module.exports = {
   addOtherExpense,
   updateOtherExpense,
   deleteOtherExpense,
+  updateStartOdometer,
 };
