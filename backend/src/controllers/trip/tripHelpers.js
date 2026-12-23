@@ -158,19 +158,17 @@ async function tryCloseVehiclePreviousTrip(newTrip) {
   await previousTrip.save();
 }
 
+// A trip's KM and mileage depend on the next trip's first fill odometer, so an edit to this trip
+// can change the stored settlement of both this trip (if closed) and the immediately preceding trip.
 async function refreshRelatedSettlements(trip) {
-  if (trip.status !== TRIP_STATUS.CLOSED) {
-    const previousClosedTrip = await Trip.findOne({
-      vehicle: trip.vehicle,
-      status: TRIP_STATUS.CLOSED,
-      createdAt: { $lt: trip.createdAt },
-    }).sort('-createdAt');
-    if (previousClosedTrip && String(previousClosedTrip.nextTrip || '') === String(trip._id)) {
-      await refreshTripSettlement(previousClosedTrip);
-    }
-    return;
-  }
-  await refreshTripSettlement(trip);
+  if (trip.status === TRIP_STATUS.CLOSED) await refreshTripSettlement(trip);
+
+  const previousTrip = await Trip.findOne({
+    vehicle: trip.vehicle,
+    _id: { $ne: trip._id },
+    createdAt: { $lt: trip.createdAt },
+  }).sort('-createdAt');
+  if (previousTrip?.status === TRIP_STATUS.CLOSED) await refreshTripSettlement(previousTrip);
 }
 
 async function refreshTripSettlement(trip) {

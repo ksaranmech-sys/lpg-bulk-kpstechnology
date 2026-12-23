@@ -18,6 +18,40 @@ const {
 } = require('../src/utils/tripCalculations');
 const { getCorporationKmDetails } = require('../src/utils/corporationKm');
 const { getDriverKmShare } = require('../src/utils/salary');
+const { refreshRelatedSettlements } = require('../src/controllers/trip/tripHelpers');
+
+test('editing a trip odometer refreshes the previous closed trip settlement even without a nextTrip link', async () => {
+  const vehicle = 'vehicle-1';
+  const previous = {
+    _id: 'trip-4', vehicle, status: 'closed', createdAt: new Date('2026-07-01'),
+    dieselEntries: [{ volumeLitres: 100, amount: 9000, odometerKm: 1000 }],
+    settlement: { totalKm: 400 }, saved: 0,
+    save: async function save() { this.saved += 1; },
+  };
+  const current = {
+    _id: 'trip-5', vehicle, status: 'open', createdAt: new Date('2026-07-10'),
+    dieselEntries: [{ volumeLitres: 100, amount: 9000, odometerKm: 1500 }],
+  };
+  const docs = [previous, current];
+  const originalFindOne = Trip.findOne;
+  Trip.findOne = (filter) => ({
+    sort: async () => {
+      const matches = docs.filter((doc) => doc.vehicle === filter.vehicle
+        && (!filter._id || doc._id !== filter._id.$ne)
+        && (filter.createdAt.$lt ? doc.createdAt < filter.createdAt.$lt : doc.createdAt > filter.createdAt.$gt));
+      if (!matches.length) return null;
+      return matches.reduce((a, b) => (filter.createdAt.$lt ? (a.createdAt > b.createdAt ? a : b) : (a.createdAt < b.createdAt ? a : b)));
+    },
+  });
+  try {
+    await refreshRelatedSettlements(current);
+  } finally {
+    Trip.findOne = originalFindOne;
+  }
+  assert.equal(previous.saved, 1);
+  assert.equal(previous.settlement.totalKm, 500);
+  assert.equal(previous.settlement.mileageKmPerLitre, 5);
+});
 
 test('tripController exposes a closeTrip endpoint', () => {
   assert.equal(typeof tripController.closeTrip, 'function');
