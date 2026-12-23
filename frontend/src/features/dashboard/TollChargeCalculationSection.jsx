@@ -607,7 +607,25 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <td>{formatVerificationDate(row.unloadingDate)}</td>
                     <td>{formatDateTime(row.loadTurnDate)}</td>
                     <td>{row.tollFromDocument == null ? '—' : tollAmountFormatter.format(row.tollFromDocument)}</td>
-                    <td>{status.label}</td>
+                    <td>
+                      {status.key === 'red' ? (
+                        <>
+                          <div><strong>{status.label}</strong></div>
+                          <div>
+                            Route toll names:{' '}
+                            <span style={{ color: '#2e7d32', fontWeight: 600 }}>
+                              {status.routeOnlyNames.length ? status.routeOnlyNames.join(', ') : 'None'}
+                            </span>
+                          </div>
+                          <div>
+                            Statement toll names:{' '}
+                            <span style={{ color: '#c62828', fontWeight: 600 }}>
+                              {status.statementOnlyNames.length ? status.statementOnlyNames.join(', ') : 'None'}
+                            </span>
+                          </div>
+                        </>
+                      ) : status.label}
+                    </td>
                   </tr>
                 );
               })}
