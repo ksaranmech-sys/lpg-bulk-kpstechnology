@@ -44,6 +44,18 @@ export function tripHistoryMonthKey(trip) {
   return monthKey(tripHistoryDate(trip));
 }
 
+// Mirrors backend isWithinEditWindow: latest trip date not after `now`, falling back to createdAt.
+export function isTripWithinEditWindow(trip, days, now = new Date()) {
+  const nowTime = now.getTime();
+  const tripDate = [tripClosedDate(trip), trip.loadingDate, trip.unloadingDate, trip.unTurnDate, trip.turnDate]
+    .map(validDate)
+    .filter((date) => date && date.getTime() <= nowTime)
+    .reduce((latest, date) => (!latest || date > latest ? date : latest), null)
+    || validDate(trip.createdAt);
+  if (!tripDate || tripDate.getTime() > nowTime) return false;
+  return nowTime - tripDate.getTime() <= days * 24 * 60 * 60 * 1000;
+}
+
 // Closed trips older than the current/previous month are hidden behind "show archived".
 export function isArchivedTrip(trip) {
   return trip.status === 'closed' && !isCurrentOrPreviousMonth(tripHistoryMonthKey(trip));

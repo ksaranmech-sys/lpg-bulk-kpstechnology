@@ -7,8 +7,9 @@ import { Button, Card, DateField, ErrorText, Field, Muted, NumberInput, TimeFiel
 import { spacing } from '../theme';
 import { ButtonRow, LocationPicker, SummaryChips, trimText } from './common';
 
-function TurnForm({ trip, meta, onCancel }) {
+function TurnForm({ trip, meta, onCancel, onSaved, reload }) {
   const router = useRouter();
+  const isOpen = trip.status === 'open';
   const table = meta.routeKmTable || [];
   const [turnNumber, setTurnNumber] = useState(trip.turnNumber != null ? String(trip.turnNumber) : '');
   const [turnDate, setTurnDate] = useState(toDateInputValue(trip.turnDate) || '');
@@ -46,21 +47,40 @@ function TurnForm({ trip, meta, onCancel }) {
   const turnDateFloor = isDivertedReturn ? trip.divertDate : trip.unloadingDate;
   const closeDisabled = missingCloseFields.length > 0 || (manualKmReturnRequired && manualKmReturn === '') || !turnNumber || !turnDate || !turnTime;
 
+  async function saveTurnDetails() {
+    await api.setTurnDetails(trip._id, {
+      turnNumber: Number(turnNumber),
+      turnDate: new Date(`${turnDate}T${turnTime}`).toISOString(),
+      fillingOrderLocation: fillingOrderLocation || undefined,
+      manualKmReturn: manualKmReturn === '' ? undefined : Number(manualKmReturn),
+    });
+  }
+
   async function closeTrip() {
     setBusy(true);
     setError('');
     try {
-      await api.setTurnDetails(trip._id, {
-        turnNumber: Number(turnNumber),
-        turnDate: new Date(`${turnDate}T${turnTime}`).toISOString(),
-        fillingOrderLocation: fillingOrderLocation || undefined,
-        manualKmReturn: manualKmReturn === '' ? undefined : Number(manualKmReturn),
-      });
+      await saveTurnDetails();
       await api.closeTrip(trip._id);
       // Trip close should return the user to the main dashboard, not stay on this trip.
       router.replace('/');
     } catch (err) {
       setError(errorMessage(err, 'Failed to save Turn details or close trip'));
+      setBusy(false);
+    }
+  }
+
+  // Closed trips (driver within the edit window) only update the turn details; they cannot be closed again.
+  async function saveClosedTrip() {
+    setBusy(true);
+    setError('');
+    try {
+      await saveTurnDetails();
+      await reload();
+      setBusy(false);
+      onSaved?.();
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to save Turn details'));
       setBusy(false);
     }
   }
@@ -77,6 +97,10 @@ function TurnForm({ trip, meta, onCancel }) {
       return;
     }
     setError('');
+    if (!isOpen) {
+      saveClosedTrip();
+      return;
+    }
     Alert.alert('Trip close', 'Close this trip now? You will not be able to edit it afterwards.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Trip close', style: 'destructive', onPress: closeTrip },
@@ -108,7 +132,14 @@ function TurnForm({ trip, meta, onCancel }) {
         <ErrorText>{`Add ${missingCloseFields.join(', ')} before closing this trip.`}</ErrorText>
       )}
       <ButtonRow>
-        <Button title="Trip close" onPress={submit} loading={busy} disabled={closeDisabled} style={{ flex: 1 }} />
+        <Button
+          title={isOpen ? 'Trip close' : 'Save'}
+          onPress={submit}
+          loading={busy}
+          disabled={closeDisabled}
+          style={{ flex: 1 }}
+        />
+
         {onCancel && <Button title="Cancel" variant="secondary" onPress={onCancel} disabled={busy} style={{ flex: 1 }} />}
       </ButtonRow>
     </View>
@@ -132,7 +163,7 @@ function TurnSummary({ trip, onEdit }) {
   );
 }
 
-export default function TurnCloseSection({ trip, meta, locked }) {
+export default function TurnCloseSection({ trip, meta, reload, locked }) {
   const [editing, setEditing] = useState(false);
   const hasTurnDetails = trip.turnNumber != null && trip.turnDate;
   // Keep the editable Load Turn form (and its Manual KM Return field) visible whenever KM
@@ -146,7 +177,14 @@ export default function TurnCloseSection({ trip, meta, locked }) {
         <TurnSummary trip={trip} onEdit={locked ? null : () => setEditing(true)} />
       )}
       {showForm && (
-        <TurnForm trip={trip} meta={meta} onCancel={hasTurnDetails && !manualKmMissingForClose ? () => setEditing(false) : null} />
+        <TurnForm
+          trip={trip}
+          meta={meta}
+          reload={reload}
+          onSaved={() => setEditing(false)}
+          onCancel={hasTurnDetails && !manualKmMissingForClose ? () => setEditing(false) : null}
+        />
+
       )}
       {locked && !hasTurnDetails && <Muted>No Load Turn added.</Muted>}
     </Card>

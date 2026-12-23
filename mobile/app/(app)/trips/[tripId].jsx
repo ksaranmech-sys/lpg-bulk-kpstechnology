@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { formatDateLong } from '@kps/shared';
+import { formatDateLong, isTripWithinEditWindow } from '@kps/shared';
 import { useAuth } from '../../../src/AuthContext';
 import { useTrip } from '../../../src/trip/useTrip';
 import { Badge, Button, ErrorText, Loading, Muted, Screen } from '../../../src/ui';
@@ -16,6 +16,8 @@ import UnloadingSection from '../../../src/trip/UnloadingSection';
 import OtherExpenseSection from '../../../src/trip/OtherExpenseSection';
 import TurnCloseSection from '../../../src/trip/TurnCloseSection';
 import TripSummarySection from '../../../src/trip/TripSummarySection';
+
+const DRIVER_EDIT_DAYS = 30;
 
 export default function TripScreen() {
   const { tripId } = useLocalSearchParams();
@@ -49,9 +51,11 @@ export default function TripScreen() {
     );
   }
 
-  // The driver can no longer edit a trip they've already Trip Closed - only admins can adjust it.
+  // Drivers can edit a closed trip only within DRIVER_EDIT_DAYS of its trip date, matching the backend.
   // Customer admins can view trips but never edit the details.
-  const lockedForDriver = user?.role === 'vehicle_user' && trip.status !== 'open';
+  const lockedForDriver = user?.role === 'vehicle_user'
+    && trip.status !== 'open'
+    && !isTripWithinEditWindow(trip, DRIVER_EDIT_DAYS);
   const locked = lockedForDriver || user?.role === 'customer_admin';
   const withDate = (value) => (value ? ` (${formatDateLong(value)})` : '');
   const heading = `${trip.loadingLocation || 'Loading pending'}${withDate(trip.loadingDate)} \u2192 `
