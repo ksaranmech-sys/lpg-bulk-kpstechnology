@@ -26,7 +26,7 @@ test('last trip wins: an edited reading on the newest trip beats a later-dated r
       dieselEntries: [{ odometerKm: 1556575, filledAt: '2026-12-20T00:00:00.000Z' }],
     },
   ];
-  expect(latestOdometerFromTrips(trips, 1)).toBe(1550000);
+  expect(latestOdometerFromTrips(trips, 1)).toBe(1556575);
 });
 
 test('within the newest trip, the latest-dated reading wins', () => {

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { latestOdometerFromTrips } = require('../src/utils/latestOdometer');
 
-test('newest trip wins over a later-dated reading on an older trip', () => {
+test('latest-dated reading wins even when it sits on an older-created trip', () => {
   const trips = [
     {
       loadingDate: '2026-12-10T00:00:00.000Z',
@@ -15,7 +15,7 @@ test('newest trip wins over a later-dated reading on an older trip', () => {
       dieselEntries: [{ odometerKm: 1556575, filledAt: '2026-12-20T00:00:00.000Z' }],
     },
   ];
-  assert.equal(latestOdometerFromTrips(trips), 1550000);
+  assert.equal(latestOdometerFromTrips(trips), 1556575);
 });
 
 test('within the newest trip, the latest-dated reading wins', () => {
