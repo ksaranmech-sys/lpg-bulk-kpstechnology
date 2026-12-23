@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as api from '../../api/api';
+import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 export function useDashboardData(user) {
   const [vehicles, setVehicles] = useState([]);
@@ -36,6 +37,27 @@ export function useDashboardData(user) {
         });
       })
       .finally(() => setLoading(false));
+  }, [selectedCustomerId, user]);
+
+  // Refetch vehicles on refresh (focus) and after vehicle data changes so the
+  // stored odometer and reminder fields are recalculated by the server.
+  useEffect(() => {
+    function reloadVehicles() {
+      api
+        .listVehicles(
+          user?.role === 'super_admin' && selectedCustomerId && selectedCustomerId !== 'all'
+            ? selectedCustomerId
+            : undefined
+        )
+        .then((res) => setVehicles(res.data.vehicles || []))
+        .catch(() => {});
+    }
+    window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, reloadVehicles);
+    window.addEventListener('focus', reloadVehicles);
+    return () => {
+      window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, reloadVehicles);
+      window.removeEventListener('focus', reloadVehicles);
+    };
   }, [selectedCustomerId, user]);
 
   useEffect(() => {

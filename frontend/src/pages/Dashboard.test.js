@@ -210,6 +210,31 @@ test('shows vehicle management in the selected superadmin customer vehicle list'
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+test('reloads vehicles on window focus so reminders use the latest odometer', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockAuthenticatedDriver.role = 'customer_admin';
+  mockAuthenticatedDriver.customer = 'customer-1';
+  api.listVehicles.mockResolvedValue({ data: { vehicles: [] } });
+  api.getCustomer.mockResolvedValue({ data: { customer: { _id: 'customer-1' }, users: [], vehicles: [] } });
+  api.listLeaves.mockResolvedValue({ data: { leaves: [] } });
+  api.listVehicleExpenses.mockResolvedValue({ data: { expenses: [] } });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  });
+  await act(async () => {});
+  const initialCalls = api.listVehicles.mock.calls.length;
+
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(api.listVehicles.mock.calls.length).toBe(initialCalls + 1);
+
+  await act(async () => root.unmount());
+  mockAuthenticatedDriver.role = 'vehicle_user';
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('opens the near-due maintenance reminder from dashboard data and the header button', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mockAuthenticatedDriver.role = 'customer_admin';
