@@ -22,7 +22,6 @@ const { isClosedTripEditable, isRecentTripEditable } = require('../../utils/trip
 const {
   getTripCloseDate,
   getEntryFloorDate,
-  getPreviousTripMaxOdometer,
   getMissingTripRouteFields,
   tryCloseVehiclePreviousTrip,
   refreshTripSettlement,
@@ -52,9 +51,6 @@ async function createTrip(req, res) {
 
   const vehicle = await Vehicle.findById(vehicleId);
   if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
-  if (startOdometerKm != null && vehicle.lastKnownOdometer != null && startOdometerKm < vehicle.lastKnownOdometer) {
-    return res.status(400).json({ error: `Start odometer reading cannot be less than the last known reading (${vehicle.lastKnownOdometer} km)` });
-  }
 
   const driver = await findCurrentDriverForVehicle(vehicle._id);
 
@@ -279,8 +275,6 @@ async function getTrip(req, res) {
   result.entryMinDate = driverJoiningDate && previousTripCloseDate
     ? (driverJoiningDate > previousTripCloseDate ? driverJoiningDate : previousTripCloseDate)
     : (driverJoiningDate || previousTripCloseDate || null);
-  // New odometer readings on this trip must exceed this (previous trip's highest reading).
-  result.previousTripMaxOdometerKm = await getPreviousTripMaxOdometer(trip);
   res.json({ trip: result });
 }
 

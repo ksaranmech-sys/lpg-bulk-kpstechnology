@@ -103,7 +103,7 @@ async function addDieselEntry(req, res) {
   if (dieselDateError) return res.status(400).json({ error: dieselDateError });
 
   const odometer = odometerKm != null && odometerKm !== '' ? Number(odometerKm) : null;
-  const odometerError = await validateOdometerKm(trip, odometer);
+  const odometerError = validateOdometerKm(odometer);
   if (odometerError) return res.status(400).json({ error: odometerError });
 
   trip.dieselEntries.push({
@@ -153,7 +153,7 @@ async function updateDieselEntry(req, res) {
   if (!['diesel_card', 'cash'].includes(paymentMethod)) {
     return res.status(400).json({ error: 'paymentMethod must be diesel_card or cash' });
   }
-  const odometerError = await validateOdometerKm(trip, odometerKm);
+  const odometerError = validateOdometerKm(odometerKm);
   if (odometerError) return res.status(400).json({ error: odometerError });
 
   entry.volumeLitres = volume;

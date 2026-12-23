@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { dieselEntryError } from '@kps/shared';
 import * as api from '../../api/api';
-import { getEntryMaxDate, getEntryMinDate, getOdometerMinKm } from './tripDates';
+import { getEntryMaxDate, getEntryMinDate } from './tripDates';
 import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function DieselSummary({ trip, tripId, onSaved }) {
@@ -16,7 +16,6 @@ export default function DieselSummary({ trip, tripId, onSaved }) {
   const [error, setError] = useState('');
   const minDate = getEntryMinDate(trip);
   const maxDate = getEntryMaxDate(trip);
-  const minOdometerKm = getOdometerMinKm(trip);
 
   function startEdit(index, entry) {
     setEditingIndex(index);
@@ -67,7 +66,7 @@ export default function DieselSummary({ trip, tripId, onSaved }) {
                   <>
                     <td><input type="number" value={volume} onChange={(e) => setVolume(e.target.value)} min="0" /></td>
                     <td><input type="number" value={totalValue} onChange={(e) => setTotalValue(e.target.value)} min="0" /></td>
-                    <td><input type="number" value={odometerKm} onChange={(e) => setOdometerKm(e.target.value)} min={minOdometerKm} /></td>
+                    <td><input type="number" value={odometerKm} onChange={(e) => setOdometerKm(e.target.value)} /></td>
                     <td><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></td>
                     <td style={{ textAlign: 'right' }}>
                       <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
