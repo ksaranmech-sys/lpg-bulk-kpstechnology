@@ -478,9 +478,24 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
         </button>
       </div>
-      <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
-        Trip comparison — {selectedVehicle?.vehicleNumber}
-      </h5>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '18px 0 8px' }}>
+        <h5 className="section-title" style={{ margin: 0 }}>
+          Trip comparison — {selectedVehicle?.vehicleNumber}
+        </h5>
+        {rows.length > 0 && (
+          <button
+            type="button"
+            className="btn"
+            style={{ flex: 'none' }}
+            onClick={() => printSectionReport(
+              'toll-charge-comparison-report',
+              `Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
+            )}
+          >
+            Download PDF
+          </button>
+        )}
+      </div>
       <div className="toll-calculation-results" role="status" aria-live="polite">
           <small className="verification-comparison-note">
             Document charges are summed from the previous trip&apos;s Load Turn timestamp (inclusive) up to the
