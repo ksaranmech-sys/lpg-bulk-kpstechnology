@@ -426,8 +426,10 @@ test('per-table Edit and Print affect only that table', async () => {
   window.print = jest.fn(() => {
     printState.block = document.querySelector('.monthly-income-print-area')?.getAttribute('data-printing-block');
     printState.active = document.querySelectorAll('.income-group[data-print-active]').length;
-    printState.landscape = Array.from(document.head.querySelectorAll('style[data-landscape-print]'))
-      .some((style) => style.textContent.includes('A4 landscape'));
+    const landscapeStyles = Array.from(document.body.querySelectorAll('style[data-landscape-print]'));
+    printState.landscape = landscapeStyles.length > 0
+      && landscapeStyles[landscapeStyles.length - 1] === document.body.lastElementChild
+      && landscapeStyles[landscapeStyles.length - 1].textContent.includes('A4 landscape');
   });
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
