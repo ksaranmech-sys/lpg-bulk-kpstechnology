@@ -25,6 +25,34 @@ function buttonByText(container, text) {
   return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
 }
 
+test('selecting a vehicle shows its monthly table under the chart and syncs the bottom selector', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const year = new Date().getFullYear();
+  api.listTripsForVehicle.mockResolvedValue({
+    data: { trips: [{ status: 'closed', turnDate: `${year}-03-10`, driverKm: 120 }] },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
+  });
+
+  const bottomSelect = container.querySelector('#monthly-trip-km-vehicle-bottom');
+  await act(async () => {
+    bottomSelect.value = 'vehicle-1';
+    bottomSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('vehicle-1');
+  expect(container.textContent).toContain('Monthly Trip KM - KA01AB1234');
+  expect(container.querySelector('table')).not.toBeNull();
+  expect(container.textContent).toContain('120 km');
+
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('defaults to All vehicles with a monthly chart and no month selector', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });

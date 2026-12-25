@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
 import MonthlyTripKmChart from './MonthlyTripKmChart';
@@ -10,7 +11,7 @@ import {
   downloadSectionReportCsv,
   printSectionReport,
 } from './SectionReport';
-import { TripKmReport } from './SectionReports';
+import { TripKmReport, filterTripRowsByPeriod } from './SectionReports';
 import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 const REPORT_ID = 'report-trip-km';
@@ -128,23 +129,27 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     }
   }
 
+  const vehicleSelect = (id) => (
+    <div className="combined-reminder-vehicle field">
+      <label htmlFor={id}>Vehicle</label>
+      <select
+        id={id}
+        value={combinedVehicleId}
+        onChange={(event) => setCombinedVehicleId(event.target.value)}
+      >
+        <option value="all">All vehicles</option>
+        {vehicles.map((vehicle) => (
+          <option key={vehicle._id} value={vehicle._id}>
+            {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   const periodControls = (
     <>
-      <div className="combined-reminder-vehicle field">
-        <label htmlFor="monthly-trip-km-vehicle">Vehicle</label>
-        <select
-          id="monthly-trip-km-vehicle"
-          value={combinedVehicleId}
-          onChange={(event) => setCombinedVehicleId(event.target.value)}
-        >
-          <option value="all">All vehicles</option>
-          {vehicles.map((vehicle) => (
-            <option key={vehicle._id} value={vehicle._id}>
-              {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
-            </option>
-          ))}
-        </select>
-      </div>
+      {vehicleSelect('monthly-trip-km-vehicle')}
       <SectionPeriodControls
         year={year}
         onYearChange={setYear}
@@ -154,6 +159,13 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
       />
     </>
   );
+
+  // Month-by-month table for the chosen vehicle, shown under the chart.
+  const selectedVehicleRows = combinedVehicleId === 'all'
+    ? []
+    : filterTripRowsByPeriod(chartRowsByVehicle[0] || [], year, ALL_PERIODS);
+  const headerCellStyle = { padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #d0d7de' };
+  const cellStyle = { padding: '8px 12px', textAlign: 'right', borderBottom: '1px solid #eef1f4' };
 
   return (
     <>
@@ -168,6 +180,33 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
           <div className="section-detail-periods">{periodControls}</div>
         </div>
         {chartLoading ? <p>Loading trip KM...</p> : <MonthlyTripKmChart data={monthlyTotals} />}
+        {!chartLoading && selectedVehicleRows.length > 0 && (
+          <div style={{ overflowX: 'auto', marginTop: 16 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ ...headerCellStyle, textAlign: 'left' }}>Month</th>
+                  <th style={headerCellStyle}>Trips</th>
+                  <th style={headerCellStyle}>Monthly Trip KM</th>
+                  <th style={headerCellStyle}>Cumulative Trip KM</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedVehicleRows.map((row) => (
+                  <tr key={row.monthKey}>
+                    <td style={{ ...cellStyle, textAlign: 'left' }}>{formatMonthLabel(row.monthKey)}</td>
+                    <td style={cellStyle}>{row.tripCount}</td>
+                    <td style={cellStyle}>{Math.round(row.km)} km</td>
+                    <td style={{ ...cellStyle, fontWeight: 700 }}>{Math.round(row.cumulativeKm)} km</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="section-detail-periods" style={{ marginTop: 16 }}>
+          {vehicleSelect('monthly-trip-km-vehicle-bottom')}
+        </div>
       </DashboardDisclosure>
       {/* The report sits outside the disclosure: a collapsed <details> would hide it from the print. */}
       <div>
