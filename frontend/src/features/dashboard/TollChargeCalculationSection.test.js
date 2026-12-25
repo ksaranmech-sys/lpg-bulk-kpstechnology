@@ -379,13 +379,16 @@ test('marks a trip green when its route and toll names match, and red when names
   expect(api.listParsedTollRoutes).toHaveBeenCalledWith({ customerId: 'customer-1' });
   expect(green.querySelector('.toll-status-green')).not.toBeNull();
 
-  const red = await renderStatus([{ route, tollNames: ['Athur Toll Plaza', 'Chennai Toll Plaza'] }]);
-  const redDot = red.querySelector('.toll-status-red');
-  expect(redDot).not.toBeNull();
-  expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('None');
+  const red = await renderStatus([{ route, tollNames: ['Chennai Toll Plaza'] }]);
+  expect(red.querySelector('.toll-status-red')).not.toBeNull();
+  expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('ATHUR TOLL PLAZA');
   expect(red.querySelector('.toll-tooltip-route')).toBeNull();
   expect(red.querySelector('.toll-tooltip-columns')).toBeNull();
   expect(red.querySelector('.toll-pdf-button')).not.toBeNull();
+
+  const statementNone = await renderStatus([{ route, tollNames: ['Athur Toll Plaza', 'Chennai Toll Plaza'] }]);
+  expect(statementNone.querySelector('.toll-status-green')).not.toBeNull();
+  expect(statementNone.querySelector('.toll-status-red')).toBeNull();
 
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });

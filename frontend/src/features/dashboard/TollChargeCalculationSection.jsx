@@ -91,8 +91,9 @@ function tollStatusForRow(row, tollRoutes) {
   const namesMatch = matchingRoutes.some((route) => sameNames(tripNames, sortedTollNames(route.tollNames)));
   if (namesMatch) return TOLL_STATUS.green;
   const statementNames = (row.tollNames || []).filter(Boolean);
-  const routeOnlyNames = unmatchedTollNames(matchingRoutes[0].tollNames || [], statementNames);
   const statementOnlyNames = unmatchedTollNames(statementNames, matchingRoutes[0].tollNames || []);
+  if (!statementOnlyNames.length) return TOLL_STATUS.green;
+  const routeOnlyNames = unmatchedTollNames(matchingRoutes[0].tollNames || [], statementNames);
   return {
     ...TOLL_STATUS.red,
     routeOnlyNames,
@@ -544,7 +545,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                                 <span className="toll-status-tooltip" role="tooltip">
                                   <strong>Statement toll names</strong>
                                   <span className="toll-tooltip-statement">
-                                    {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
+                                    {status.statementOnlyNames.map((name) => (
                                       <span key={name}>{name}</span>
                                     ))}
                                   </span>
@@ -629,7 +630,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <td>
                       {status.key === 'red' ? (
                         <>
-                          {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
+                          {status.statementOnlyNames.map((name) => (
                             <div key={name} data-excel-line>{name}</div>
                           ))}
                         </>
