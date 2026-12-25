@@ -380,6 +380,41 @@ export default function AdvanceVerificationSection({
             </div>
           )}
 
+          <div style={{ marginBottom: 16 }}>
+          <h5 className="section-title" style={{ margin: 0 }}>
+            Saved advance statements — {month}
+          </h5>
+          {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
+            <p style={{ color: '#666', margin: '8px 0 0' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
+          ) : (
+            <ul className="toll-saved-list">
+              {uploads.map((upload) => (
+                <li key={upload._id} className="toll-saved-item">
+                  <span className="toll-saved-name">{upload.originalName}</span>
+                  <span className="toll-saved-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => downloadUpload(upload)}
+                      disabled={Boolean(downloadingId) || Boolean(deletingId)}
+                    >
+                      {downloadingId === upload._id ? 'Downloading...' : 'Download'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => deleteUpload(upload)}
+                      disabled={Boolean(deletingId) || Boolean(downloadingId)}
+                    >
+                      {deletingId === upload._id ? 'Deleting...' : 'Delete'}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          </div>
+
           <div className="verification-card">
           <form onSubmit={handleUpload} className="toll-upload-form">
             <label htmlFor="advance-verification-file">Monthly advance statement (PDF, Excel .xls/.xlsx, or CSV)</label>
@@ -405,68 +440,22 @@ export default function AdvanceVerificationSection({
 
           {error && <p className="error-text" role="alert">{error}</p>}
           {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
+          </div>
 
-          <div className="toll-saved-box">
-          <h5 className="section-title" style={{ margin: 0 }}>
-            Saved advance statements — {month}
-          </h5>
-          {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
-            <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
-          ) : null}
-          <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
-            <div className="field" style={{ minWidth: 260 }}>
-              <label htmlFor="saved-advance-statement">Select saved statement</label>
-              <select
-                id="saved-advance-statement"
-                value={selectedUploadId}
-                disabled={uploads.length === 0 || dataLoading}
-                onChange={(event) => {
-                  setSelectedUploadId(event.target.value);
-                  setCalculatedUploadId('');
-                  saveUploadCalculationState('advance', vehicleId, month, event.target.value);
-                  setMessage('');
-                  setError('');
-                }}
-              >
-                <option value="">Select a saved statement</option>
-                {uploads.map((upload) => (
-                  <option key={upload._id} value={String(upload._id)}>
-                    {upload.originalName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => selectedUpload && downloadUpload(selectedUpload)}
-              disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
-            >
-              {downloadingId ? 'Downloading...' : 'Download Saved File'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => selectedUpload && deleteUpload(selectedUpload)}
-              disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
-            >
-              {deletingId ? 'Deleting...' : 'Delete Saved File'}
-            </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '18px 0 8px' }}>
+            <h5 className="section-title" style={{ margin: 0 }}>
+              Trip comparison — {selectedVehicle?.vehicleNumber}
+            </h5>
             <button
               type="button"
               className="btn btn-primary"
+              style={{ flex: 'none' }}
               onClick={calculateAllUploads}
               disabled={!uploads.length || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
             >
               Calculate Advance Verification
             </button>
           </div>
-          </div>
-          </div>
-
-          <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
-            Trip comparison — {selectedVehicle?.vehicleNumber}
-          </h5>
           {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
             <p style={{ color: '#666' }}>Upload or select an advance statement to calculate this comparison.</p>
           ) : !calculationReady ? (

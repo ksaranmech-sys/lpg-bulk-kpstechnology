@@ -74,20 +74,14 @@ test('offers vehicle/month statement upload and compares advances with the state
   expect(container.querySelector('#advance-verification-file').accept).toContain('.xlsx');
   expect(container.querySelector('#advance-verification-file').accept).toContain('.csv');
   expect(api.listAdvanceVerifications).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month });
-  expect(container.querySelector('#saved-advance-statement').value).toBe('advance-upload-1');
   expect(container.textContent).toContain('advance-statement.xlsx');
   expect(Array.from(container.querySelectorAll('button'))
     .map((button) => button.textContent.trim())).toEqual(expect.arrayContaining([
-    'Download Saved File',
-    'Delete Saved File',
+    'Download',
+    'Delete',
     'Calculate Advance Verification',
   ]));
-  const savedStatementSelect = container.querySelector('#saved-advance-statement');
-  await act(async () => {
-    savedStatementSelect.value = 'advance-upload-2';
-    savedStatementSelect.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  expect(savedStatementSelect.value).toBe('advance-upload-2');
+  expect(container.querySelector('#saved-advance-statement')).toBeNull();
   api.listTripsForVehicle.mockResolvedValue({
     data: {
       trips: [{
@@ -245,9 +239,7 @@ test('restores a completed advance calculation after remounting', async () => {
   const refreshedRoot = createRoot(container);
   await act(async () => refreshedRoot.render(<AdvanceVerificationSection {...props} />));
 
-  expect(container.querySelector('#saved-advance-statement').value).toBe('advance-persisted-upload');
   expect(container.textContent).toContain('₹875');
-
   await act(async () => refreshedRoot.unmount());
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });

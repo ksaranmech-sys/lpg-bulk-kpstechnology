@@ -101,7 +101,6 @@ function tollStatusForRow(row, tollRoutes) {
   };
 }
 
-const toolbarButtonStyle = { height: 40, minWidth: 180, padding: '0 16px', boxSizing: 'border-box', whiteSpace: 'nowrap' };
 
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month, sideUpload = null }) {
   const [file, setFile] = useState(null);
@@ -380,39 +379,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} style={{ marginTop: 24 }}>
       <div className="toll-upload-pair">
       <div className="verification-card toll-statement-card">
-        <form onSubmit={handleUpload} className="toll-upload-form">
-        <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
-        <div className="toll-upload-row">
-          <input
-            id="toll-charge-file"
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-            onChange={(event) => {
-              setFile(event.target.files?.[0] || null);
-              setDocumentRecords(null);
-              setCalculationError('');
-              setError('');
-              setMessage('');
-            }}
-          />
-          {file && (
-            <button type="button" className="btn btn-secondary" onClick={clearFile} disabled={busy}>
-              Remove selected file
-            </button>
-          )}
-          <button type="submit" className="btn btn-primary" disabled={!file || busy || !vehicleId || !month}>
-            {busy ? 'Uploading...' : 'Upload Statement'}
-          </button>
-        </div>
-        </form>
-
-        {error && <p className="error-text" role="alert">{error}</p>}
-        {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
-        {tripError && <p className="error-text" role="alert">{tripError}</p>}
-        {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
-
-      <div className="toll-saved-box">
+      <div className="toll-saved-box" style={{ borderTop: 'none', paddingTop: 0, paddingBottom: 16, borderBottom: '1px solid #e3ecee' }}>
         <h5 className="section-title" style={{ margin: 0 }}>
           Saved toll statements — {month}
         </h5>
@@ -445,18 +412,38 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             ))}
           </ul>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={toolbarButtonStyle}
-            onClick={calculateAndRemember}
-            disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
-          >
-            {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
+      </div>
+        <form onSubmit={handleUpload} className="toll-upload-form" style={{ paddingTop: 16 }}>
+        <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
+        <div className="toll-upload-row">
+          <input
+            id="toll-charge-file"
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              setDocumentRecords(null);
+              setCalculationError('');
+              setError('');
+              setMessage('');
+            }}
+          />
+          {file && (
+            <button type="button" className="btn btn-secondary" onClick={clearFile} disabled={busy}>
+              Remove selected file
+            </button>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={!file || busy || !vehicleId || !month}>
+            {busy ? 'Uploading...' : 'Upload Statement'}
           </button>
         </div>
-      </div>
+        </form>
+
+        {error && <p className="error-text" role="alert">{error}</p>}
+        {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
+        {tripError && <p className="error-text" role="alert">{tripError}</p>}
+        {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
       </div>
       {sideUpload}
       </div>
@@ -464,8 +451,18 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         <h5 className="section-title" style={{ margin: 0 }}>
           Trip comparison — {selectedVehicle?.vehicleNumber}
         </h5>
-        {rows.length > 0 && (
-          <div style={{ display: 'flex', gap: 12, marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', gap: 12, marginLeft: 'auto' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ flex: 'none' }}
+            onClick={calculateAndRemember}
+            disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
+          >
+            {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
+          </button>
+          {rows.length > 0 && (
+            <>
           <button
             type="button"
             className="btn"
@@ -488,8 +485,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           >
             Download Excel
           </button>
+            </>
+          )}
           </div>
-        )}
       </div>
       <div className="toll-calculation-results" role="status" aria-live="polite">
           {calculationError ? (
