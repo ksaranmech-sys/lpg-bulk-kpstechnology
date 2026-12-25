@@ -30,6 +30,23 @@ function buttonByText(container, text) {
   return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
 }
 
+test('defaults to All vehicles and lists every vehicle', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
+  });
+
+  expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('all');
+  expect(container.textContent).toContain('Trip KM for vehicle-1');
+  expect(container.textContent).toContain('Trip KM for vehicle-2');
+
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('Download PDF loads trips for every vehicle when All vehicles is selected', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   // Run the deferred print synchronously so the test does not depend on frame timing.

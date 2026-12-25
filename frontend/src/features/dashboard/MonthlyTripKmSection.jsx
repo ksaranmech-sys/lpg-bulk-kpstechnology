@@ -67,47 +67,67 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     }
   }
 
+  const periodControls = (
+    <>
+      <div className="combined-reminder-vehicle field">
+        <label htmlFor="monthly-trip-km-vehicle">Vehicle</label>
+        <select
+          id="monthly-trip-km-vehicle"
+          value={combinedVehicleId}
+          onChange={(event) => setCombinedVehicleId(event.target.value)}
+        >
+          <option value="all">All vehicles</option>
+          {vehicles.map((vehicle) => (
+            <option key={vehicle._id} value={vehicle._id}>
+              {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <SectionPeriodControls
+        year={year}
+        onYearChange={setYear}
+        selectedMonth={selectedMonth}
+        onMonthChange={setSelectedMonth}
+        onDownload={() => downloadTripKm('pdf')}
+        onDownloadCsv={() => downloadTripKm('csv')}
+      />
+    </>
+  );
+
   return (
     <>
       <DashboardDisclosure
         title={SECTION_TITLE}
         className="card"
         iconSrc="/dashboard-icons/trip_income.png"
-        summaryActions={(
-          <div className="combined-reminder-vehicle field">
-            <label htmlFor="monthly-trip-km-vehicle">Vehicle</label>
-            <select
-              id="monthly-trip-km-vehicle"
-              value={combinedVehicleId}
-              onChange={(event) => setCombinedVehicleId(event.target.value)}
-            >
-              <option value="all">All vehicles</option>
-              {vehicles.map((vehicle) => (
-                <option key={vehicle._id} value={vehicle._id}>
-                  {vehicle.vehicleNumber}{vehicle.driverName ? ` | ${vehicle.driverName}` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       >
         {error && <p className="error-text" role="alert">{error}</p>}
-        <VehicleMonthlyTripKm
-          vehicleId={selectedVehicle?._id || ''}
-          vehicleNumber={selectedVehicle?.vehicleNumber}
-          year={year}
-          selectedMonth={selectedMonth}
-          periodControls={(
-            <SectionPeriodControls
-              year={year}
-              onYearChange={setYear}
-              selectedMonth={selectedMonth}
-              onMonthChange={setSelectedMonth}
-              onDownload={() => downloadTripKm('pdf')}
-              onDownloadCsv={() => downloadTripKm('csv')}
-            />
-          )}
-        />
+        {combinedVehicleId === 'all' ? (
+          <div>
+            <div className="section-detail-header">
+              <h3 className="section-title section-detail-title">{SECTION_TITLE} - All vehicles</h3>
+              <div className="section-detail-periods">{periodControls}</div>
+            </div>
+            {vehicles.map((vehicle) => (
+              <VehicleMonthlyTripKm
+                key={vehicle._id}
+                vehicleId={vehicle._id}
+                vehicleNumber={vehicle.vehicleNumber}
+                year={year}
+                selectedMonth={selectedMonth}
+              />
+            ))}
+          </div>
+        ) : (
+          <VehicleMonthlyTripKm
+            vehicleId={selectedVehicle._id}
+            vehicleNumber={selectedVehicle.vehicleNumber}
+            year={year}
+            selectedMonth={selectedMonth}
+            periodControls={periodControls}
+          />
+        )}
       </DashboardDisclosure>
       {/* The report sits outside the disclosure: a collapsed <details> would hide it from the print. */}
       <div>
