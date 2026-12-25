@@ -16,8 +16,12 @@ const REPORT_CSS = `
 .vehicle-expenses-report table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
 .vehicle-expenses-report th, .vehicle-expenses-report td { border: 1px solid #cfd8dc; padding: 6px 8px; text-align: left; }
 .vehicle-expenses-report .num { text-align: right; }
+.vehicle-expenses-collapsed { display: none; }
+.vehicle-expenses-toggle { background: none; border: none; cursor: pointer; padding: 2px 6px; font-size: 14px; color: #183b4b; }
 @media print {
   @page { size: A4; margin: 12mm; }
+  .vehicle-expenses-collapsed { display: block !important; }
+  .vehicle-expenses-toggle { display: none; }
   body.printing-vehicle-expenses * { visibility: hidden; }
   body.printing-vehicle-expenses .vehicle-expenses-report, body.printing-vehicle-expenses .vehicle-expenses-report * { visibility: visible; }
   .vehicle-expenses-report { position: absolute; left: 0; top: 0; width: 100%; color: #000; }
@@ -61,6 +65,17 @@ export default function VehicleExpensesSection({
   const yearOptions = Array.from({ length: 11 }, (_, index) => String(currentYear - 5 + index));
   const [selectedMonth, setSelectedMonth] = useState(ALL_MONTHS);
   const [selectedVehicle, setSelectedVehicle] = useState(ALL_VEHICLES);
+  // Vehicles stay collapsed until the user expands them.
+  const [expandedVehicles, setExpandedVehicles] = useState(() => new Set());
+
+  function toggleVehicle(vehicleId) {
+    setExpandedVehicles((current) => {
+      const next = new Set(current);
+      if (next.has(vehicleId)) next.delete(vehicleId);
+      else next.add(vehicleId);
+      return next;
+    });
+  }
 
   const periodLabel = selectedMonth === ALL_MONTHS
     ? selectedYear
@@ -163,36 +178,53 @@ export default function VehicleExpensesSection({
           <style>{REPORT_CSS}</style>
           <h2 className="vehicle-expenses-report-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses - {periodLabel}</h2>
           <p className="vehicle-expenses-report-title" style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</p>
-          {printSections.map(({ vehicle: entry, driverName, summary }) => (
-            <section key={String(entry._id)} className="vehicle-expenses-print-vehicle" style={{ marginBottom: 20 }}>
-              <h3 style={{ margin: '0 0 4px' }}>{entry.vehicleNumber}</h3>
-              <p style={{ margin: '0 0 6px', color: '#666', fontSize: 13 }}>Driver: {driverName}</p>
-              {summary.rows.length === 0 ? <p>No expenses recorded for {periodLabel}.</p> : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Expense Month</th>
-                      <th>Expense Types</th>
-                      <th className="num">Month Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.rows.map((row) => (
-                      <tr key={row.key}>
-                        <td style={{ fontWeight: 700 }}>{formatMonthLabel(row.key)}</td>
-                        <td style={{ color: '#4b6470' }}>{Array.from(row.categories).join(', ')}</td>
-                        <td className="num">{formatRs(row.total)}</td>
-                      </tr>
-                    ))}
-                    <tr>
-                      <td colSpan={2} className="num"><strong>Total {periodLabel}</strong></td>
-                      <td className="num"><strong>{formatRs(summary.total)}</strong></td>
-                    </tr>
-                  </tbody>
-                </table>
-              )}
-            </section>
-          ))}
+          {printSections.map(({ vehicle: entry, driverName, summary }) => {
+            const vehicleId = String(entry._id);
+            const isCollapsed = !expandedVehicles.has(vehicleId);
+            return (
+              <section key={vehicleId} className="vehicle-expenses-print-vehicle" style={{ marginBottom: 20 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '0 0 4px' }}>
+                  <h3 style={{ margin: 0 }}>{entry.vehicleNumber}</h3>
+                  <button
+                    type="button"
+                    className="vehicle-expenses-toggle"
+                    aria-expanded={!isCollapsed}
+                    aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${entry.vehicleNumber}`}
+                    onClick={() => toggleVehicle(vehicleId)}
+                  >
+                    {isCollapsed ? '▸' : '▾'}
+                  </button>
+                </div>
+                <p style={{ margin: '0 0 6px', color: '#666', fontSize: 13 }}>Driver: {driverName}</p>
+                <div className={isCollapsed ? 'vehicle-expenses-collapsed' : undefined}>
+                  {summary.rows.length === 0 ? <p>No expenses recorded for {periodLabel}.</p> : (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Expense Month</th>
+                          <th>Expense Types</th>
+                          <th className="num">Month Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {summary.rows.map((row) => (
+                          <tr key={row.key}>
+                            <td style={{ fontWeight: 700 }}>{formatMonthLabel(row.key)}</td>
+                            <td style={{ color: '#4b6470' }}>{Array.from(row.categories).join(', ')}</td>
+                            <td className="num">{formatRs(row.total)}</td>
+                          </tr>
+                        ))}
+                        <tr>
+                          <td colSpan={2} className="num"><strong>Total {periodLabel}</strong></td>
+                          <td className="num"><strong>{formatRs(summary.total)}</strong></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </section>
+            );
+          })}
           <p style={{ fontWeight: 700 }}>{vehicleLabel} - {periodLabel}: {formatRs(grandTotal)}</p>
         </div>
       )}

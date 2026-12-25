@@ -92,6 +92,28 @@ test('Download PDF prints every vehicle for the selected period', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+test('vehicles start collapsed and the toggle expands one table on screen', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = await renderSection(container);
+
+  const toggle = container.querySelector('button[aria-label="Expand KA01AB1234"]');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const section = toggle.closest('section');
+  expect(section.querySelector('.vehicle-expenses-collapsed')).toBeTruthy();
+
+  await act(async () => toggle.click());
+
+  expect(container.querySelector('button[aria-label="Collapse KA01AB1234"]').getAttribute('aria-expanded')).toBe('true');
+  expect(section.querySelector('.vehicle-expenses-collapsed')).toBeNull();
+  expect(container.querySelector('.vehicle-expenses-report').textContent).toContain('KA01AB1234');
+
+  await act(async () => root.unmount());
+  container.remove();
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('Vehicle filter defaults to all vehicles and narrows the report to one vehicle', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
