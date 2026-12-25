@@ -37,6 +37,7 @@ jest.mock('../components/Layout', () => {
 });
 jest.mock('../features/dashboard/MonthlyIncomeSection', () => () => <div>Monthly income</div>);
 jest.mock('../features/dashboard/SalarySection', () => () => <div>Salary Details</div>);
+jest.mock('../features/dashboard/MonthlyTripKmSection', () => () => <div>Monthly Trip KM</div>);
 jest.mock('../features/dashboard/MobileAppCard', () => () => null);
 jest.mock('../features/dashboard/ShortageRateForm', () => () => null);
 jest.mock('../features/dashboard/DieselPriceTable', () => () => null);
@@ -143,6 +144,7 @@ test('orders customer admin dashboard sections as requested', async () => {
   expect(sections).toEqual([
     'monthly-income',
     'salary-details',
+    'monthly-trip-km',
     'trip-history',
     'vehicle-driver-leave',
     'vehicle-documents',
@@ -184,16 +186,16 @@ test('customer admin tabs show one section at a time without a pull-down', async
   await act(async () => {});
 
   const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
-  expect(tabs).toHaveLength(9);
+  expect(tabs).toHaveLength(10);
   expect(tabs[0].getAttribute('aria-selected')).toBe('true');
   const tripHistoryPanel = container.querySelector('[data-dashboard-section="trip-history"]').closest('[role="tabpanel"]');
   expect(tripHistoryPanel.hidden).toBe(true);
 
   await act(async () => {
-    tabs[2].click();
+    tabs[3].click();
   });
 
-  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[3].getAttribute('aria-selected')).toBe('true');
   expect(tripHistoryPanel.hidden).toBe(false);
   expect(container.querySelector('[data-dashboard-section="monthly-income"]').closest('[role="tabpanel"]').hidden).toBe(true);
   const activePanelDisclosure = container.querySelector('[role="tabpanel"]:not([hidden]) details.dashboard-disclosure');

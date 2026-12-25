@@ -16,6 +16,7 @@ import VehicleReminderMaintenanceSection from '../features/dashboard/VehicleRemi
 import DriverLeaveSection from '../features/dashboard/DriverLeaveSection';
 import ClosedTripHistory from '../features/dashboard/ClosedTripHistory';
 import SalarySection from '../features/dashboard/SalarySection';
+import MonthlyTripKmSection from '../features/dashboard/MonthlyTripKmSection';
 import VehicleDriverLeaveSection from '../features/dashboard/VehicleDriverLeaveSection';
 import MobileAppCard from '../features/dashboard/MobileAppCard';
 import VehicleDocumentsSection from '../features/dashboard/VehicleDocumentsSection';
@@ -92,11 +93,23 @@ export default function Dashboard() {
       ),
     },
     {
+      id: 'monthly-trip-km',
+      label: 'Monthly Trip KM',
+      icon: '/dashboard-icons/trip_income.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 2 }}>
+          <div data-dashboard-section="monthly-trip-km">
+            <MonthlyTripKmSection vehicles={vehicles} loading={loading} />
+          </div>
+        </div>
+      ),
+    },
+    {
       id: 'trip-history',
       label: 'Trip History',
       icon: '/dashboard-icons/rip_history.png',
       children: (
-        <div className="customer-admin-section" style={{ order: 2 }}>
+        <div className="customer-admin-section" style={{ order: 3 }}>
           <div data-dashboard-section="trip-history">
             <OpenTripsCard
               loading={loading}
@@ -113,7 +126,7 @@ export default function Dashboard() {
       label: 'Vehicle & Driver List',
       icon: '/dashboard-icons/vehicle_driver_list.png',
       children: (
-        <div className="customer-admin-section" style={{ order: 3 }}>
+        <div className="customer-admin-section" style={{ order: 4 }}>
           <VehicleDriverLeaveSection
             user={user}
             vehicles={vehicles}
@@ -135,7 +148,7 @@ export default function Dashboard() {
       label: 'Vehicle Documents',
       icon: '/dashboard-icons/vehicle_documents.png',
       children: (
-        <div className="customer-admin-section" style={{ order: 4 }}>
+        <div className="customer-admin-section" style={{ order: 5 }}>
           <VehicleDocumentsSection
             vehicles={vehicles}
             onRemindersSynced={(vehicleId, documentReminders) => setVehicles((current) => current.map((vehicle) => (
@@ -150,7 +163,7 @@ export default function Dashboard() {
       label: 'Vehicle Expenses',
       icon: '/dashboard-icons/vehicle_expenses.png',
       children: (
-        <div className="customer-admin-section" style={{ order: 5 }}>
+        <div className="customer-admin-section" style={{ order: 6 }}>
           <VehicleExpensesCombinedSection
             vehicles={vehicles}
             driverUsers={driverUsers}

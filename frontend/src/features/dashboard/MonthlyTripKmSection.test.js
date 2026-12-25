@@ -1,0 +1,97 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import MonthlyTripKmSection from './MonthlyTripKmSection';
+import * as api from '../../api/api';
+import { downloadSectionReportCsv, printSectionReport } from './SectionReport';
+
+jest.mock('../../api/api', () => ({
+  listTripsForVehicle: jest.fn(),
+}));
+
+jest.mock('./SectionReport', () => ({
+  ...jest.requireActual('./SectionReport'),
+  printSectionReport: jest.fn(),
+  downloadSectionReportCsv: jest.fn(),
+}));
+
+jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId, periodControls }) => (
+  <div>
+    <span>Trip KM for {vehicleId}</span>
+    {periodControls}
+  </div>
+));
+
+const vehicles = [
+  { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' },
+  { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678' },
+];
+
+function buttonByText(container, text) {
+  return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
+}
+
+test('Download PDF loads trips for every vehicle when All vehicles is selected', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  // Run the deferred print synchronously so the test does not depend on frame timing.
+  const frameSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    callback(0);
+    return 0;
+  });
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
+  });
+
+  await act(async () => {
+    buttonByText(container, 'Download PDF').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
+  expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly Trip KM'));
+
+  frameSpy.mockRestore();
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('Download CSV is limited to the selected vehicle', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const frameSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    callback(0);
+    return 0;
+  });
+  api.listTripsForVehicle.mockClear();
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
+  });
+
+  const vehicleSelect = container.querySelector('#monthly-trip-km-vehicle');
+  await act(async () => {
+    vehicleSelect.value = 'vehicle-2';
+    vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('Trip KM for vehicle-2');
+
+  await act(async () => {
+    buttonByText(container, 'Download CSV').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(api.listTripsForVehicle).toHaveBeenCalledTimes(1);
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
+  expect(downloadSectionReportCsv).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly Trip KM'));
+
+  frameSpy.mockRestore();
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});

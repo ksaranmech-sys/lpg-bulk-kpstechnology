@@ -23,13 +23,6 @@ jest.mock('./VehicleMaintenanceSection', () => ({ vehicles, selectedVehicleId, p
   </div>
 ));
 
-jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId, periodControls }) => (
-  <div>
-    <span>Trip KM for {vehicleId}</span>
-    {periodControls}
-  </div>
-));
-
 jest.mock('../driver/VehicleWarrantyDetails', () => ({ vehicle, periodControls }) => (
   <div>
     <span>Warranty for {vehicle?.vehicleNumber}</span>
@@ -78,13 +71,12 @@ test('uses one vehicle selector for reminders and maintenance', async () => {
   expect(sections).toEqual([
     'Warranty Details/Major work done',
     'Reminder / Expiry Dates',
-    'Monthly Trip KM',
     'Vehicle Maintenance',
     'Tyre Details',
   ]);
   expect(Array.from(content.children)
     .filter((child) => child.tagName === 'DETAILS')
-    .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px', '12px']);
+    .map((section) => section.style.marginTop)).toEqual(['12px', '12px', '12px', '12px']);
 
   await act(async () => {
     combinedVehicleSelect.value = 'vehicle-2';
@@ -152,16 +144,16 @@ test('every section has a period selector and a Download PDF button', async () =
   });
 
   const downloads = Array.from(container.querySelectorAll('button')).filter((button) => button.textContent === 'Download PDF');
-  expect(downloads).toHaveLength(6);
+  expect(downloads).toHaveLength(5);
   const combinedVehicleSelect = container.querySelector('#combined-reminder-vehicle');
   expect(combinedVehicleSelect).not.toBeNull();
   expect(combinedVehicleSelect.value).toBe('all');
   expect(Array.from(combinedVehicleSelect.options).map((option) => option.textContent)).toContain('All vehicles');
   const yearLabels = Array.from(container.querySelectorAll('label')).filter((label) => label.textContent === 'Year');
   const monthLabels = Array.from(container.querySelectorAll('label')).filter((label) => label.textContent === 'Month');
-  expect(yearLabels).toHaveLength(5);
-  expect(monthLabels).toHaveLength(5);
-  expect(container.querySelectorAll('.section-period-form')).toHaveLength(5);
+  expect(yearLabels).toHaveLength(4);
+  expect(monthLabels).toHaveLength(4);
+  expect(container.querySelectorAll('.section-period-form')).toHaveLength(4);
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;

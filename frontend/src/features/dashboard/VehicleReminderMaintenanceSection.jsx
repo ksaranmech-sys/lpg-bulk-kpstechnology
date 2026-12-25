@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
-import VehicleMonthlyTripKm from './VehicleMonthlyTripKm';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -18,7 +17,6 @@ import {
 import {
   MaintenanceReport,
   ReminderReport,
-  TripKmReport,
   TyreReport,
   WarrantyReport,
 } from './SectionReports';
@@ -34,7 +32,6 @@ export default function VehicleReminderMaintenanceSection({
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [periods, setPeriods] = useState({});
   const [printTarget, setPrintTarget] = useState(null);
-  const [tripRowsByVehicle, setTripRowsByVehicle] = useState([]);
   const [tripKmError, setTripKmError] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [combinedVehicleId, setCombinedVehicleId] = useState('all');
@@ -110,29 +107,6 @@ export default function VehicleReminderMaintenanceSection({
       setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title), format });
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to recalculate vehicle data for the PDF.');
-    } finally {
-      setPdfLoading(false);
-    }
-  }
-
-  // Monthly Trip KM is the only dated section, so its PDF loads trips for every vehicle first.
-  async function downloadTripKm(format = 'pdf') {
-    setTripKmError('');
-    setPdfLoading(true);
-    try {
-      const scopes = combinedVehicleId === 'all'
-        ? vehicles
-        : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
-      const rows = await Promise.all(scopes.map((vehicle) => (
-        api.listTripsForVehicle(vehicle._id).then((res) => ({
-          vehicle,
-          rows: buildMonthlyTripKmRows(res.data.trips || []),
-        }))
-      )));
-      setTripRowsByVehicle(rows);
-      downloadSection('trip-km', 'Monthly Trip KM', format);
-    } catch (err) {
-      setTripKmError(err.response?.data?.error || 'Failed to load trip KM for the PDF.');
     } finally {
       setPdfLoading(false);
     }
@@ -298,31 +272,6 @@ export default function VehicleReminderMaintenanceSection({
       </DashboardDisclosure>
 
       <DashboardDisclosure
-        title="Monthly Trip KM"
-        headingLevel={4}
-        style={{ marginTop: 12 }}
-      >
-        {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
-        <VehicleMonthlyTripKm
-          vehicleId={selectedVehicleId}
-          vehicleNumber={selectedVehicle?.vehicleNumber}
-          year={year}
-          selectedMonth={periodFor('trip-km')}
-          periodControls={(
-            <SectionPeriodControls
-              year={year}
-              onYearChange={setYear}
-              selectedMonth={periodFor('trip-km')}
-              onMonthChange={setPeriodFor('trip-km')}
-              onDownload={() => downloadTripKm('pdf')}
-              onDownloadCsv={() => downloadTripKm('csv')}
-              disabled={controlsDisabled}
-            />
-          )}
-        />
-      </DashboardDisclosure>
-
-      <DashboardDisclosure
         title="Vehicle Maintenance"
         headingLevel={4}
         style={{ marginTop: 12 }}
@@ -397,9 +346,6 @@ export default function VehicleReminderMaintenanceSection({
       </SectionReport>
       <SectionReport id="report-reminder" title={reportTitle('reminder', 'Reminder / Expiry Dates')}>
         <ReminderReport vehicles={vehicles} />
-      </SectionReport>
-      <SectionReport id="report-trip-km" title={reportTitle('trip-km', 'Monthly Trip KM')}>
-        <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={periodFor('trip-km')} />
       </SectionReport>
       <SectionReport id="report-maintenance" title={reportTitle('maintenance', 'Vehicle Maintenance')}>
         <MaintenanceReport
