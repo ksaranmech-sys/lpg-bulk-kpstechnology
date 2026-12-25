@@ -83,20 +83,13 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.xlsx');
   expect(container.querySelector('#diesel-verification-file').accept).toContain('.csv');
   expect(api.listDieselVerifications).toHaveBeenCalled();
-  expect(container.querySelector('#saved-diesel-statement').value).toBe('upload-1');
   expect(container.textContent).toContain('vendor-statement.xlsx');
   expect(Array.from(container.querySelectorAll('button'))
     .map((button) => button.textContent.trim())).toEqual(expect.arrayContaining([
-    'Download Saved File',
-    'Delete Saved File',
+    'Download',
+    'Delete',
     'Calculate Diesel Verification',
   ]));
-  const savedStatementSelect = container.querySelector('#saved-diesel-statement');
-  await act(async () => {
-    savedStatementSelect.value = 'upload-2';
-    savedStatementSelect.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  expect(savedStatementSelect.value).toBe('upload-2');
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent.trim() === 'Calculate Diesel Verification')
@@ -151,8 +144,9 @@ test('offers vehicle and monthly file selection for diesel verification', async 
   expect(container.querySelector('.verification-comparison-scroll')).not.toBeNull();
   expect(container.querySelector('table.diesel-comparison-table')).not.toBeNull();
 
-  const deleteButton = Array.from(container.querySelectorAll('button'))
-    .find((button) => button.textContent.trim() === 'Delete Saved File');
+  const deleteButton = Array.from(container.querySelectorAll('li'))
+    .find((item) => item.textContent.includes('vendor-statement-correction.csv'))
+    .querySelector('button:nth-of-type(2)');
   expect(deleteButton).not.toBeNull();
   window.confirm = jest.fn().mockReturnValue(false);
   await act(async () => deleteButton.click());
@@ -294,7 +288,7 @@ test('restores a completed diesel calculation after remounting', async () => {
   const refreshedRoot = createRoot(container);
   await act(async () => refreshedRoot.render(<DieselVerificationSection {...props} />));
 
-  expect(container.querySelector('#saved-diesel-statement').value).toBe('diesel-persisted-upload');
+  expect(container.textContent).toContain('fuel.csv');
   expect(container.textContent).toContain('10 L');
 
   await act(async () => refreshedRoot.unmount());
