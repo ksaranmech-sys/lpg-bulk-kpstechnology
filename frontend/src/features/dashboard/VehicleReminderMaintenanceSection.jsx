@@ -11,6 +11,7 @@ import {
   ALL_PERIODS,
   SectionPeriodControls,
   SectionReport,
+  downloadSectionReportCsv,
   periodLabelFor,
   printSectionReport,
 } from './SectionReport';
@@ -54,7 +55,11 @@ export default function VehicleReminderMaintenanceSection({
   useEffect(() => {
     if (!printTarget) return;
     const frame = window.requestAnimationFrame(() => {
-      printSectionReport(printTarget.id, printTarget.title);
+      if (printTarget.format === 'csv') {
+        downloadSectionReportCsv(printTarget.id, printTarget.title);
+      } else {
+        printSectionReport(printTarget.id, printTarget.title);
+      }
       setPrintTarget(null);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -74,7 +79,7 @@ export default function VehicleReminderMaintenanceSection({
     return `${title} - ${periodLabelFor(year, periodFor(sectionId))}`;
   }
 
-  async function downloadSection(sectionId, title) {
+  async function downloadSection(sectionId, title, format = 'pdf') {
     setPdfLoading(true);
     try {
       const responses = await Promise.all(
@@ -102,7 +107,7 @@ export default function VehicleReminderMaintenanceSection({
       setFreshLatestOdometerByVehicle(nextLatestOdometerByVehicle);
       // Lets the dashboard usage hook (which feeds the reminder popup) reload the same recalculated figures.
       notifyVehicleDataChanged();
-      setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title) });
+      setPrintTarget({ id: `report-${sectionId}`, title: reportTitle(sectionId, title), format });
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to recalculate vehicle data for the PDF.');
     } finally {
@@ -111,7 +116,7 @@ export default function VehicleReminderMaintenanceSection({
   }
 
   // Monthly Trip KM is the only dated section, so its PDF loads trips for every vehicle first.
-  async function downloadTripKm() {
+  async function downloadTripKm(format = 'pdf') {
     setTripKmError('');
     setPdfLoading(true);
     try {
@@ -125,7 +130,7 @@ export default function VehicleReminderMaintenanceSection({
         }))
       )));
       setTripRowsByVehicle(rows);
-      downloadSection('trip-km', 'Monthly Trip KM');
+      downloadSection('trip-km', 'Monthly Trip KM', format);
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to load trip KM for the PDF.');
     } finally {
@@ -138,7 +143,7 @@ export default function VehicleReminderMaintenanceSection({
     ? vehicles
     : vehicles.filter((vehicle) => String(vehicle._id) === String(combinedVehicleId));
 
-  async function downloadMaintenanceAndReminders() {
+  async function downloadMaintenanceAndReminders(format = 'pdf') {
     setPdfLoading(true);
     const reportVehicle = combinedVehicleId === 'all'
       ? 'All Vehicles'
@@ -174,6 +179,7 @@ export default function VehicleReminderMaintenanceSection({
       setPrintTarget({
         id: 'report-maintenance-reminders',
         title: `Vehicle Maintenance and Reminders - ${reportVehicle}`,
+        format,
       });
     } catch (err) {
       setTripKmError(err.response?.data?.error || 'Failed to recalculate PDF data.');
@@ -186,6 +192,7 @@ export default function VehicleReminderMaintenanceSection({
     <DashboardDisclosure
       title="Vehicle Reminders & Maintenance"
       className="card"
+      iconSrc="/dashboard-icons/vehicle_reminders_maintenance.png"
       style={{ order: 9999 }}
     >
       <p>Loading vehicles...</p>
@@ -200,6 +207,7 @@ export default function VehicleReminderMaintenanceSection({
       title="Vehicle Reminders & Maintenance"
       className="card"
       dashboardSection="vehicle-reminders-maintenance"
+      iconSrc="/dashboard-icons/vehicle_reminders_maintenance.png"
       style={{ order: 9999 }}
       summaryActions={(
         <>
@@ -225,10 +233,18 @@ export default function VehicleReminderMaintenanceSection({
           <button
             type="button"
             className="btn"
-            onClick={downloadMaintenanceAndReminders}
+            onClick={() => downloadMaintenanceAndReminders('pdf')}
             disabled={pdfLoading}
           >
             {pdfLoading ? 'Calculating...' : 'Download PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => downloadMaintenanceAndReminders('csv')}
+            disabled={pdfLoading}
+          >
+            Download CSV
           </button>
         </>
       )}
@@ -248,6 +264,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('warranty')}
               onMonthChange={setPeriodFor('warranty')}
               onDownload={() => downloadSection('warranty', 'Warranty Details')}
+              onDownloadCsv={() => downloadSection('warranty', 'Warranty Details', 'csv')}
               disabled={controlsDisabled}
             />
           )}
@@ -273,6 +290,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('reminder')}
               onMonthChange={setPeriodFor('reminder')}
               onDownload={() => downloadSection('reminder', 'Reminder / Expiry Dates')}
+              onDownloadCsv={() => downloadSection('reminder', 'Reminder / Expiry Dates', 'csv')}
               disabled={controlsDisabled}
             />
           )}
@@ -296,7 +314,8 @@ export default function VehicleReminderMaintenanceSection({
               onYearChange={setYear}
               selectedMonth={periodFor('trip-km')}
               onMonthChange={setPeriodFor('trip-km')}
-              onDownload={downloadTripKm}
+              onDownload={() => downloadTripKm('pdf')}
+              onDownloadCsv={() => downloadTripKm('csv')}
               disabled={controlsDisabled}
             />
           )}
@@ -324,6 +343,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('maintenance')}
               onMonthChange={setPeriodFor('maintenance')}
               onDownload={() => downloadSection('maintenance', 'Vehicle Maintenance')}
+              onDownloadCsv={() => downloadSection('maintenance', 'Vehicle Maintenance', 'csv')}
               disabled={controlsDisabled}
             />
           )}
@@ -345,6 +365,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('tyre')}
               onMonthChange={setPeriodFor('tyre')}
               onDownload={() => downloadSection('tyre', 'Tyre Details')}
+              onDownloadCsv={() => downloadSection('tyre', 'Tyre Details', 'csv')}
               disabled={controlsDisabled}
             />
           )}

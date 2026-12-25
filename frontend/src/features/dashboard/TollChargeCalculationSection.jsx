@@ -5,7 +5,7 @@ import { formatVerificationDate } from './dieselVerificationData';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getCalculationStorageKey } from './verificationStorage';
 import { getCustomerId } from './verificationFormat';
-import { SectionReport, printSectionReport } from './SectionReport';
+import { SectionReport, downloadSectionReportCsv, printSectionReport } from './SectionReport';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -119,6 +119,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [tripError, setTripError] = useState('');
   const [message, setMessage] = useState('');
   const [printRowId, setPrintRowId] = useState(null);
+  const [printFormat, setPrintFormat] = useState('pdf');
   const fileInputRef = useRef(null);
   const tripsRequestIdRef = useRef(0);
   const restoredCalculationInputRef = useRef('');
@@ -228,12 +229,14 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
   useEffect(() => {
     if (!printRowId) return;
-    printSectionReport(
-      'toll-charge-comparison-report',
-      `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
-    );
+    const title = `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`;
+    if (printFormat === 'csv') {
+      downloadSectionReportCsv('toll-charge-comparison-report', title);
+    } else {
+      printSectionReport('toll-charge-comparison-report', title);
+    }
     setPrintRowId(null);
-  }, [printRowId, selectedVehicle?.vehicleNumber, month]);
+  }, [printRowId, printFormat, selectedVehicle?.vehicleNumber, month]);
 
   function clearFile() {
     setFile(null);
@@ -483,6 +486,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           Trip comparison — {selectedVehicle?.vehicleNumber}
         </h5>
         {rows.length > 0 && (
+          <>
           <button
             type="button"
             className="btn"
@@ -494,6 +498,18 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           >
             Download PDF
           </button>
+          <button
+            type="button"
+            className="btn"
+            style={{ flex: 'none' }}
+            onClick={() => downloadSectionReportCsv(
+              'toll-charge-comparison-report',
+              `Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
+            )}
+          >
+            Download CSV
+          </button>
+          </>
         )}
       </div>
       <div className="toll-calculation-results" role="status" aria-live="polite">
@@ -585,11 +601,26 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                             <button
                               type="button"
                               className="toll-pdf-button"
-                              onClick={() => setPrintRowId(row.id)}
+                              onClick={() => {
+                                setPrintFormat('pdf');
+                                setPrintRowId(row.id);
+                              }}
                               aria-label="Download toll comparison PDF"
                               title="Download toll comparison PDF"
                             >
                               PDF ↓
+                            </button>
+                            <button
+                              type="button"
+                              className="toll-pdf-button"
+                              onClick={() => {
+                                setPrintFormat('csv');
+                                setPrintRowId(row.id);
+                              }}
+                              aria-label="Download toll comparison CSV"
+                              title="Download toll comparison CSV"
+                            >
+                              CSV ↓
                             </button>
                           </span>
                         </td>

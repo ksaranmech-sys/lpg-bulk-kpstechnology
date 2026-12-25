@@ -149,6 +149,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--green-500); box-
 label { font-size: 12px; font-weight: 700; color: var(--green-900); display: block; margin-bottom: 5px; letter-spacing: 0.02em; }
 
 .field { margin-bottom: 12px; }
+.vehicle-document-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; }
+.vehicle-document-row .field { margin-bottom: 0; min-width: 0; }
+.vehicle-document-row .vehicle-document-expiry { grid-column: span 2; }
+.vehicle-document-row input[type='file'] { width: 100%; }
+.vehicle-document-row input,
+.vehicle-document-row select,
+.vehicle-document-submit button { height: 44px; box-sizing: border-box; }
+.vehicle-document-submit button { width: 100%; }
+@media (max-width: 720px) {
+  .vehicle-document-row { grid-template-columns: 1fr; }
+  .vehicle-document-row .vehicle-document-expiry { grid-column: auto; }
+}
 
 .section-period-form {
   display: flex;
@@ -1722,6 +1734,20 @@ tbody tr:hover { background: #f7fbfa; }
   margin: 0 !important;
 }
 
+/* Tab icons are shown only in the customer-admin dashboard layout */
+.dashboard-disclosure-icon {
+  display: none;
+}
+
+.customer-admin-section .dashboard-disclosure-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
 .dashboard-disclosure-actions {
   display: flex;
   align-items: flex-end;
@@ -1772,6 +1798,179 @@ tbody tr:hover { background: #f7fbfa; }
 
 .dashboard-disclosure-content {
   margin-top: 12px;
+}
+
+/* Sections shown inside a customer-admin tab: always open, no pull-down arrow */
+.dashboard-disclosure-pinned > summary {
+  cursor: default;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf2f5;
+}
+
+.dashboard-disclosure-pinned > summary::after {
+  display: none;
+}
+
+.dashboard-disclosure-pinned > .dashboard-disclosure-content {
+  margin-top: 16px;
+}
+
+/* Customer-admin tabs: sidebar of sections on the left, selected section on the right */
+/* Full-width white dashboard surface: no light-blue page background or side gutters */
+.container:has(.customer-admin-tabs) {
+  max-width: none;
+  background: #fff;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Sidebar and content share one white surface with no frame */
+.customer-admin-tabs {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  align-items: start;
+  margin-bottom: 18px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.customer-admin-tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px 12px;
+  align-self: stretch;
+  background: #fff;
+}
+
+.customer-admin-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+
+.customer-admin-tab:hover {
+  background: #f1f7f8;
+}
+
+.customer-admin-tab:focus-visible {
+  outline: 2px solid var(--green-500);
+  outline-offset: 2px;
+}
+
+.customer-admin-tab.is-active {
+  background: var(--green-100);
+  color: var(--green-900);
+  box-shadow: inset 3px 0 0 var(--green-700);
+}
+
+.customer-admin-tab-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+/* Top padding is zero so each panel header starts on the same line as its tab */
+.customer-admin-tab-panel {
+  min-width: 0;
+  padding: 0 clamp(16px, 2.5vw, 24px) clamp(16px, 2.5vw, 24px);
+}
+
+.customer-admin-tab-panel[hidden] {
+  display: none;
+}
+
+/* Remove top spacing from the section wrapper and its disclosure header */
+.customer-admin-tab-panel > .customer-admin-section,
+.customer-admin-tab-panel .customer-admin-section > .dashboard-disclosure,
+.customer-admin-tab-panel .customer-admin-section > div > .dashboard-disclosure {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.customer-admin-tab-panel .customer-admin-section > .dashboard-disclosure > summary,
+.customer-admin-tab-panel .customer-admin-section > div > .dashboard-disclosure > summary {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+/* Panel content fills the right column; the tab list already provides spacing */
+.customer-admin-tab-panel > .customer-admin-section > [data-dashboard-section],
+.customer-admin-tab-panel > .customer-admin-section > .monthly-income-section {
+  margin: 0 !important;
+  padding-top: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding-top: 0 !important;
+  background: transparent !important;
+}
+
+/* No frames on the card-style boxes inside the tab panels (inputs and buttons keep their own borders) */
+.customer-admin-tab-panel .card,
+.customer-admin-tab-panel .verification-card,
+.customer-admin-tab-panel .verification-list-block,
+.customer-admin-tab-panel .ioc-rate-card,
+.customer-admin-tab-panel .diesel-price-card,
+.customer-admin-tab-panel [data-dashboard-section] {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 1024px) {
+  .customer-admin-tabs {
+    grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  }
+
+  .customer-admin-tab {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 900px) {
+  .customer-admin-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .customer-admin-tab-list {
+    flex-direction: row;
+    overflow-x: auto;
+    position: static;
+    padding: 8px;
+    border-right: none;
+    border-bottom: 1px solid #edf2f5;
+    scrollbar-width: thin;
+  }
+
+  .customer-admin-tab {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .customer-admin-tab-icon {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .monthly-income-section {
@@ -1866,15 +2065,14 @@ tbody tr:hover { background: #f7fbfa; }
 
 .monthly-income-section .income-period {
   margin-top: 12px !important;
-  padding: 10px !important;
-  border: 1px solid #d5e1d8 !important;
-  border-radius: 10px !important;
-  background: #fcfdfc !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
 }
 
 .monthly-income-section .income-period > summary > h5 {
   padding: 7px 9px;
-  border: 1px solid #e0e9e2;
+  border: 0;
   border-radius: 6px;
   background: #f2f7f3;
   color: #183b4b;

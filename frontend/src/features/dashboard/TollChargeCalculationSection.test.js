@@ -446,7 +446,7 @@ test('a row PDF prints only that trip', async () => {
       .map((tr) => tr.cells[0].textContent);
   });
   await act(async () => {
-    container.querySelectorAll('.toll-pdf-button')[1].click();
+    container.querySelectorAll('button[aria-label="Download toll comparison PDF"]')[1].click();
   });
   expect(printSectionReport).toHaveBeenCalledTimes(1);
   expect(printedRows).toEqual(['2']);

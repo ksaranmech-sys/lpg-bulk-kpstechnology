@@ -123,6 +123,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         title="Diesel, DEF, Advance & Toll Verification"
         className="card"
         dashboardSection="verification"
+        iconSrc="/dashboard-icons/diesel_advance_toll_verification.png"
         style={{ order: 9999 }}
       >
         <p>Loading vehicles...</p>
@@ -136,6 +137,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         title="Diesel, DEF, Advance & Toll Verification"
         className="card"
         dashboardSection="verification"
+        iconSrc="/dashboard-icons/diesel_advance_toll_verification.png"
         style={{ order: 9999 }}
       >
         <p>No vehicles available for verification.</p>
@@ -148,6 +150,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       title="Diesel, DEF, Advance & Toll Verification"
       className="card"
       dashboardSection="verification"
+      iconSrc="/dashboard-icons/diesel_advance_toll_verification.png"
       style={{ order: 9999 }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>

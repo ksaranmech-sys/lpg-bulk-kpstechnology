@@ -18,11 +18,13 @@ import ClosedTripHistory from '../features/dashboard/ClosedTripHistory';
 import SalarySection from '../features/dashboard/SalarySection';
 import VehicleDriverLeaveSection from '../features/dashboard/VehicleDriverLeaveSection';
 import MobileAppCard from '../features/dashboard/MobileAppCard';
+import VehicleDocumentsSection from '../features/dashboard/VehicleDocumentsSection';
 import VehicleExpensesCombinedSection from '../features/dashboard/VehicleExpensesCombinedSection';
 import MonthlyIncomeSection from '../features/dashboard/MonthlyIncomeSection';
 import VerificationCombinedSection from '../features/dashboard/VerificationCombinedSection';
 import SampleRateTripManagement from '../features/dashboard/SampleRateTripManagement';
 import DashboardDisclosure from '../features/dashboard/DashboardDisclosure';
+import CustomerAdminTabs from '../features/dashboard/CustomerAdminTabs';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -58,6 +60,149 @@ export default function Dashboard() {
     setVehicles(nextData.vehicles);
   }
 
+  const customerAdminTabs = user?.role === 'customer_admin' ? [
+    {
+      id: 'monthly-income',
+      label: 'Monthly Income',
+      icon: '/dashboard-icons/trip_income.png',
+      children: (
+        <div className="monthly-income-print-wrapper customer-admin-section" style={{ order: 0 }}>
+          <div data-dashboard-section="monthly-income">
+            <MonthlyIncomeSection customerId={user.customer} className="customer-admin-income-section" />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'salary-details',
+      label: 'Salary Details',
+      icon: '/dashboard-icons/driver_salary.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 1 }}>
+          <div data-dashboard-section="salary-details">
+            <SalarySection
+              user={user}
+              customerData={customerData}
+              allDriverUsers={allDriverUsers}
+              leaves={leaves}
+              leavesLoading={leavesLoading}
+            />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'trip-history',
+      label: 'Trip History',
+      icon: '/dashboard-icons/rip_history.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 2 }}>
+          <div data-dashboard-section="trip-history">
+            <OpenTripsCard
+              loading={loading}
+              vehicles={vehicles}
+              selectedVehicleId={selectedVehicleId}
+              setSelectedVehicleId={setSelectedVehicleId}
+            />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'vehicle-driver-leave',
+      label: 'Vehicle & Driver List',
+      icon: '/dashboard-icons/vehicle_driver_list.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 3 }}>
+          <VehicleDriverLeaveSection
+            user={user}
+            vehicles={vehicles}
+            setVehicles={setVehicles}
+            customerData={customerData}
+            setCustomerData={setCustomerData}
+            driverUsers={allDriverUsers}
+            leaves={leaves}
+            setLeaves={setLeaves}
+            leavesLoading={leavesLoading}
+            leaveError={leaveError}
+            setLeaveError={setLeaveError}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'vehicle-documents',
+      label: 'Vehicle Documents',
+      icon: '/dashboard-icons/vehicle_documents.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 4 }}>
+          <VehicleDocumentsSection
+            vehicles={vehicles}
+            onRemindersSynced={(vehicleId, documentReminders) => setVehicles((current) => current.map((vehicle) => (
+              String(vehicle._id) === String(vehicleId) ? { ...vehicle, documentReminders } : vehicle
+            )))}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'vehicle-expenses',
+      label: 'Vehicle Expenses',
+      icon: '/dashboard-icons/vehicle_expenses.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 5 }}>
+          <VehicleExpensesCombinedSection
+            vehicles={vehicles}
+            driverUsers={driverUsers}
+            expenses={vehicleExpenses}
+            loading={vehicleExpensesLoading}
+            error={vehicleExpenseError}
+            customerId={vehicleManagementCustomerId}
+            canManage={canManageDashboardVehicles}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'vehicle-reminders-maintenance',
+      label: 'Vehicle Reminders & Maintenance',
+      icon: '/dashboard-icons/vehicle_reminders_maintenance.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 7 }}>
+          <VehicleReminderMaintenanceSection
+            vehicles={vehicles}
+            loading={loading}
+            setVehicles={setVehicles}
+            latestTripKmByVehicle={latestTripKmByVehicle}
+            onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
+              vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
+            )))}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'sample-rate-trip',
+      label: 'Sample / Rate & Trip Management',
+      icon: '/dashboard-icons/sample_rate_trip_management.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 8 }}>
+          <SampleRateTripManagement customers={customers} user={user} onRateApplied={() => setRateRefreshKey((key) => key + 1)} />
+        </div>
+      ),
+    },
+    {
+      id: 'verification',
+      label: 'Diesel / DEF / Advance & Toll Verification',
+      icon: '/dashboard-icons/diesel_advance_toll_verification.png',
+      children: (
+        <div className="customer-admin-section" style={{ order: 9 }}>
+          <VerificationCombinedSection vehicles={vehicles} loading={loading} />
+        </div>
+      ),
+    },
+  ] : [];
+
   return (
     <Layout reminders={reminders}>
       {user?.role === 'super_admin' && (
@@ -80,15 +225,8 @@ export default function Dashboard() {
         </>
       )}
       {user?.role === 'customer_admin' && (
-        <div className="customer-admin-section" style={{ order: 2 }}>
-          <div data-dashboard-section="trip-history">
-            <OpenTripsCard
-              loading={loading}
-              vehicles={vehicles}
-              selectedVehicleId={selectedVehicleId}
-              setSelectedVehicleId={setSelectedVehicleId}
-            />
-          </div>
+        <div style={{ order: 2 }}>
+          <CustomerAdminTabs tabs={customerAdminTabs} />
         </div>
       )}
       {user?.role === 'super_admin' && (
@@ -121,45 +259,8 @@ export default function Dashboard() {
       {user?.role === 'vehicle_user' && vehicles[0] && (
         <ClosedTripHistory selectedVehicleId={selectedVehicleId} />
       )}
-      {user?.role === 'customer_admin' && (
-        <div className="monthly-income-print-wrapper customer-admin-section" style={{ order: 0 }}>
-          <div data-dashboard-section="monthly-income">
-            <MonthlyIncomeSection customerId={user.customer} className="customer-admin-income-section" />
-          </div>
-        </div>
-      )}
-      {user?.role === 'customer_admin' && (
-        <div className="customer-admin-section" style={{ order: 1 }}>
-          <div data-dashboard-section="salary-details">
-            <SalarySection
-              user={user}
-              customerData={customerData}
-              allDriverUsers={allDriverUsers}
-              leaves={leaves}
-              leavesLoading={leavesLoading}
-            />
-          </div>
-        </div>
-      )}
-      {user?.role === 'customer_admin' && (
-        <div className="customer-admin-section" style={{ order: 3 }}>
-          <VehicleDriverLeaveSection
-            user={user}
-            vehicles={vehicles}
-            setVehicles={setVehicles}
-            customerData={customerData}
-            setCustomerData={setCustomerData}
-            driverUsers={allDriverUsers}
-            leaves={leaves}
-            setLeaves={setLeaves}
-            leavesLoading={leavesLoading}
-            leaveError={leaveError}
-            setLeaveError={setLeaveError}
-          />
-        </div>
-      )}
-      {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 5 : 0 }}>
+      {user?.role === 'super_admin' && (
+        <div style={{ order: 0 }}>
           <VehicleExpensesCombinedSection
             vehicles={vehicles}
             driverUsers={driverUsers}
@@ -171,8 +272,8 @@ export default function Dashboard() {
           />
         </div>
       )}
-      {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 7 : 9998 }}>
+      {user?.role === 'super_admin' && (
+        <div style={{ order: 9998 }}>
           <VehicleReminderMaintenanceSection
             vehicles={vehicles}
             loading={loading}
@@ -184,13 +285,13 @@ export default function Dashboard() {
           />
         </div>
       )}
-      {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 8 : 10000 }}>
+      {user?.role === 'super_admin' && (
+        <div style={{ order: 10000 }}>
           <SampleRateTripManagement customers={customers} user={user} onRateApplied={() => setRateRefreshKey((key) => key + 1)} />
         </div>
       )}
-      {['super_admin', 'customer_admin'].includes(user?.role) && (
-        <div className={user?.role === 'customer_admin' ? 'customer-admin-section' : undefined} style={{ order: user?.role === 'customer_admin' ? 9 : 9999 }}>
+      {user?.role === 'super_admin' && (
+        <div style={{ order: 9999 }}>
           <VerificationCombinedSection vehicles={vehicles} loading={loading} />
         </div>
       )}

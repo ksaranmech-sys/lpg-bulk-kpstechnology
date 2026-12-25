@@ -17,6 +17,7 @@ const leaveRoutes = require('./routes/leaveRoutes');
 const vehicleExpenseRoutes = require('./routes/vehicleExpenseRoutes');
 const dieselVerificationRoutes = require('./routes/dieselVerificationRoutes');
 const advanceVerificationRoutes = require('./routes/advanceVerificationRoutes');
+const vehicleDocumentRoutes = require('./routes/vehicleDocumentRoutes');
 const tollChargeCalculationRoutes = require('./routes/tollChargeCalculationRoutes');
 const tollRouteRoutes = require('./routes/tollRouteRoutes');
 const verificationArchiveRoutes = require('./routes/verificationArchiveRoutes');
@@ -64,6 +65,7 @@ app.use('/api/v1/leaves', leaveRoutes);
 app.use('/api/v1/vehicle-expenses', vehicleExpenseRoutes);
 app.use('/api/v1/diesel-verifications', dieselVerificationRoutes);
 app.use('/api/v1/advance-verifications', advanceVerificationRoutes);
+app.use('/api/v1/vehicle-documents', vehicleDocumentRoutes);
 app.use('/api/v1/toll-charge-calculations', tollChargeCalculationRoutes);
 app.use('/api/v1/toll-routes', tollRouteRoutes);
 app.use('/api/v1/verification-archives', verificationArchiveRoutes);
@@ -100,7 +102,8 @@ app.use((err, req, res, next) => {
     const isStatementVerification = req.originalUrl.startsWith('/api/v1/diesel-verifications')
       || req.originalUrl.startsWith('/api/v1/advance-verifications')
       || req.originalUrl.startsWith('/api/v1/toll-charge-calculations')
-      || req.originalUrl.startsWith('/api/v1/toll-routes');
+      || req.originalUrl.startsWith('/api/v1/toll-routes')
+      || req.originalUrl.startsWith('/api/v1/vehicle-documents');
     const fileLabel = isStatementVerification ? 'File' : 'Photo';
     return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `${fileLabel} must be smaller than 10MB` : err.message });
   }

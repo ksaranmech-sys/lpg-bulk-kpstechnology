@@ -28,7 +28,7 @@ export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, se
   }
 
   return (
-    <DashboardDisclosure title="Trip History" className="card" style={{ marginBottom: 20 }}>
+    <DashboardDisclosure title="Trip History" className="card" iconSrc="/dashboard-icons/rip_history.png" style={{ marginBottom: 20 }}>
       <h3 className="section-title" style={{ marginTop: 0 }}>Total Vehicles: {loading ? '...' : vehicles.length}</h3>
       <div className="field">
         <label htmlFor="closed-trip-vehicle">Select Vehicle</label>

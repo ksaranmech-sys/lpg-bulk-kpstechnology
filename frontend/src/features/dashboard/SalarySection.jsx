@@ -54,6 +54,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     <DashboardDisclosure
       title={`Salary Details (${formatMonthLabel(salaryMonth)})${isProvisional ? ' - Rough estimate' : ''}`}
       className="card customer-admin-salary-section"
+      iconSrc="/dashboard-icons/driver_salary.png"
       style={{ marginTop: 24 }}
     >
       <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>

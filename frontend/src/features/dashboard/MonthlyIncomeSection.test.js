@@ -7,6 +7,8 @@ import * as api from '../../api/api';
 jest.mock('../../api/api', () => ({
   getCustomerMonthlyIncome: jest.fn(),
   updateCustomerMonthlyIncomeRow: jest.fn(),
+  downloadCustomerMonthlyIncomePdf: jest.fn(),
+  downloadCustomerMonthlyIncomeCsv: jest.fn(),
 }));
 
 const rates = { tds: 0.02, diesel: 0.4, amount: 0.6, shortagePerKg: 5 };
@@ -470,7 +472,40 @@ test('labels the current month as live and offers it before the 11th', async () 
   await unmount();
 });
 
-test('opens the browser print dialog for saving Monthly Income as PDF', async () => {
+test('header Download CSV saves the server-generated CSV named for the month', async () => {
+  const totals = { trips: 1, pricedTrips: 1, tripIncome: 10000, shortage: 0, tds: 200, diesel: 3920, amount: 5880 };
+  const state = { state: 'KA', rows: [row({ vehicleNumber: 'KA01AA0001' })], totals };
+  api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [{
+    vehicleCorporation: 'IOC',
+    known: true,
+    cutoffDay: 0,
+    halfMonth: false,
+    periods: [{ key: 'month', label: '1 - 30', states: [state], totals }],
+    totals,
+  }]));
+  api.downloadCustomerMonthlyIncomeCsv.mockResolvedValue({ data: new Blob(['S.No\n1'], { type: 'text/csv' }) });
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const originalClick = HTMLAnchorElement.prototype.click;
+  let downloadName = null;
+  URL.createObjectURL = jest.fn(() => 'blob:csv');
+  URL.revokeObjectURL = jest.fn();
+  HTMLAnchorElement.prototype.click = function clickAnchor() { downloadName = this.download; };
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await click(buttonByText(container, 'September 2026'));
+  await click(buttonByText(container, 'Download CSV'));
+
+  expect(api.downloadCustomerMonthlyIncomeCsv).toHaveBeenCalledWith('c1', '2026-09');
+  expect(downloadName).toBe('Monthly-Income_September-2026.csv');
+
+  URL.createObjectURL = originalCreateObjectURL;
+  URL.revokeObjectURL = originalRevokeObjectURL;
+  HTMLAnchorElement.prototype.click = originalClick;
+  await unmount();
+});
+
+test('header Download PDF saves the server-generated landscape PDF named for the month', async () => {
   const totals = { trips: 0, pricedTrips: 0, tripIncome: 0, shortage: 0, tds: 0, diesel: 0, amount: 0 };
   api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [{
     vehicleCorporation: 'IOC',
@@ -480,50 +515,107 @@ test('opens the browser print dialog for saving Monthly Income as PDF', async ()
     periods: [],
     totals,
   }]));
-  const originalTitle = document.title;
+  api.downloadCustomerMonthlyIncomePdf.mockResolvedValue({ data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }) });
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  const originalClick = HTMLAnchorElement.prototype.click;
   const originalPrint = window.print;
-  let corporationOpenAtPrint = null;
-  const print = jest.fn(() => {
-    corporationOpenAtPrint = container.querySelector('.income-corporation').open;
-  });
+  const print = jest.fn();
   window.print = print;
+  let downloadName = null;
+  URL.createObjectURL = jest.fn(() => 'blob:monthly-income');
+  URL.revokeObjectURL = jest.fn();
+  HTMLAnchorElement.prototype.click = function clickAnchor() { downloadName = this.download; };
 
   const { container, unmount } = await mount(
     <MemoryRouter>
-      <div className="app-shell">
-        <div className="container">
-          <div className="monthly-income-print-wrapper">
-            <div data-dashboard-section="monthly-income">
-              <MonthlyIncomeSection customerId="c1" />
-            </div>
-          </div>
-          <div>Other dashboard content</div>
-        </div>
-      </div>
+      <MonthlyIncomeSection customerId="c1" />
     </MemoryRouter>
   );
   await click(buttonByText(container, 'September 2026'));
-  const printButton = Array.from(container.querySelectorAll('button'))
-    .find((button) => button.textContent.includes('Print / Save PDF'));
-  const printStyles = container.querySelector('.monthly-income-print-area style').textContent;
+  const downloadButton = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('Download PDF'));
+  await click(downloadButton);
 
-  await expandDisclosure(container.querySelector('[data-testid="monthly-income"]'));
-  await click(printButton);
+  expect(api.downloadCustomerMonthlyIncomePdf).toHaveBeenCalledWith('c1', '2026-09');
+  expect(downloadName).toBe('Monthly-Income_September-2026.pdf');
+  expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  expect(print).not.toHaveBeenCalled();
 
-  expect(print).toHaveBeenCalledTimes(1);
-  expect(corporationOpenAtPrint).toBe(true);
-  expect(container.querySelector('[data-print-empty]')).not.toBeNull();
-  expect(document.title).toBe('Monthly-Income_September-2026');
-  expect(printStyles).toContain('@page { size: A4 landscape');
-  expect(printStyles).toContain('.container > *:not(.monthly-income-print-wrapper)');
-  expect(printStyles).toContain('.monthly-income-print-area:not([open]) > :not(summary)');
-  expect(printStyles).toContain('details:not([open]) > :not(summary) { display: block !important; }');
-  expect(printStyles).toContain('.monthly-income-print-area [data-print-empty] { display: none !important; }');
-  expect(container.querySelector('.monthly-income-print-wrapper .monthly-income-print-area')).not.toBeNull();
-  window.dispatchEvent(new Event('afterprint'));
-  expect(document.title).toBe(originalTitle);
-  expect(container.querySelector('.income-corporation').open).toBe(false);
-
-  await unmount();
+  URL.createObjectURL = originalCreate;
+  URL.revokeObjectURL = originalRevoke;
+  HTMLAnchorElement.prototype.click = originalClick;
   window.print = originalPrint;
+  await unmount();
 });
+
+test('each state bar has a plant pull-down: All Plants by default, and a plant keeps only its unloadings and recalculates the state', async () => {
+  const stateTotals = { trips: 2, pricedTrips: 2, tripIncome: 15000, tds: 300, diesel: 5880, amount: 8820 };
+  const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [
+    row({ unloadingLocation: 'Belgaum', tripIncome: 10000, tds: 200, diesel: 3920, amount: 5880 }),
+    row({ sNo: 2, tripId: 't2', vehicleNumber: 'KA01AA0002', unloadingLocation: 'SALEM ', tripIncome: 5000, tds: 100, diesel: 1960, amount: 2940 }),
+  ], totals: stateTotals };
+  api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [
+    { vehicleCorporation: 'IOC', known: true, cutoffDay: 0, halfMonth: false, periods: [{ key: 'month', label: '1 - 30', from: '2026-09-01', to: '2026-09-30', states: [state], totals: stateTotals }], totals: stateTotals },
+  ]));
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await click(buttonByText(container, 'September 2026'));
+
+  const period = container.querySelector('[data-testid="income-period-IOC-month"]');
+  expect(period.querySelector(':scope > summary select[aria-label^="Plant"]')).toBeNull();
+
+  const select = container.querySelector('select[aria-label="Plant for KA"]');
+  expect(select.value).toBe('');
+  expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['All Plants', 'Belgaum', 'SALEM']);
+
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+  await act(async () => {
+    setter.call(select, 'SALEM');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => {});
+
+  const stateBlock = container.querySelector('[data-testid="income-group-IOC-month-IOC-KA"]');
+  expect(stateBlock.querySelector(':scope > summary').textContent).toContain('- 1 unloading');
+  const tableText = Array.from(stateBlock.querySelectorAll('tbody tr')).map((tr) => tr.textContent).join(' ');
+  expect(tableText).toContain('SALEM');
+  expect(tableText).not.toContain('Belgaum');
+  expect(tableText).toContain('5,000');
+  expect(tableText).not.toContain('15,000');
+  await unmount();
+});
+
+test('each billing period bar has a vehicle pull-down on the right: All Vehicles by default, and a vehicle keeps only its unloadings and recalculates the period', async () => {
+  const stateTotals = { trips: 2, pricedTrips: 2, tripIncome: 15000, tds: 300, diesel: 5880, amount: 8820 };
+  const state = { state: 'KA', known: true, corporations: ['IOC-KA'], rows: [
+    row({ vehicleNumber: 'KA01AA0001', unloadingLocation: 'Belgaum', tripIncome: 10000, tds: 200, diesel: 3920, amount: 5880 }),
+    row({ sNo: 2, tripId: 't2', vehicleNumber: 'KA01AA0002', unloadingLocation: 'SALEM', tripIncome: 5000, tds: 100, diesel: 1960, amount: 2940 }),
+  ], totals: stateTotals };
+  api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [
+    { vehicleCorporation: 'IOC', known: true, cutoffDay: 0, halfMonth: false, periods: [{ key: 'month', label: '1 - 30', from: '2026-09-01', to: '2026-09-30', states: [state], totals: stateTotals }], totals: stateTotals },
+  ]));
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+  await click(buttonByText(container, 'September 2026'));
+
+  const select = container.querySelector('select[aria-label^="Vehicle for IOC"]');
+  expect(select.value).toBe('');
+  expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['All Vehicles', 'KA01AA0001 (KA)', 'KA01AA0002 (KA)']);
+
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+  await act(async () => {
+    setter.call(select, 'KA01AA0002');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => {});
+
+  const period = container.querySelector('[data-testid="income-period-IOC-month"]');
+  expect(period.querySelector(':scope > summary').textContent).toContain('- 1 unloading');
+  const tableText = Array.from(period.querySelectorAll('tbody tr')).map((tr) => tr.textContent).join(' ');
+  expect(tableText).toContain('KA01AA0002');
+  expect(tableText).not.toContain('KA01AA0001');
+  expect(tableText).toContain('5,000');
+  await unmount();
+});
+

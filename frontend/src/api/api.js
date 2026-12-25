@@ -76,7 +76,7 @@ export const {
   updateDefEntry, deleteDefEntry,
   updateRtoEntry,
   updateOtherExpense, deleteOtherExpense,
-  createCustomer, listCustomers, getCustomer, getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow,
+  createCustomer, listCustomers, getCustomer, getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeCsv,
   getDriverMonthlySalary, downloadDriverMonthlySummary, getDriverMonthlySummaryUrl,
   updateCustomer, updateCustomerReminderDays, setCustomerStatus, deleteCustomer,
   addVehicleToCustomer, createVehicleUser, updateVehicleUser, deleteVehicleUser,
@@ -87,7 +87,7 @@ export const {
   deleteDieselVerification,
   listAdvanceVerifications, createAdvanceVerification, downloadAdvanceVerificationFile,
   deleteAdvanceVerification,
-  listTollChargeUploads, createTollChargeUpload, downloadTollChargeUploadFile, deleteTollChargeUpload,
+  listVehicleDocuments, createVehicleDocument, downloadVehicleDocumentFile, deleteVehicleDocument,  listTollChargeUploads, createTollChargeUpload, downloadTollChargeUploadFile, deleteTollChargeUpload,
   listTollRouteFiles, listParsedTollRoutes, createTollRouteFile, downloadTollRouteFile, deleteTollRouteFile,
   listVerificationArchives, generateVerificationArchive, downloadVerificationArchiveFile,
 } = client;

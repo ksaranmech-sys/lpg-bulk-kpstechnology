@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatMonthLabel, monthKey } from '@kps/shared';
+import { downloadSectionReportCsv } from './SectionReport';
 
 function formatRs(value) {
   return `Rs ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -16,8 +17,8 @@ const REPORT_CSS = `
 .vehicle-expenses-report .num { text-align: right; }
 @media print {
   @page { size: A4; margin: 12mm; }
-  body * { visibility: hidden; }
-  .vehicle-expenses-report, .vehicle-expenses-report * { visibility: visible; }
+  body.printing-vehicle-expenses * { visibility: hidden; }
+  body.printing-vehicle-expenses .vehicle-expenses-report, body.printing-vehicle-expenses .vehicle-expenses-report * { visibility: visible; }
   .vehicle-expenses-report { position: absolute; left: 0; top: 0; width: 100%; color: #000; }
   .vehicle-expenses-report-title { display: block; }
   .vehicle-expenses-print-vehicle { break-inside: avoid; margin-bottom: 16px; }
@@ -65,8 +66,17 @@ export default function VehicleExpensesSection({
   function printExpenses() {
     const originalTitle = document.title;
     document.title = `Vehicle-Expenses_${periodLabel.replace(/\s+/g, '-')}`;
-    window.addEventListener('afterprint', () => { document.title = originalTitle; }, { once: true });
+    // Scopes the print-only hiding to this report; a global rule would blank every other print.
+    document.body.classList.add('printing-vehicle-expenses');
+    window.addEventListener('afterprint', () => {
+      document.title = originalTitle;
+      document.body.classList.remove('printing-vehicle-expenses');
+    }, { once: true });
     window.print();
+  }
+
+  function downloadExpensesCsv() {
+    downloadSectionReportCsv('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel}`);
   }
 
   // The report lists every vehicle, not only the selected one.
@@ -120,13 +130,16 @@ export default function VehicleExpensesSection({
           <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
             Download PDF
           </button>
+          <button type="button" className="btn" onClick={downloadExpensesCsv} disabled={loading || vehicles.length === 0}>
+            Download CSV
+          </button>
         </form>
       </div>
       {error && <p className="error-text">{error}</p>}
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (
         <p>No vehicles found.</p>
       ) : (
-        <div className="vehicle-expenses-report">
+        <div className="vehicle-expenses-report" id="vehicle-expenses-report">
           <style>{REPORT_CSS}</style>
           <h2 className="vehicle-expenses-report-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses - {periodLabel}</h2>
           <p className="vehicle-expenses-report-title" style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</p>

@@ -221,7 +221,26 @@ const MONTHLY_INCOME_HALF_MONTH_DAY = 15;
 const DIESEL_MIN_LITRES = 5;
 const DIESEL_MIN_RATE_PER_LITRE = 50;
 
+// Vehicle document types offered in the Vehicle Documents form. `reminderKey` is the Vehicle
+// documentReminders key whose expiry date is synced when a document is uploaded; null means the
+// document is stored without syncing a reminder date.
+const VEHICLE_DOCUMENT_TYPES = [
+  { key: 'rc', label: 'RC', reminderKey: null },
+  { key: 'np_permit', label: 'NP permit', reminderKey: null },
+  { key: 'permit_5_year', label: '5 Year permit', reminderKey: 'permitFiveYear' },
+  { key: 'q_tax', label: 'Q-Tax', reminderKey: 'qTax' },
+  { key: 'fitness_certificate', label: 'Fitness Certificate', reminderKey: 'fitness' },
+  { key: 'pollution_certificate', label: 'Pollution Certification', reminderKey: null },
+  { key: 'insurance', label: 'Insurance', reminderKey: 'vehicleInsurance' },
+  { key: 'cll_insurance', label: 'CLL Insurance', reminderKey: 'cllInsurance' },
+  { key: 'pli_insurance', label: 'PLI insurance', reminderKey: 'pli' },
+  { key: 'hydro_certificate', label: 'Hydro certificate', reminderKey: 'hydroCertificate' },
+  { key: 'purging', label: 'Purging', reminderKey: 'purging' },
+  { key: 'explosive', label: 'Explosive', reminderKey: 'explosive' },
+];
+
 module.exports = {
+  VEHICLE_DOCUMENT_TYPES,
   LOADING_LOCATIONS,
   UNLOADING_LOCATIONS,
   ROUTE_KM_TABLE,

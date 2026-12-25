@@ -13,9 +13,10 @@ const loginLimiter = rateLimit({
 });
 
 // Generous ceiling for everything else - stops runaway scripts without affecting normal use.
+// The dashboard makes many requests per load, so this must stay well above a normal session.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 1000,
+  limit: 5000,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: jsonHandler('Too many requests. Please slow down and try again shortly.'),

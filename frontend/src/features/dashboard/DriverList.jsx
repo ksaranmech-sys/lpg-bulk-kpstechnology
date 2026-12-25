@@ -282,6 +282,7 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
   return (
     <DashboardDisclosure
       title="Vehicle & Driver List"
+      iconSrc="/dashboard-icons/vehicle_driver_list.png"
       className={embedded ? '' : 'card customer-admin-driver-list'}
       style={embedded ? undefined : { marginTop: 24 }}
     >

@@ -29,6 +29,7 @@ export function SectionPeriodControls({
   onMonthChange,
   onYearChange,
   onDownload,
+  onDownloadCsv,
   disabled = false,
   yearOptions,
 }) {
@@ -72,6 +73,11 @@ export function SectionPeriodControls({
       <button type="button" className="btn" onClick={onDownload} disabled={disabled} style={{ flex: 'none' }}>
         Download PDF
       </button>
+      {onDownloadCsv && (
+        <button type="button" className="btn" onClick={onDownloadCsv} disabled={disabled} style={{ flex: 'none' }}>
+          Download CSV
+        </button>
+      )}
     </div>
   );
 }
@@ -85,6 +91,94 @@ export function SectionReport({ id, title, children }) {
       {children}
     </div>
   );
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// The nearest heading before a table names it in the CSV, matching the printed PDF layout.
+function headingBefore(table) {
+  let element = table.previousElementSibling;
+  while (element) {
+    if (/^H[1-6]$/.test(element.tagName)) return element.textContent.replace(/\s+/g, ' ').trim();
+    element = element.previousElementSibling;
+  }
+  return '';
+}
+
+// Editable inputs and other on-screen-only nodes (class "no-print") are not part of the printed table.
+// Text from sibling text nodes stays joined ("unloading" + "s"); text from different elements gets a space
+// so label and value blocks do not run together.
+function cellText(cell) {
+  const clone = cell.cloneNode(true);
+  clone.querySelectorAll('.no-print').forEach((node) => node.remove());
+  const walker = clone.ownerDocument.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+  let text = '';
+  let previous = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const piece = node.textContent.replace(/\s+/g, ' ');
+    if (!piece.trim()) continue;
+    if (previous && (previous.parentNode !== node.parentNode || (/[A-Za-z]$/.test(text) && /^\d/.test(piece)))) text += ' ';
+    text += piece;
+    previous = node;
+  }
+  return text.trim();
+}
+
+// Collapsible Monthly Income groups (corporation > period > state) carry their names in their summaries;
+// the outermost one comes first so the CSV reads top-down like the printed page.
+const HEADING_DETAILS = 'details.income-corporation, details.income-period, details.income-group';
+function sectionHeadings(table) {
+  const headings = [];
+  for (let element = table.parentElement; element; element = element.parentElement) {
+    if (!element.matches(HEADING_DETAILS)) continue;
+    const summary = element.querySelector(':scope > summary');
+    if (summary) headings.unshift(cellText(summary).replace(/[▼▲]/g, '').replace(/\s+/g, ' ').trim());
+  }
+  return headings;
+}
+
+export function reportToCsv(report) {
+  const lines = [];
+  const title = report.querySelector('.kps-section-report-title')?.textContent.replace(/\s+/g, ' ').trim();
+  if (title) lines.push([title]);
+  let shownHeadings = [];
+  report.querySelectorAll('table').forEach((table) => {
+    const headings = sectionHeadings(table);
+    const ownHeading = headingBefore(table);
+    if (ownHeading) headings.push(ownHeading);
+    // Only write the heading levels that changed since the previous table, so nested groups are not repeated.
+    let shared = 0;
+    while (shared < headings.length && shared < shownHeadings.length && headings[shared] === shownHeadings[shared]) shared += 1;
+    headings.slice(shared).forEach((heading) => lines.push([heading]));
+    shownHeadings = headings;
+    table.querySelectorAll('tr').forEach((row) => {
+      const cells = Array.from(row.querySelectorAll('th, td')).map(cellText);
+      if (cells.length) lines.push(cells);
+    });
+    lines.push([]);
+  });
+  return lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+}
+
+// Saves every table under the given element as one CSV file named after the title.
+export function downloadElementCsv(element, title) {
+  if (!element) return;
+  const blob = new Blob([`\uFEFF${reportToCsv(element)}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'report'}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadSectionReportCsv(reportId, title) {
+  downloadElementCsv(document.getElementById(reportId), title);
 }
 
 export function printSectionReport(reportId, title) {

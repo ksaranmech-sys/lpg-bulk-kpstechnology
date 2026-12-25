@@ -294,10 +294,8 @@ async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary
   });
 }
 
-function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, summary, trips, subtitle, basicSalaryLabel }) {
-  const reportStartY = doc.page.margins.top - 10;
-  renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, trips, subtitle });
-  compactStyledSectionHeader(doc, 'Closed Trips & Amounts');
+// Salary Calculation rows (label, value) shared by the salary PDF and its CSV export.
+function buildSalaryCalculationRows(summary, basicSalaryLabel) {
   const specialTripCharges = Number(summary.specialTripCharges || 0);
   // Sub Total = Basic + KM Beta + Special Trip Charges + Total Expenses (earnings and
   // reimbursable expenses owed to the driver). Settlement to Driver = Sub Total - Total
@@ -318,7 +316,12 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
       `Rs ${fmtMoney(summary.specialTripCharges)}`,
     ]);
   }
-  const tableRows = trips.length ? trips.map((trip, index) => [
+  return salaryRows;
+}
+
+// One row per closed trip in the salary sheet's trip table (also used by the CSV export).
+function buildSalaryTripRows(trips) {
+  return trips.length ? trips.map((trip, index) => [
     String(index + 1),
     `${trip.loadingLocation || '-'} to ${trip.unloadingLocation || '-'}`,
     fmtDate(trip.unloadingDate),
@@ -332,6 +335,14 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
     `Rs ${fmtMoney(trip.expenseTotal || 0)}`,
     `Rs ${fmtMoney(trip.balance || 0)}`,
   ]) : [['-', 'No closed trips for this month', '-', '-', '-', '-', '-', null, '-', '-', '-', '-']];
+}
+
+function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, summary, trips, subtitle, basicSalaryLabel }) {
+  const reportStartY = doc.page.margins.top - 10;
+  renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, trips, subtitle });
+  compactStyledSectionHeader(doc, 'Closed Trips & Amounts');
+  const salaryRows = buildSalaryCalculationRows(summary, basicSalaryLabel);
+  const tableRows = buildSalaryTripRows(trips);
   const salaryTableHeight = 19 + salaryRows.length * 13 + 4;
   const footerHeight = 16;
   const remainingHeight = doc.page.height - doc.page.margins.bottom - doc.y - salaryTableHeight - footerHeight - 8;
@@ -689,4 +700,15 @@ function formatMonth(month) {
   return new Date(year, monthNumber - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 }
 
-module.exports = { buildTripSettlementPdf, buildDriverMonthlySummaryPdf, formatMonth };
+module.exports = {
+  buildTripSettlementPdf,
+  buildDriverMonthlySummaryPdf,
+  formatMonth,
+  // Shared with the CSV exports so both formats show the same rows.
+  buildSalaryCalculationRows,
+  buildSalaryTripRows,
+  manualKmRows,
+  formatKm,
+  fmtMoney,
+  fmtDate,
+};

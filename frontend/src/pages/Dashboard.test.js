@@ -145,6 +145,7 @@ test('orders customer admin dashboard sections as requested', async () => {
     'salary-details',
     'trip-history',
     'vehicle-driver-leave',
+    'vehicle-documents',
     'vehicle-expenses',
     'vehicle-reminders-maintenance',
     'sample-rate-trip',
@@ -152,6 +153,52 @@ test('orders customer admin dashboard sections as requested', async () => {
   ]);
   expect(sections.indexOf('trip-history')).toBeLessThan(sections.indexOf('vehicle-driver-leave'));
   expect(container.querySelector('[aria-label="Vehicle management"]')).toBeNull();
+
+  await act(async () => root.unmount());
+  mockAuthenticatedDriver.role = 'vehicle_user';
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+test('customer admin tabs show one section at a time without a pull-down', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mockAuthenticatedDriver.role = 'customer_admin';
+  mockAuthenticatedDriver.customer = 'customer-1';
+  api.listVehicles.mockResolvedValue({
+    data: { vehicles: [{ _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' }] },
+  });
+  api.getCustomer.mockResolvedValue({
+    data: { customer: { _id: 'customer-1' }, users: [], vehicles: [] },
+  });
+  api.listLeaves.mockResolvedValue({ data: { leaves: [] } });
+  api.listVehicleExpenses.mockResolvedValue({ data: { expenses: [] } });
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    );
+  });
+  await act(async () => {});
+
+  const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
+  expect(tabs).toHaveLength(9);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  const tripHistoryPanel = container.querySelector('[data-dashboard-section="trip-history"]').closest('[role="tabpanel"]');
+  expect(tripHistoryPanel.hidden).toBe(true);
+
+  await act(async () => {
+    tabs[2].click();
+  });
+
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  expect(tripHistoryPanel.hidden).toBe(false);
+  expect(container.querySelector('[data-dashboard-section="monthly-income"]').closest('[role="tabpanel"]').hidden).toBe(true);
+  const activePanelDisclosure = container.querySelector('[role="tabpanel"]:not([hidden]) details.dashboard-disclosure');
+  expect(activePanelDisclosure.open).toBe(true);
+  expect(activePanelDisclosure.querySelector('summary').textContent).toContain('Trip History');
 
   await act(async () => root.unmount());
   mockAuthenticatedDriver.role = 'vehicle_user';

@@ -16,20 +16,18 @@ const {
   getTollStatementMonths,
   buildTollChargesByTripId,
 } = require('../utils/monthlyIncomeTolls');
+const { buildMonthlyIncomePdf } = require('../utils/monthlyIncomePdf');
+const { buildMonthlyIncomeCsv } = require('../utils/monthlyIncomeCsv');
+const { monthlyIncomeFileName } = require('../utils/monthlyIncomeLayout');
 
-// GET /api/v1/customers/:customerId/income?month=YYYY-MM
-async function getCustomerMonthlyIncome(req, res) {
-  const { customerId } = req.params;
-  const month = req.query.month || defaultIncomeMonth();
-  const monthError = validateIncomeMonth(month);
-  if (monthError) return res.status(400).json({ error: monthError });
-
+// Loads the customer and the month's income report. Returns null when the customer does not exist.
+async function loadCustomerMonthlyIncome(customerId, month) {
   const [customer, trips, customerRouteKm] = await Promise.all([
     Customer.findById(customerId).lean(),
     loadTripsForMonth(customerId, month),
     loadCustomerRouteKmRows(customerId),
   ]);
-  if (!customer) return res.status(404).json({ error: 'Customer not found' });
+  if (!customer) return null;
   const vehicleIds = [...new Set(trips.filter((trip) => trip.turnDate).map((trip) => String(trip.vehicle?._id || '')))]
     .filter(Boolean);
   let tollChargesByTripId = new Map();
@@ -45,11 +43,60 @@ async function getCustomerMonthlyIncome(req, res) {
   }
   const shortageRatePerKg = settings.getShortageRates()[0]?.amountPerKg ?? null;
   // The customer's uploaded Rate KM table is the only source; customers without an upload get no route KM.
-  res.json(buildMonthlyIncome(trips, month, customerRouteKm || [], {
+  const income = buildMonthlyIncome(trips, month, customerRouteKm || [], {
     shortageRatePerKg,
     tollChargesByTripId,
     customer,
-  }));
+  });
+  return { customer, income };
+}
+
+// GET /api/v1/customers/:customerId/income?month=YYYY-MM
+async function getCustomerMonthlyIncome(req, res) {
+  const { customerId } = req.params;
+  const month = req.query.month || defaultIncomeMonth();
+  const monthError = validateIncomeMonth(month);
+  if (monthError) return res.status(400).json({ error: monthError });
+
+  const report = await loadCustomerMonthlyIncome(customerId, month);
+  if (!report) return res.status(404).json({ error: 'Customer not found' });
+  res.json(report.income);
+}
+
+// GET /api/v1/customers/:customerId/income/pdf?month=YYYY-MM: the same report as an A4 landscape PDF.
+async function downloadCustomerMonthlyIncomePdf(req, res) {
+  const { customerId } = req.params;
+  const month = req.query.month || defaultIncomeMonth();
+  const monthError = validateIncomeMonth(month);
+  if (monthError) return res.status(400).json({ error: monthError });
+
+  const report = await loadCustomerMonthlyIncome(customerId, month);
+  if (!report) return res.status(404).json({ error: 'Customer not found' });
+  const pdf = await buildMonthlyIncomePdf(report.income, report.customer);
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${monthlyIncomeFileName(month, 'pdf')}"`,
+    'Content-Length': pdf.length,
+  });
+  res.send(pdf);
+}
+
+// GET /api/v1/customers/:customerId/income/csv?month=YYYY-MM: the same report as the PDF, as CSV.
+async function downloadCustomerMonthlyIncomeCsv(req, res) {
+  const { customerId } = req.params;
+  const month = req.query.month || defaultIncomeMonth();
+  const monthError = validateIncomeMonth(month);
+  if (monthError) return res.status(400).json({ error: monthError });
+
+  const report = await loadCustomerMonthlyIncome(customerId, month);
+  if (!report) return res.status(404).json({ error: 'Customer not found' });
+  const csv = Buffer.from(buildMonthlyIncomeCsv(report.income, report.customer), 'utf8');
+  res.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${monthlyIncomeFileName(month, 'csv')}"`,
+    'Content-Length': csv.length,
+  });
+  res.send(csv);
 }
 
 // PATCH /api/v1/customers/:customerId/income/:tripId
@@ -97,4 +144,4 @@ async function updateCustomerMonthlyIncomeRow(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow };
+module.exports = { getCustomerMonthlyIncome, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeCsv, updateCustomerMonthlyIncomeRow };

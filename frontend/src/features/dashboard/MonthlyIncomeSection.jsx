@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { currentMonth, previousMonth, formatMonthLabel, formatDateLong } from '@kps/shared';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
+import { downloadElementCsv } from './SectionReport';
 
 const money = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : 'NA');
@@ -13,6 +14,42 @@ const formatTotal = (value) => {
   if (!Number.isFinite(value)) return 'NA';
   return totalNumber.format(value);
 };
+
+const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+// Same rules as sumRows in backend/src/utils/monthlyIncome.js, for a plant-filtered set of rows.
+function sumIncomeRows(rows) {
+  const priced = rows.filter((row) => Number.isFinite(row.tripIncome));
+  const total = (key) => round2(priced.reduce((sum, row) => sum + row[key], 0));
+  const shortageRows = rows.filter((row) => Number.isFinite(row.shortage));
+  const tollRows = rows.filter((row) => Number.isFinite(row.tollFromDocument));
+  const totals = {
+    trips: rows.length,
+    pricedTrips: priced.length,
+    tripIncome: total('tripIncome'),
+    shortage: shortageRows.length ? round2(shortageRows.reduce((sum, row) => sum + row.shortage, 0)) : null,
+    recoveryExtra: round2(rows.reduce((sum, row) => sum + (Number.isFinite(row.recoveryExtra) ? row.recoveryExtra : 0), 0)),
+    tds: total('tds'),
+    diesel: total('diesel'),
+    amount: total('amount'),
+  };
+  if (tollRows.length) totals.tollFromDocument = round2(tollRows.reduce((sum, row) => sum + row.tollFromDocument, 0));
+  return totals;
+}
+
+// Plant (unloading location) names are compared ignoring case and surrounding spaces.
+const plantKey = (value) => String(value || '').trim().toUpperCase();
+// Vehicle numbers are matched ignoring spaces and case, so "tn 88" finds "TN88L9439".
+const vehicleKey = (value) => String(value || '').replace(/\s+/g, '').toUpperCase();
+
+// Distinct unloading plants in a set of rows, as [key, label] pairs sorted by label.
+function plantOptionsFor(rows) {
+  const options = new Map();
+  rows.forEach((row) => {
+    const key = plantKey(row.unloadingLocation);
+    if (key && !options.has(key)) options.set(key, row.unloadingLocation.trim());
+  });
+  return [...options.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+}
 
 // "BPC up to the 5th of the next month; others the calendar month"
 function cutoffText(cutoffDays) {
@@ -179,7 +216,15 @@ function IncomeTableRow({ row, draft, editing, saving, onDraftChange, taxLabel =
 
 // One route-corporation table inside a vehicle-corporation block (e.g. IOC > IOC-TN routes).
 function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDraftChange, taxLabel, blockEdit }) {
-  const { rows, totals } = group;
+  const [plant, setPlant] = useState('');
+  const plantList = plantOptionsFor(group.rows);
+  const rows = plant ? group.rows.filter((row) => plantKey(row.unloadingLocation) === plant) : group.rows;
+  const totals = plant ? sumIncomeRows(rows) : group.totals;
+  // The dropdown sits inside <summary>; stopping the click keeps it from opening or closing the state block.
+  const keepOpen = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const routeCorporation = group.corporation || group.corporations?.[0] || group.state;
   const blockKey = `${vehicleCorporation}-${routeCorporation}`;
   const blockEditing = blockEdit.editingBlock === blockKey;
@@ -189,10 +234,26 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
   return (
     <details className="income-group" style={{ marginTop: 12 }} data-testid={`income-group-${vehicleCorporation}-${routeCorporation}`}>
       <summary>
-        <h6 style={{ margin: 0, fontSize: 13 }}>
-          {group.state}
-          <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
-        </h6>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h6 style={{ margin: 0, fontSize: 13 }}>
+            {group.state}
+            <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {totals.trips} unloading{totals.trips === 1 ? '' : 's'}</span>
+          </h6>
+          {plantList.length > 0 && (
+            <span className="no-print" onClick={keepOpen} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4b5f52' }}>
+              Plant
+              <select
+                aria-label={`Plant for ${group.state}`}
+                value={plant}
+                onChange={(event) => setPlant(event.target.value)}
+                style={{ padding: '3px 6px', fontSize: 12, minWidth: 160 }}
+              >
+                <option value="">All Plants</option>
+                {plantList.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </span>
+          )}
+        </div>
       </summary>
       <div className="no-print income-block-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0' }}>
         {blockEditing ? (
@@ -225,6 +286,16 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
           style={{ ...buttonStyle, display: 'inline-flex', alignItems: 'center', gap: 6 }}
         >
           {'\uD83D\uDDA8\uFE0F'} Print / Save PDF
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={(event) => blockEdit.onCsv(blockKey, event)}
+          disabled={otherEditing || blockEdit.saving || rows.length === 0}
+          title="Download as CSV (this table only)"
+          style={buttonStyle}
+        >
+          Download CSV
         </button>
       </div>
       <div className="income-table-scroll">
@@ -325,22 +396,61 @@ function TotalsTable({ label, sub, totals, strong, taxLabel }) {
 // One billing period of a vehicle corporation: IOC / HPC have "1 - 15" and "16 - 30" blocks,
 // everyone else a single block covering the whole (cut-off adjusted) month.
 function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDraftChange, taxLabel, blockEdit }) {
+  const [vehicle, setVehicle] = useState('');
   const title = `${group.vehicleCorporation} - ${period.label} ${monthLabel}`;
+
+  // Vehicles that unloaded in this period, labelled with their state, one entry per vehicle number.
+  const vehicleOptions = new Map();
+  period.states.forEach((state) => state.rows.forEach((row) => {
+    const key = vehicleKey(row.vehicleNumber);
+    if (key && !vehicleOptions.has(key)) vehicleOptions.set(key, { label: row.vehicleNumber.trim(), state: state.state });
+  }));
+  const vehicleList = [...vehicleOptions.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label));
+
+  const states = vehicle
+    ? period.states
+      .map((state) => ({ ...state, rows: state.rows.filter((row) => vehicleKey(row.vehicleNumber) === vehicle) }))
+      .filter((state) => state.rows.length > 0)
+      .map((state) => ({ ...state, totals: sumIncomeRows(state.rows) }))
+    : period.states;
+  const periodTotals = vehicle ? sumIncomeRows(states.flatMap((state) => state.rows)) : period.totals;
+
+  // The dropdown sits inside <summary>; stopping the click keeps it from opening or closing the period.
+  const keepOpen = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
     <details
       className="income-period"
-      style={{ marginTop: 12, padding: '10px 12px', border: '1px solid #c9d8cc', borderRadius: 8, background: '#fbfdfb' }}
       data-testid={`income-period-${group.vehicleCorporation}-${period.key}`}
       data-print-empty={period.states.length === 0 ? 'true' : undefined}
     >
       <summary>
-        <h5 style={{ margin: 0, fontSize: 14 }}>
-          {title}
-          <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {period.totals.trips} unloading{period.totals.trips === 1 ? '' : 's'}</span>
-        </h5>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h5 style={{ margin: 0, fontSize: 14 }}>
+            {title}
+            <span style={{ fontWeight: 400, color: '#4b5f52', fontSize: 12 }}> - {periodTotals.trips} unloading{periodTotals.trips === 1 ? '' : 's'}</span>
+          </h5>
+          {vehicleList.length > 0 && (
+            <span className="no-print" onClick={keepOpen} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4b5f52' }}>
+              Vehicle
+              <select
+                aria-label={`Vehicle for ${title}`}
+                value={vehicle}
+                onChange={(event) => setVehicle(event.target.value)}
+                style={{ padding: '3px 6px', fontSize: 12, minWidth: 180 }}
+              >
+                <option value="">All Vehicles</option>
+                {vehicleList.map(([key, option]) => <option key={key} value={key}>{`${option.label} (${option.state})`}</option>)}
+              </select>
+            </span>
+          )}
+        </div>
       </summary>
-      {period.states.length === 0 && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#4b5f52' }}>No unloadings in this period.</p>}
-      {period.states.map((state) => (
+      {states.length === 0 && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#4b5f52' }}>No unloadings in this period.</p>}
+      {states.map((state) => (
         <IncomeTable
           key={state.corporation || state.state}
           vehicleCorporation={`${group.vehicleCorporation}-${period.key}`}
@@ -353,8 +463,8 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
           blockEdit={blockEdit}
         />
       ))}
-      {period.states.length > 1 && (
-        <TotalsTable label={`Total ${title}`} sub={`${period.totals.pricedTrips} of ${period.totals.trips} unloadings priced`} totals={period.totals} taxLabel={taxLabel} />
+      {states.length > 1 && (
+        <TotalsTable label={`Total ${title}`} sub={`${periodTotals.pricedTrips} of ${periodTotals.trips} unloadings priced`} totals={periodTotals} taxLabel={taxLabel} />
       )}
     </details>
   );
@@ -406,6 +516,8 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const [income, setIncome] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [csvBusy, setCsvBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [editing, setEditing] = useState(false);
   const [editingBlock, setEditingBlock] = useState(null);
@@ -578,6 +690,11 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     window.print();
   }
 
+  function csvBlock(blockKey, event) {
+    const table = event.currentTarget.closest('.income-group');
+    downloadElementCsv(table, `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`);
+  }
+
   const blockEdit = {
     editingBlock,
     saving,
@@ -586,6 +703,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     onCancel: cancelEditing,
     onSave: saveMonthlyIncome,
     onPrint: printBlock,
+    onCsv: csvBlock,
   };
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
@@ -603,26 +721,52 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     </button>
   );
 
-  // Browser print dialog, landscape A4, with only this card visible. The document title becomes
-  // the default PDF filename when the user picks "Save as PDF". Nested corporation / period / state
-  // sections are opened for the printout (empty ones are hidden by print CSS) and closed again afterwards.
-  function printIncome(event) {
-    const area = event.currentTarget.closest('.monthly-income-print-area');
-    const originalTitle = document.title;
-    const opened = Array.from(area.querySelectorAll('details')).filter((el) => !el.open);
-    opened.forEach((el) => { el.open = true; });
-    document.title = `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}`;
-    window.addEventListener('afterprint', () => {
-      document.title = originalTitle;
-      opened.forEach((el) => { el.open = false; });
-    }, { once: true });
-    window.print();
+  // Saves a blob response from the server as a file download.
+  function saveDownload(response, type, filename) {
+    const url = URL.createObjectURL(new Blob([response.data], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  // Server-generated A4 landscape PDF of the whole month. The browser print dialog is not used, so the
+  // orientation is the same whatever the user's print settings are.
+  async function downloadIncomePdf() {
+    setPdfBusy(true);
+    setError('');
+    try {
+      const response = await api.downloadCustomerMonthlyIncomePdf(customerId, month);
+      saveDownload(response, 'application/pdf', `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}.pdf`);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Could not create the PDF. Please try again.');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  // Server-generated CSV with the same headings, rows and totals as the PDF.
+  async function downloadIncomeCsv() {
+    setCsvBusy(true);
+    setError('');
+    try {
+      const response = await api.downloadCustomerMonthlyIncomeCsv(customerId, month);
+      saveDownload(response, 'text/csv', `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}.csv`);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'Could not create the CSV. Please try again.');
+    } finally {
+      setCsvBusy(false);
+    }
   }
 
   return (
     <DashboardDisclosure
       title={`Monthly Income (${formatMonthLabel(month)})${isArchivedMonth ? ' - Archived' : ''}`}
       className={`card monthly-income-section monthly-income-print-area ${className}`}
+      iconSrc="/dashboard-icons/trip_income.png"
       style={{ marginTop: 24 }}
       dashboardSection="monthly-income"
       testId="monthly-income"
@@ -642,8 +786,19 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
              and the printout never ends with a blank sheet. */
           .topbar,
           .app-shell > *:not(.container),
-          .container > *:not(.monthly-income-print-wrapper) {
+          .container > *:not(.monthly-income-print-wrapper):not(:has(.monthly-income-print-wrapper)) {
             display: none !important;
+          }
+          /* Customer-admin tabs: print only the Monthly Income panel, whichever tab is selected */
+          .customer-admin-tabs {
+            display: block !important;
+          }
+          .customer-admin-tab-list,
+          .customer-admin-tab-panel:not(:has(> .monthly-income-print-wrapper)) {
+            display: none !important;
+          }
+          .customer-admin-tab-panel:has(> .monthly-income-print-wrapper) {
+            display: block !important;
           }
           .app-shell,
           .container,
@@ -739,6 +894,27 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
             table-layout: fixed !important;
             font-size: 7.5pt !important;
           }
+          /* Screen CSS sets a 1240px min-width and 12.5px cell font; override both so the
+             landscape page fits every column. */
+          .monthly-income-print-area table.income-trip-table,
+          .monthly-income-print-area table.income-totals-table {
+            min-width: 0 !important;
+            width: 100% !important;
+            table-layout: fixed !important;
+          }
+          .monthly-income-print-area table.income-trip-table th,
+          .monthly-income-print-area table.income-trip-table td,
+          .monthly-income-print-area table.income-totals-table td {
+            font-size: 7.5pt !important;
+            padding: 2.5pt 3px !important;
+            line-height: 1.25 !important;
+          }
+          .monthly-income-print-area table.income-totals-table td:first-child {
+            width: 22% !important;
+          }
+          .monthly-income-print-area table.income-totals-table td {
+            white-space: normal !important;
+          }
           .monthly-income-print-area thead { display: table-header-group; }
           .monthly-income-print-area tr { page-break-inside: avoid; }
           .monthly-income-print-area th,
@@ -831,12 +1007,22 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           <button
             type="button"
             className="btn secondary"
-            onClick={printIncome}
-            disabled={loading || editing || editingBlock !== null || !income || income.groups.length === 0}
-            title="Print / Save as PDF (A4 landscape)"
+            onClick={downloadIncomePdf}
+            disabled={loading || pdfBusy || editing || editingBlock !== null || !income || income.groups.length === 0}
+            title="Download PDF (A4 landscape)"
             style={{ padding: '6px 12px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            {'\uD83D\uDDA8\uFE0F'} Print / Save PDF
+            {'\uD83D\uDDA8\uFE0F'} {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={downloadIncomeCsv}
+            disabled={loading || csvBusy || editing || editingBlock !== null || !income || income.groups.length === 0}
+            title="Download as CSV"
+            style={{ padding: '6px 12px', fontSize: 13 }}
+          >
+            {csvBusy ? 'Preparing CSV…' : 'Download CSV'}
           </button>
         </div>
       </div>

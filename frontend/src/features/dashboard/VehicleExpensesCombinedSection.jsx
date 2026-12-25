@@ -27,6 +27,7 @@ export default function VehicleExpensesCombinedSection({
         title="Vehicle Expenses"
         className="card"
         dashboardSection="vehicle-expenses"
+        iconSrc="/dashboard-icons/vehicle_expenses.png"
         style={{ marginTop: 24 }}
       >
         <p>Loading vehicle expenses...</p>
@@ -40,6 +41,7 @@ export default function VehicleExpensesCombinedSection({
         title="Vehicle Expenses"
         className="card"
         dashboardSection="vehicle-expenses"
+        iconSrc="/dashboard-icons/vehicle_expenses.png"
         style={{ marginTop: 24 }}
       >
         <p>No vehicles found.</p>
@@ -52,6 +54,7 @@ export default function VehicleExpensesCombinedSection({
       title="Vehicle Expenses"
       className="card"
       dashboardSection="vehicle-expenses"
+      iconSrc="/dashboard-icons/vehicle_expenses.png"
       style={{ marginTop: 24 }}
     >
       <VehicleExpensesSection

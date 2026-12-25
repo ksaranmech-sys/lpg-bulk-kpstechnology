@@ -325,7 +325,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   }
 
   return (
-    <DashboardDisclosure title="Sample / Rate & Trip Management" className="card verification-tab" testId="sample-rate-trip-card">
+    <DashboardDisclosure title="Sample / Rate & Trip Management" className="card verification-tab" testId="sample-rate-trip-card" iconSrc="/dashboard-icons/sample_rate_trip_management.png">
       <div className="verification-uploads">
         {user?.role === 'super_admin' && (
           <form onSubmit={uploadSample} className="verification-card verification-card--wide">
