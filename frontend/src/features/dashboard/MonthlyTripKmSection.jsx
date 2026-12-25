@@ -1,28 +1,88 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
-import VehicleMonthlyTripKm from './VehicleMonthlyTripKm';
+import MonthlyTripKmChart from './MonthlyTripKmChart';
 import { buildMonthlyTripKmRows } from './monthlyTripKm';
 import {
   ALL_PERIODS,
   SectionPeriodControls,
   SectionReport,
   downloadSectionReportCsv,
-  periodLabelFor,
   printSectionReport,
 } from './SectionReport';
 import { TripKmReport } from './SectionReports';
+import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 const REPORT_ID = 'report-trip-km';
 const SECTION_TITLE = 'Monthly Trip KM';
 
+// One entry per month of the year, summing trip KM across the given vehicles.
+function buildMonthlyTotals(rowsByVehicle, year) {
+  const rows = rowsByVehicle.flat();
+  return Array.from({ length: 12 }, (_, index) => {
+    const monthKey = `${year}-${String(index + 1).padStart(2, '0')}`;
+    const matches = rows.filter((row) => row.monthKey === monthKey);
+    return {
+      monthKey,
+      label: new Date(Number(year), index, 1).toLocaleDateString('en-IN', { month: 'short' }),
+      km: matches.reduce((sum, row) => sum + row.km, 0),
+      tripCount: matches.reduce((sum, row) => sum + row.tripCount, 0),
+    };
+  });
+}
+
 export default function MonthlyTripKmSection({ vehicles, loading }) {
   const [combinedVehicleId, setCombinedVehicleId] = useState('all');
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [selectedMonth, setSelectedMonth] = useState(ALL_PERIODS);
   const [tripRowsByVehicle, setTripRowsByVehicle] = useState([]);
+  const [chartRowsByVehicle, setChartRowsByVehicle] = useState([]);
+  const [chartLoading, setChartLoading] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [error, setError] = useState('');
   const [printTarget, setPrintTarget] = useState(null);
+
+  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(combinedVehicleId)) || vehicles[0];
+  const scopeVehicles = combinedVehicleId === 'all' ? vehicles : [selectedVehicle].filter(Boolean);
+  const scopeKey = scopeVehicles.map((vehicle) => String(vehicle._id)).join(',');
+
+  useEffect(() => {
+    function refresh(event) {
+      const changedVehicleId = event.detail?.vehicleId;
+      if (!changedVehicleId || scopeKey.split(',').includes(String(changedVehicleId))) {
+        setRefreshVersion((current) => current + 1);
+      }
+    }
+    window.addEventListener(VEHICLE_DATA_CHANGED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener(VEHICLE_DATA_CHANGED_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [scopeKey]);
+
+  useEffect(() => {
+    if (!scopeKey) {
+      setChartRowsByVehicle([]);
+      return undefined;
+    }
+    let cancelled = false;
+    setChartLoading(true);
+    Promise.all(scopeKey.split(',').map((vehicleId) => (
+      api.listTripsForVehicle(vehicleId).then((res) => buildMonthlyTripKmRows(res.data.trips || []))
+    )))
+      .then((rows) => {
+        if (!cancelled) setChartRowsByVehicle(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.error || 'Failed to load trip KM');
+      })
+      .finally(() => {
+        if (!cancelled) setChartLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scopeKey, refreshVersion]);
 
   // Runs after the report has rendered with the freshly loaded trip rows.
   useEffect(() => {
@@ -46,8 +106,9 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
 
   if (vehicles.length === 0) return null;
 
-  const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(combinedVehicleId)) || vehicles[0];
-  const reportTitle = `${SECTION_TITLE} - ${periodLabelFor(year, selectedMonth)}`;
+  const scopeLabel = combinedVehicleId === 'all' ? 'All vehicles' : selectedVehicle.vehicleNumber;
+  const reportTitle = `${SECTION_TITLE} - ${year}`;
+  const monthlyTotals = buildMonthlyTotals(chartRowsByVehicle, year);
 
   // The PDF/CSV covers every vehicle when "All vehicles" is selected, otherwise only the chosen one.
   async function downloadTripKm(format = 'pdf') {
@@ -87,8 +148,7 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
       <SectionPeriodControls
         year={year}
         onYearChange={setYear}
-        selectedMonth={selectedMonth}
-        onMonthChange={setSelectedMonth}
+        showMonth={false}
         onDownload={() => downloadTripKm('pdf')}
         onDownloadCsv={() => downloadTripKm('csv')}
       />
@@ -103,36 +163,16 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
         iconSrc="/dashboard-icons/trip_income.png"
       >
         {error && <p className="error-text" role="alert">{error}</p>}
-        {combinedVehicleId === 'all' ? (
-          <div>
-            <div className="section-detail-header">
-              <h3 className="section-title section-detail-title">{SECTION_TITLE} - All vehicles</h3>
-              <div className="section-detail-periods">{periodControls}</div>
-            </div>
-            {vehicles.map((vehicle) => (
-              <VehicleMonthlyTripKm
-                key={vehicle._id}
-                vehicleId={vehicle._id}
-                vehicleNumber={vehicle.vehicleNumber}
-                year={year}
-                selectedMonth={selectedMonth}
-              />
-            ))}
-          </div>
-        ) : (
-          <VehicleMonthlyTripKm
-            vehicleId={selectedVehicle._id}
-            vehicleNumber={selectedVehicle.vehicleNumber}
-            year={year}
-            selectedMonth={selectedMonth}
-            periodControls={periodControls}
-          />
-        )}
+        <div className="section-detail-header">
+          <h3 className="section-title section-detail-title">{SECTION_TITLE} - {scopeLabel}</h3>
+          <div className="section-detail-periods">{periodControls}</div>
+        </div>
+        {chartLoading ? <p>Loading trip KM...</p> : <MonthlyTripKmChart data={monthlyTotals} />}
       </DashboardDisclosure>
       {/* The report sits outside the disclosure: a collapsed <details> would hide it from the print. */}
       <div>
         <SectionReport id={REPORT_ID} title={reportTitle}>
-          <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={selectedMonth} />
+          <TripKmReport tripRowsByVehicle={tripRowsByVehicle} year={year} selectedMonth={ALL_PERIODS} />
         </SectionReport>
       </div>
     </>

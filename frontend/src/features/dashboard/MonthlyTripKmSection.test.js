@@ -14,12 +14,7 @@ jest.mock('./SectionReport', () => ({
   downloadSectionReportCsv: jest.fn(),
 }));
 
-jest.mock('./VehicleMonthlyTripKm', () => ({ vehicleId, periodControls }) => (
-  <div>
-    <span>Trip KM for {vehicleId}</span>
-    {periodControls}
-  </div>
-));
+jest.mock('./MonthlyTripKmChart', () => ({ data }) => <div>Chart months {data.length}</div>);
 
 const vehicles = [
   { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' },
@@ -30,8 +25,9 @@ function buttonByText(container, text) {
   return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
 }
 
-test('defaults to All vehicles and lists every vehicle', async () => {
+test('defaults to All vehicles with a monthly chart and no month selector', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
+  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
   const container = document.createElement('div');
   const root = createRoot(container);
 
@@ -40,8 +36,11 @@ test('defaults to All vehicles and lists every vehicle', async () => {
   });
 
   expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('all');
-  expect(container.textContent).toContain('Trip KM for vehicle-1');
-  expect(container.textContent).toContain('Trip KM for vehicle-2');
+  expect(container.querySelector('.section-period-month')).toBeNull();
+  expect(container.textContent).toContain('Monthly Trip KM - All vehicles');
+  expect(container.textContent).toContain('Chart months 12');
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
+  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
@@ -61,6 +60,7 @@ test('Download PDF loads trips for every vehicle when All vehicles is selected',
   await act(async () => {
     root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
   });
+  api.listTripsForVehicle.mockClear();
 
   await act(async () => {
     buttonByText(container, 'Download PDF').click();
@@ -97,7 +97,8 @@ test('Download CSV is limited to the selected vehicle', async () => {
     vehicleSelect.value = 'vehicle-2';
     vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  expect(container.textContent).toContain('Trip KM for vehicle-2');
+  expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('vehicle-2');
+  api.listTripsForVehicle.mockClear();
 
   await act(async () => {
     buttonByText(container, 'Download CSV').click();

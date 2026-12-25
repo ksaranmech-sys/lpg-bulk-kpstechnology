@@ -32,6 +32,7 @@ export function SectionPeriodControls({
   onDownloadCsv,
   disabled = false,
   yearOptions,
+  showMonth = true,
 }) {
   const currentYear = new Date().getFullYear();
   const years = yearOptions || Array.from({ length: 11 }, (_, index) => String(currentYear - 5 + index));
@@ -53,23 +54,25 @@ export function SectionPeriodControls({
           ))}
         </select>
       </div>
-      <div className="section-period-field section-period-month">
-        <label htmlFor={monthSelectId}>Month</label>
-        <select
-          id={monthSelectId}
-          value={selectedMonth}
-          onChange={(event) => onMonthChange(event.target.value)}
-        >
-          <option value={ALL_PERIODS}>All</option>
-          {PERIOD_MONTHS.map((key) => (
-            <option key={key} value={key}>
-              {new Date(Number(year), Number(key) - 1, 1).toLocaleDateString('en-IN', {
-                month: 'long',
-              })}
-            </option>
-          ))}
-        </select>
-      </div>
+      {showMonth && (
+        <div className="section-period-field section-period-month">
+          <label htmlFor={monthSelectId}>Month</label>
+          <select
+            id={monthSelectId}
+            value={selectedMonth}
+            onChange={(event) => onMonthChange(event.target.value)}
+          >
+            <option value={ALL_PERIODS}>All</option>
+            {PERIOD_MONTHS.map((key) => (
+              <option key={key} value={key}>
+                {new Date(Number(year), Number(key) - 1, 1).toLocaleDateString('en-IN', {
+                  month: 'long',
+                })}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <button type="button" className="btn" onClick={onDownload} disabled={disabled} style={{ flex: 'none' }}>
         Download PDF
       </button>
