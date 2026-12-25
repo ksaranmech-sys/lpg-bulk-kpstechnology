@@ -237,6 +237,7 @@ const VEHICLE_DOCUMENT_TYPES = [
   { key: 'hydro_certificate', label: 'Hydro certificate', reminderKey: 'hydroCertificate' },
   { key: 'purging', label: 'Purging', reminderKey: 'purging' },
   { key: 'explosive', label: 'Explosive', reminderKey: 'explosive' },
+  { key: 'company_document', label: 'Company document', reminderKey: null },
 ];
 
 module.exports = {

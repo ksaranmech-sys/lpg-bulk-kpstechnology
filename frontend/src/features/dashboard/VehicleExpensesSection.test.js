@@ -91,3 +91,26 @@ test('Download PDF prints every vehicle for the selected period', async () => {
   container.remove();
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
+
+test('Vehicle filter defaults to all vehicles and narrows the report to one vehicle', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = await renderSection(container);
+
+  const vehicleSelect = container.querySelector('#vehicle-expense-vehicle');
+  expect(vehicleSelect.value).toBe('all');
+  await act(async () => {
+    vehicleSelect.value = 'vehicle-2';
+    vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  const report = container.querySelector('.vehicle-expenses-report');
+  expect(report.textContent).not.toContain('KA01AB1234');
+  expect(report.textContent).toContain('KA02CD5678');
+  expect(container.textContent).toContain(`Total ${year}: Rs 500`);
+
+  await act(async () => root.unmount());
+  container.remove();
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});

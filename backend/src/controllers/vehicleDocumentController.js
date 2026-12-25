@@ -57,7 +57,9 @@ async function listVehicleDocuments(req, res) {
   if (req.user.role === ROLES.CUSTOMER_ADMIN) {
     filter.customer = req.user.customer;
   }
-  if (req.query.vehicleId) {
+  if (req.query.scope === 'company') {
+    filter.isCompanyDocument = true;
+  } else if (req.query.vehicleId) {
     const { vehicle, error } = await getAuthorizedVehicle(req.user, req.query.vehicleId);
     if (error) return res.status(error.status).json({ error: error.message });
     filter.vehicle = vehicle._id;
@@ -94,12 +96,23 @@ async function createVehicleDocument(req, res) {
   const contentType = detectContentType(req.file.buffer);
   if (!contentType) return res.status(400).json({ error: 'Upload a valid PDF, JPG, or PNG file' });
 
-  const { vehicle, error } = await getAuthorizedVehicle(req.user, vehicleId, { full: true });
-  if (error) return res.status(error.status).json({ error: error.message });
+  const isCompanyDocument = req.body.scope === 'company';
+  let customerId;
+  let vehicle = null;
+  if (isCompanyDocument) {
+    if (!req.user.customer) return res.status(400).json({ error: 'Company documents need a customer account' });
+    customerId = req.user.customer;
+  } else {
+    const result = await getAuthorizedVehicle(req.user, vehicleId, { full: true });
+    if (result.error) return res.status(result.error.status).json({ error: result.error.message });
+    vehicle = result.vehicle;
+    customerId = vehicle.customer;
+  }
 
   const document = await VehicleDocument.create({
-    customer: vehicle.customer,
-    vehicle: vehicle._id,
+    customer: customerId,
+    isCompanyDocument,
+    vehicle: vehicle?._id || null,
     documentType,
     documentLabel,
     expiryDate: expiry,
@@ -110,14 +123,14 @@ async function createVehicleDocument(req, res) {
   });
 
   let documentReminders = null;
-  if (reminderKey && expiry) {
+  if (vehicle && reminderKey && expiry) {
     const before = captureVehicleSnapshot(vehicle, ['documentReminders']);
     vehicle.set(`documentReminders.${reminderKey}.expiryDate`, expiry);
     await saveVehicleWithHistory(vehicle, before, req.user.id, 'document_reminders');
     documentReminders = vehicle.documentReminders?.toObject ? vehicle.documentReminders.toObject() : vehicle.documentReminders;
   }
 
-  res.status(201).json({ document: publicDocument(document), vehicleId: String(vehicle._id), documentReminders });
+  res.status(201).json({ document: publicDocument(document), vehicleId: vehicle ? String(vehicle._id) : null, documentReminders });
 }
 
 async function downloadVehicleDocument(req, res) {

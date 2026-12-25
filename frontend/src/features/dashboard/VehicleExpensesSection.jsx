@@ -7,6 +7,7 @@ function formatRs(value) {
 }
 
 const ALL_MONTHS = 'all';
+const ALL_VEHICLES = 'all';
 const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 
 // The report is shown on screen and is also the only part printed by Download PDF.
@@ -59,6 +60,7 @@ export default function VehicleExpensesSection({
   const [selectedYear, setSelectedYear] = useState(String(currentYear));
   const yearOptions = Array.from({ length: 11 }, (_, index) => String(currentYear - 5 + index));
   const [selectedMonth, setSelectedMonth] = useState(ALL_MONTHS);
+  const [selectedVehicle, setSelectedVehicle] = useState(ALL_VEHICLES);
 
   const periodLabel = selectedMonth === ALL_MONTHS
     ? selectedYear
@@ -79,13 +81,18 @@ export default function VehicleExpensesSection({
     downloadSectionReportCsv('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel}`);
   }
 
-  // The report lists every vehicle, not only the selected one.
-  const printSections = vehicles.map((entry) => ({
-    vehicle: entry,
-    driverName: driverNameFor(entry),
-    summary: summarizeExpenses(expenses, String(entry._id), selectedYear, selectedMonth),
-  }));
+  // The report lists every vehicle, or only the one picked in the Vehicle filter.
+  const printSections = vehicles
+    .filter((entry) => selectedVehicle === ALL_VEHICLES || String(entry._id) === selectedVehicle)
+    .map((entry) => ({
+      vehicle: entry,
+      driverName: driverNameFor(entry),
+      summary: summarizeExpenses(expenses, String(entry._id), selectedYear, selectedMonth),
+    }));
   const grandTotal = printSections.reduce((sum, section) => sum + section.summary.total, 0);
+  const vehicleLabel = selectedVehicle === ALL_VEHICLES
+    ? 'All vehicles'
+    : vehicles.find((entry) => String(entry._id) === selectedVehicle)?.vehicleNumber || 'Vehicle';
 
   return (
     <div className={`${hideHeading ? '' : 'card'} customer-admin-vehicle-expenses`} style={hideHeading ? undefined : { marginTop: 24 }}>
@@ -98,6 +105,19 @@ export default function VehicleExpensesSection({
           onSubmit={(event) => event.preventDefault()}
           className="section-period-form vehicle-expense-period-form"
         >
+          <div className="section-period-field section-period-vehicle">
+            <label htmlFor="vehicle-expense-vehicle">Vehicle</label>
+            <select
+              id="vehicle-expense-vehicle"
+              value={selectedVehicle}
+              onChange={(event) => setSelectedVehicle(event.target.value)}
+            >
+              <option value={ALL_VEHICLES}>All vehicles</option>
+              {vehicles.map((entry) => (
+                <option key={String(entry._id)} value={String(entry._id)}>{entry.vehicleNumber}</option>
+              ))}
+            </select>
+          </div>
           <div className="section-period-field section-period-year">
             <label htmlFor="vehicle-expense-year">Year</label>
             <select
@@ -173,7 +193,7 @@ export default function VehicleExpensesSection({
               )}
             </section>
           ))}
-          <p style={{ fontWeight: 700 }}>All vehicles - {periodLabel}: {formatRs(grandTotal)}</p>
+          <p style={{ fontWeight: 700 }}>{vehicleLabel} - {periodLabel}: {formatRs(grandTotal)}</p>
         </div>
       )}
     </div>
