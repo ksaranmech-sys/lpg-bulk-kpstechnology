@@ -8,6 +8,7 @@ export default function SearchableVehicleSelect({
   getOptionLabel = (vehicle) => vehicle.vehicleNumber || '',
   placeholder = 'Select vehicle',
   allOptionLabel,
+  listMaxHeight = 220,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -130,7 +131,7 @@ export default function SearchableVehicleSelect({
             left: 0,
             right: 0,
             zIndex: 20,
-            maxHeight: 220,
+            maxHeight: listMaxHeight,
             overflowY: 'auto',
             margin: '4px 0 0',
             padding: 4,

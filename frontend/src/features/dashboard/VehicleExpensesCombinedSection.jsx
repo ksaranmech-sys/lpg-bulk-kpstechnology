@@ -81,6 +81,7 @@ export default function VehicleExpensesCombinedSection({
               vehicles={vehicles}
               value={selectedVehicleId}
               onChange={setSelectedVehicleId}
+              listMaxHeight="none"
             />
           </div>
           {selectedVehicleId && (
