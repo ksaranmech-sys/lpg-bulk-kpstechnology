@@ -1835,7 +1835,7 @@ tbody tr:hover { background: #f7fbfa; }
   align-items: start;
   margin-bottom: 18px;
   background: #fff;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .customer-admin-tab-list {
