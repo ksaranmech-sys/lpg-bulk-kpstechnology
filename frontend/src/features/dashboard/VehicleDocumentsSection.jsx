@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
+import VehicleDocumentGroup from './VehicleDocumentGroup';
 
 const MANUAL_ENTRY = 'manual';
 const COMPANY_SCOPE = 'company';
@@ -16,20 +17,27 @@ function findDocumentType(documentTypes, name) {
   return documentTypes.find((type) => type.label.toLowerCase() === normalized);
 }
 
-function formatExpiry(value) {
-  if (!value) return '';
-  return new Date(value).toLocaleDateString('en-IN', { timeZone: 'UTC' });
-}
-
 const emptyForm = { vehicleId: '', documentName: '', expiryDate: '' };
-const emptySearch = { scope: ALL_SCOPES, documentName: '' };
+const emptySearch = { scope: ALL_SCOPES };
 
 function documentMatchesSearch(document, search) {
   if (search.scope === COMPANY_SCOPE && !document.isCompanyDocument) return false;
   if (search.scope !== ALL_SCOPES && search.scope !== COMPANY_SCOPE
     && String(document.vehicle?._id || document.vehicle || '') !== search.scope) return false;
-  const name = search.documentName.trim().toLowerCase();
-  return !name || document.documentLabel.toLowerCase().includes(name);
+  return true;
+}
+
+function groupDocuments(documents) {
+  const groups = new Map();
+  documents.forEach((document) => {
+    const key = document.isCompanyDocument ? COMPANY_SCOPE : String(document.vehicle?._id || document.vehicle || '');
+    if (!groups.has(key)) {
+      const title = document.isCompanyDocument ? 'Company document' : document.vehicle?.vehicleNumber || 'Vehicle';
+      groups.set(key, { key, title, documents: [] });
+    }
+    groups.get(key).documents.push(document);
+  });
+  return [...groups.values()].sort((a, b) => (a.key === COMPANY_SCOPE ? -1 : b.key === COMPANY_SCOPE ? 1 : 0));
 }
 
 export default function VehicleDocumentsSection({ vehicles = [], onRemindersSynced }) {
@@ -37,7 +45,6 @@ export default function VehicleDocumentsSection({ vehicles = [], onRemindersSync
   const [documents, setDocuments] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState(emptySearch);
-  const [appliedSearch, setAppliedSearch] = useState(emptySearch);
   const [file, setFile] = useState(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -47,7 +54,7 @@ export default function VehicleDocumentsSection({ vehicles = [], onRemindersSync
   const [message, setMessage] = useState('');
 
   const selectedVehicleId = form.vehicleId || String(vehicles[0]?._id || '');
-  const visibleDocuments = documents.filter((document) => documentMatchesSearch(document, appliedSearch));
+  const visibleDocuments = documents.filter((document) => documentMatchesSearch(document, search));
 
   async function loadDocuments() {
     const response = await api.listVehicleDocuments();
@@ -227,56 +234,24 @@ export default function VehicleDocumentsSection({ vehicles = [], onRemindersSync
       {message && <p role="status" style={{ color: '#166534' }}>{message}</p>}
 
       {!loading && documents.length > 0 && (
-        <form
-          className="vehicle-document-form"
-          style={{ marginTop: 16 }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            setAppliedSearch({ ...search });
-          }}
-        >
-          <div className="vehicle-document-row">
-            <div className="field">
-              <label htmlFor="vehicle-document-search-scope">Vehicle &amp; Company document</label>
-              <select
-                id="vehicle-document-search-scope"
-                value={search.scope}
-                onChange={(event) => setSearch((current) => ({ ...current, scope: event.target.value }))}
-              >
-                <option value={ALL_SCOPES}>All</option>
-                <option value={COMPANY_SCOPE}>Company document</option>
-                {vehicles.map((vehicle) => (
-                  <option key={vehicle._id} value={String(vehicle._id)}>
-                    {vehicle.vehicleNumber}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="vehicle-document-search-name">Document name</label>
-              <input
-                id="vehicle-document-search-name"
-                type="text"
-                placeholder="Search document name"
-                autoComplete="off"
-                value={search.documentName}
-                onChange={(event) => setSearch((current) => ({ ...current, documentName: event.target.value }))}
-              />
-            </div>
-            <div className="vehicle-document-submit">
-              <button type="submit">Search</button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch(emptySearch);
-                  setAppliedSearch(emptySearch);
-                }}
-              >
-                Reset
-              </button>
-            </div>
+        <div className="vehicle-document-form" style={{ marginTop: 16 }}>
+          <div className="field">
+            <label htmlFor="vehicle-document-search-scope">Vehicle &amp; Company document</label>
+            <select
+              id="vehicle-document-search-scope"
+              value={search.scope}
+              onChange={(event) => setSearch({ scope: event.target.value })}
+            >
+              <option value={ALL_SCOPES}>All</option>
+              <option value={COMPANY_SCOPE}>Company document</option>
+              {vehicles.map((vehicle) => (
+                <option key={vehicle._id} value={String(vehicle._id)}>
+                  {vehicle.vehicleNumber}
+                </option>
+              ))}
+            </select>
           </div>
-        </form>
+        </div>
       )}
 
       {loading ? (
@@ -286,27 +261,18 @@ export default function VehicleDocumentsSection({ vehicles = [], onRemindersSync
       ) : visibleDocuments.length === 0 ? (
         <p style={{ color: '#666' }}>No documents match this search.</p>
       ) : (
-        <ul className="vehicle-document-list" style={{ listStyle: 'none', padding: 0, margin: '16px 0 0' }}>
-          {visibleDocuments.map((document) => (
-            <li
-              key={document._id}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0' }}
-            >
-              <span>
-                <strong>{document.isCompanyDocument ? 'Company document' : document.vehicle?.vehicleNumber || 'Vehicle'}</strong> — {document.documentLabel}
-                {' '}({document.expiryDate ? `expires ${formatExpiry(document.expiryDate)}` : 'no expiry date'})
-              </span>
-              <span style={{ display: 'flex', gap: 8 }}>
-                <button type="button" onClick={() => downloadDocument(document)} disabled={busyId === document._id}>
-                  Download
-                </button>
-                <button type="button" onClick={() => deleteDocument(document)} disabled={busyId === document._id}>
-                  Delete
-                </button>
-              </span>
-            </li>
+        <div style={{ marginTop: 16 }}>
+          {groupDocuments(visibleDocuments).map((group) => (
+            <VehicleDocumentGroup
+              key={group.key}
+              title={group.title}
+              documents={group.documents}
+              busyId={busyId}
+              onDownload={downloadDocument}
+              onDelete={deleteDocument}
+            />
           ))}
-        </ul>
+        </div>
       )}
     </DashboardDisclosure>
   );

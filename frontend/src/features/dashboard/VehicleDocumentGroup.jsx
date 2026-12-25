@@ -1,0 +1,39 @@
+import React from 'react';
+
+function formatExpiry(value) {
+  return new Date(value).toLocaleDateString('en-IN', { timeZone: 'UTC' });
+}
+
+export default function VehicleDocumentGroup({ title, documents, busyId, onDownload, onDelete }) {
+  return (
+    <section
+      className="vehicle-document-group"
+      style={{ border: '1px solid #d0d7de', borderRadius: 8, background: '#fff', padding: '12px 16px', marginBottom: 16 }}
+    >
+      <h4 style={{ margin: '0 0 8px', paddingBottom: 8, borderBottom: '2px solid #1f2937', fontSize: 16 }}>{title}</h4>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {documents.map((document) => (
+          <li
+            key={document._id}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid #eee' }}
+          >
+            <span>
+              <strong style={{ display: 'block' }}>{document.documentLabel}</strong>
+              {document.expiryDate && (
+                <span style={{ color: '#666', fontSize: 13 }}>expires {formatExpiry(document.expiryDate)}</span>
+              )}
+            </span>
+            <span style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => onDownload(document)} disabled={busyId === document._id}>
+                Download
+              </button>
+              <button type="button" onClick={() => onDelete(document)} disabled={busyId === document._id}>
+                Delete
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
