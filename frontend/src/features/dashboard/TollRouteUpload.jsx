@@ -104,19 +104,19 @@ export default function TollRouteUpload({ customerId }) {
   return (
     <div className={`verification-card${files.length ? ' verification-card--success' : ''}`}>
       <form onSubmit={uploadFile}>
-        <label htmlFor="toll-route-upload" className="verification-card-title">Toll route</label>
-        <input
-          key={fileInputKey}
-          id="toll-route-upload"
-          type="file"
-          className="verification-file-input"
-          accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          onChange={(event) => {
-            setFile(event.target.files?.[0] || null);
-            resetMessages();
-          }}
-        />
-        <div className="verification-card-actions">
+        <label htmlFor="toll-route-upload">Toll route</label>
+        <div className="toll-upload-row">
+          <input
+            key={fileInputKey}
+            id="toll-route-upload"
+            type="file"
+            className="verification-file-input"
+            accept=".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              resetMessages();
+            }}
+          />
           <button type="submit" className="btn btn-primary" disabled={!file || busy}>
             {busy && file ? 'Uploading...' : 'Upload'}
           </button>
