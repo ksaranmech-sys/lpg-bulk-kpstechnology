@@ -105,14 +105,12 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
     .toEqual([`Saved toll statements — 2026-11`, 'Trip comparison — KA01AB1234']);
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
   expect(api.listTollChargeUploads).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' });
-  expect(container.textContent).toContain('No driver or trip records are changed');
+  expect(container.textContent).not.toContain('No driver or trip records are changed');
   expect(container.querySelector('#toll-charge-file').accept).toContain('.pdf');
   expect(container.querySelector('#toll-charge-file').accept).toContain('.xlsx');
   expect(container.querySelector('#toll-charge-file').accept).toContain('.csv');
   expect(Array.from(container.querySelectorAll('button')).map((button) => button.textContent))
     .toContain('Upload Statement');
-  expect(Array.from(container.querySelectorAll('button')).map((button) => button.textContent))
-    .toContain('Delete Saved File');
   expect(Array.from(container.querySelectorAll('button')).map((button) => button.textContent))
     .toContain('Calculate Toll Charges');
 
@@ -129,7 +127,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
 
   expect(api.createTollChargeUpload).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', month: '2026-11' }, file);
   expect(container.textContent).toContain('Toll statement uploaded and saved.');
-  expect(container.querySelector('#saved-toll-statement').value).toBe('saved-toll-1');
+  expect(container.querySelector('.toll-saved-item').textContent).toContain('tolls.csv');
   expect(container.querySelectorAll('details')).toHaveLength(1);
   expect(container.textContent).not.toContain('₹180.75');
 
@@ -140,7 +138,6 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
   expect(container.textContent).toContain('₹180.75');
   expect(container.textContent).toContain('Mangalore');
   expect(container.textContent).toContain('Mysore');
-  expect(container.textContent).toContain('timestamp');
   const headers = Array.from(container.querySelectorAll('.toll-calculation-table thead th'))
     .map((header) => header.textContent);
   expect(headers).toEqual([
@@ -162,7 +159,7 @@ test('saves toll statements, calculates from saved files, and allows deletion', 
 
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent === 'Delete Saved File')
+      .find((button) => button.textContent === 'Delete')
       .click();
     await Promise.resolve();
   });
@@ -223,8 +220,7 @@ test('calculates toll charges from every saved statement for the selected month'
     await Promise.resolve();
   });
 
-  expect(container.querySelector('#saved-toll-statement').options).toHaveLength(3);
-  expect(container.textContent).toContain('Calculations include all saved statements');
+  expect(container.querySelectorAll('.toll-saved-item')).toHaveLength(2);
   await act(async () => {
     Array.from(container.querySelectorAll('button'))
       .find((button) => button.textContent === 'Calculate Toll Charges')
@@ -386,10 +382,9 @@ test('marks a trip green when its route and toll names match, and red when names
   const red = await renderStatus([{ route, tollNames: ['Athur Toll Plaza', 'Chennai Toll Plaza'] }]);
   const redDot = red.querySelector('.toll-status-red');
   expect(redDot).not.toBeNull();
-  expect(red.querySelector('.toll-tooltip-route').textContent).toBe('Chennai Toll Plaza');
   expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('None');
-  expect(red.querySelector('.toll-tooltip-columns')).not.toBeNull();
-  expect(red.querySelectorAll('.toll-tooltip-column')).toHaveLength(2);
+  expect(red.querySelector('.toll-tooltip-route')).toBeNull();
+  expect(red.querySelector('.toll-tooltip-columns')).toBeNull();
   expect(red.querySelector('.toll-pdf-button')).not.toBeNull();
 
   delete window.IS_REACT_ACT_ENVIRONMENT;

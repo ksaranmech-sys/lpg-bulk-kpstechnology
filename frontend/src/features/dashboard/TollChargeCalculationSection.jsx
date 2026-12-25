@@ -100,11 +100,12 @@ function tollStatusForRow(row, tollRoutes) {
   };
 }
 
+const toolbarButtonStyle = { height: 40, minWidth: 180, padding: '0 16px', boxSizing: 'border-box', whiteSpace: 'nowrap' };
+
 export default function TollChargeCalculationSection({ vehicles, selectedVehicleId, month, sideUpload = null }) {
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
   const [tollRoutes, setTollRoutes] = useState([]);
-  const [selectedUploadId, setSelectedUploadId] = useState('');
   const [documentRecords, setDocumentRecords] = useState(null);
   const [trips, setTrips] = useState([]);
   const [uploadsLoading, setUploadsLoading] = useState(false);
@@ -130,7 +131,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     : String(vehicles[0]?._id || '');
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(vehicleId));
   const customerId = getCustomerId(selectedVehicle);
-  const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
   const calculationStorageKey = getCalculationStorageKey('toll', vehicleId, month);
   const calculationInputSignature = `${vehicleId}:${month}:${uploads.map((upload) => String(upload._id)).join(',')}`;
 
@@ -172,7 +172,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     setFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     setUploads([]);
-    setSelectedUploadId('');
     setDocumentRecords(null);
     setError('');
     setCalculationError('');
@@ -191,7 +190,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         if (!active) return;
         const nextUploads = response.data.uploads || [];
         setUploads(nextUploads);
-        setSelectedUploadId(String(nextUploads[0]?._id || ''));
       })
       .catch((requestError) => {
         if (active) setUploadsError(errorMessage(requestError, 'Failed to load saved toll statements.'));
@@ -260,7 +258,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         throw new Error('The saved toll statement response did not contain its transaction records.');
       }
       setUploads((current) => [upload, ...current.filter((entry) => entry._id !== upload._id)]);
-      setSelectedUploadId(String(upload._id));
       setDocumentRecords(null);
       clearFile();
       setMessage('Toll statement uploaded and saved.');
@@ -370,9 +367,6 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
         localStorage.removeItem(`${calculationStorageKey}:calculated`);
         restoredCalculationInputRef.current = '';
       }
-      if (String(selectedUploadId) === String(upload._id)) {
-        setSelectedUploadId(String(remainingUploads[0]?._id || ''));
-      }
       setMessage('Toll statement deleted.');
     } catch (deleteError) {
       setError(errorMessage(deleteError, 'Failed to delete toll statement.'));
@@ -383,15 +377,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
 
   return (
     <DashboardDisclosure title="Toll Charge Calculation" headingLevel={4} style={{ marginTop: 24 }}>
-      <p>
-        Upload a toll statement to share it across all vehicles for this customer in {month}.
-        Calculations include all saved statements for this month and the previous month. Toll rows are matched by vehicle number;
-        rows without a vehicle number stay assigned to the vehicle selected at upload. No driver or trip records are changed.
-      </p>
       <div className="toll-upload-pair">
-      <form onSubmit={handleUpload} className="verification-card toll-statement-card">
-        <div className="field">
-          <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
+      <div className="verification-card toll-statement-card">
+        <form onSubmit={handleUpload} className="toll-upload-form">
+        <label htmlFor="toll-charge-file">Toll statement (PDF, Excel .xls/.xlsx, or CSV)</label>
+        <div className="toll-upload-row">
           <input
             id="toll-charge-file"
             ref={fileInputRef}
@@ -405,88 +395,76 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
               setMessage('');
             }}
           />
-          <small>
-            Include a Toll Reader Time, transaction date, or Txn Time and an Amount, Debit, or Toll Amount/Charge column.
-            If both Toll Reader Time and Txn Time are present, Toll Reader Time is used; rows need not be chronological.
-            HPCL Fastag statements use Travel date/time and Closing TAG Balance, importing Pool to Tag rows only.
-            Vehicle Number is optional; rows without one stay assigned to the vehicle selected at upload.
-            Timestamps without a timezone are interpreted as IST.
-            PDFs must contain selectable text.
-          </small>
-        </div>
-        {file && (
-          <button type="button" className="btn btn-secondary" onClick={clearFile} disabled={busy}>
-            Remove selected file
+          {file && (
+            <button type="button" className="btn btn-secondary" onClick={clearFile} disabled={busy}>
+              Remove selected file
+            </button>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={!file || busy || !vehicleId || !month}>
+            {busy ? 'Uploading...' : 'Upload Statement'}
           </button>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={!file || busy || !vehicleId || !month}>
-          {busy ? 'Uploading...' : 'Upload Statement'}
-        </button>
-      </form>
-      {sideUpload}
-      </div>
-
-      {error && <p className="error-text" role="alert">{error}</p>}
-      {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
-      {tripError && <p className="error-text" role="alert">{tripError}</p>}
-      {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
-
-      <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
-        Saved toll statements — {month}
-      </h5>
-      {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
-        <p style={{ color: '#666' }}>No saved toll statements for this customer in this month.</p>
-      ) : null}
-      <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <div className="field" style={{ minWidth: 260 }}>
-          <label htmlFor="saved-toll-statement">Select statement to download or delete</label>
-          <select
-            id="saved-toll-statement"
-            value={selectedUploadId}
-            disabled={uploads.length === 0 || uploadsLoading}
-            onChange={(event) => {
-              setSelectedUploadId(event.target.value);
-            }}
-          >
-            <option value="">Select a saved statement</option>
-            {uploads.map((upload) => (
-              <option key={upload._id} value={String(upload._id)}>
-                {upload.originalName}
-              </option>
-            ))}
-          </select>
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => selectedUpload && downloadUpload(selectedUpload)}
-          disabled={!selectedUpload || Boolean(downloadingId) || Boolean(deletingId)}
-        >
-          {downloadingId ? 'Downloading...' : 'Download Saved File'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => selectedUpload && deleteUpload(selectedUpload)}
-          disabled={!selectedUpload || Boolean(deletingId) || Boolean(downloadingId)}
-        >
-          {deletingId ? 'Deleting...' : 'Delete Saved File'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={calculateAndRemember}
-          disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
-        >
-          {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
-        </button>
+        </form>
+
+        {error && <p className="error-text" role="alert">{error}</p>}
+        {uploadsError && <p className="error-text" role="alert">{uploadsError}</p>}
+        {tripError && <p className="error-text" role="alert">{tripError}</p>}
+        {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
+
+      <div className="toll-saved-box">
+        <h5 className="section-title" style={{ margin: 0 }}>
+          Saved toll statements — {month}
+        </h5>
+        {uploadsLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
+          <p style={{ color: '#666', margin: 0 }}>No saved toll statements for this customer in this month.</p>
+        ) : (
+          <ul className="toll-saved-list">
+            {uploads.map((upload) => (
+              <li key={upload._id} className="toll-saved-item">
+                <span className="toll-saved-name">{upload.originalName}</span>
+                <span className="toll-saved-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => downloadUpload(upload)}
+                    disabled={Boolean(downloadingId) || Boolean(deletingId)}
+                  >
+                    {downloadingId === upload._id ? 'Downloading...' : 'Download'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => deleteUpload(upload)}
+                    disabled={Boolean(deletingId) || Boolean(downloadingId)}
+                  >
+                    {deletingId === upload._id ? 'Deleting...' : 'Delete'}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={toolbarButtonStyle}
+            onClick={calculateAndRemember}
+            disabled={uploads.length === 0 || uploadsLoading || tripsLoading || calculating}
+          >
+            {calculating ? 'Calculating...' : 'Calculate Toll Charges'}
+          </button>
+        </div>
+      </div>
+      </div>
+      {sideUpload}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '18px 0 8px' }}>
         <h5 className="section-title" style={{ margin: 0 }}>
           Trip comparison — {selectedVehicle?.vehicleNumber}
         </h5>
         {rows.length > 0 && (
-          <>
+          <div style={{ display: 'flex', gap: 12, marginLeft: 'auto' }}>
           <button
             type="button"
             className="btn"
@@ -509,15 +487,10 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           >
             Download Excel
           </button>
-          </>
+          </div>
         )}
       </div>
       <div className="toll-calculation-results" role="status" aria-live="polite">
-          <small className="verification-comparison-note">
-            Document charges are summed from the previous trip&apos;s Load Turn timestamp (inclusive) up to the
-            current trip&apos;s Load Turn timestamp (exclusive). A vehicle&apos;s first recorded trip starts from its
-            earliest dated toll record.
-          </small>
           {calculationError ? (
             <p className="error-text" role="alert">{calculationError}</p>
           ) : calculating ? (
@@ -569,24 +542,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                                   aria-label={`Toll status: ${status.label}`}
                                 />
                                 <span className="toll-status-tooltip" role="tooltip">
-                                  <strong>Verification mismatch</strong>
-                                  <span className="toll-tooltip-columns">
-                                    <span className="toll-tooltip-column">
-                                      <strong>Route toll names</strong>
-                                      <span className="toll-tooltip-route">
-                                        {(status.routeOnlyNames.length ? status.routeOnlyNames : ['None']).map((name) => (
-                                          <span key={name}>{name}</span>
-                                        ))}
-                                      </span>
-                                    </span>
-                                    <span className="toll-tooltip-column">
-                                      <strong>Statement toll names</strong>
-                                      <span className="toll-tooltip-statement">
-                                        {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
-                                          <span key={name}>{name}</span>
-                                        ))}
-                                      </span>
-                                    </span>
+                                  <strong>Statement toll names</strong>
+                                  <span className="toll-tooltip-statement">
+                                    {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
+                                      <span key={name}>{name}</span>
+                                    ))}
                                   </span>
                                 </span>
                               </span>
@@ -669,19 +629,9 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <td>
                       {status.key === 'red' ? (
                         <>
-                          <div><strong>{status.label}</strong></div>
-                          <div>
-                            Route toll names:{' '}
-                            <span style={{ color: '#2e7d32', fontWeight: 600 }}>
-                              {status.routeOnlyNames.length ? status.routeOnlyNames.join(', ') : 'None'}
-                            </span>
-                          </div>
-                          <div>
-                            Statement toll names:{' '}
-                            <span style={{ color: '#c62828', fontWeight: 600 }}>
-                              {status.statementOnlyNames.length ? status.statementOnlyNames.join(', ') : 'None'}
-                            </span>
-                          </div>
+                          {(status.statementOnlyNames.length ? status.statementOnlyNames : ['None']).map((name) => (
+                            <div key={name} data-excel-line>{name}</div>
+                          ))}
                         </>
                       ) : status.label}
                     </td>

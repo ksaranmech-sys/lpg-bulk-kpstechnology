@@ -1,5 +1,5 @@
 import React from 'react';
-import * as XLSX from '@e965/xlsx';
+import * as XLSX from 'xlsx-js-style';
 import { formatMonthLabel } from '@kps/shared';
 
 export const ALL_PERIODS = 'all';
@@ -117,7 +117,8 @@ function headingBefore(table) {
 
 // Editable inputs and other on-screen-only nodes (class "no-print") are not part of the printed table.
 // Text from sibling text nodes stays joined ("unloading" + "s"); text from different elements gets a space
-// so label and value blocks do not run together.
+// so label and value blocks do not run together. Blocks marked data-excel-line are separated by a line break,
+// so a list such as toll names reads as one item per line.
 function cellText(cell) {
   const clone = cell.cloneNode(true);
   clone.querySelectorAll('.no-print').forEach((node) => node.remove());
@@ -127,7 +128,12 @@ function cellText(cell) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const piece = node.textContent.replace(/\s+/g, ' ');
     if (!piece.trim()) continue;
-    if (previous && (previous.parentNode !== node.parentNode || (/[A-Za-z]$/.test(text) && /^\d/.test(piece)))) text += ' ';
+    if (previous && previous.parentNode !== node.parentNode) {
+      const sameLine = previous.parentElement?.closest('[data-excel-line]') === node.parentElement?.closest('[data-excel-line]');
+      text += sameLine ? ' ' : '\n';
+    } else if (previous && /[A-Za-z]$/.test(text) && /^\d/.test(piece)) {
+      text += ' ';
+    }
     text += piece;
     previous = node;
   }
@@ -147,11 +153,12 @@ function sectionHeadings(table) {
   return headings;
 }
 
-// Rows of the report in reading order: title, then each table with its headings and a blank separator row.
-export function reportToRows(report) {
-  const lines = [];
+// Rows of the report in reading order, each tagged with its role (title, heading, header, body, blank)
+// so the Excel export can style them like the printed page.
+function reportEntries(report) {
+  const entries = [];
   const title = report.querySelector('.kps-section-report-title')?.textContent.replace(/\s+/g, ' ').trim();
-  if (title) lines.push([title]);
+  if (title) entries.push({ kind: 'title', cells: [title] });
   let shownHeadings = [];
   report.querySelectorAll('table').forEach((table) => {
     const headings = sectionHeadings(table);
@@ -160,15 +167,20 @@ export function reportToRows(report) {
     // Only write the heading levels that changed since the previous table, so nested groups are not repeated.
     let shared = 0;
     while (shared < headings.length && shared < shownHeadings.length && headings[shared] === shownHeadings[shared]) shared += 1;
-    headings.slice(shared).forEach((heading) => lines.push([heading]));
+    headings.slice(shared).forEach((heading) => entries.push({ kind: 'heading', cells: [heading] }));
     shownHeadings = headings;
     table.querySelectorAll('tr').forEach((row) => {
       const cells = Array.from(row.querySelectorAll('th, td')).map(cellText);
-      if (cells.length) lines.push(cells);
+      if (cells.length) entries.push({ kind: row.querySelector('th') ? 'header' : 'body', cells });
     });
-    lines.push([]);
+    entries.push({ kind: 'blank', cells: [] });
   });
-  return lines;
+  return entries;
+}
+
+// Rows of the report in reading order: title, then each table with its headings and a blank separator row.
+export function reportToRows(report) {
+  return reportEntries(report).map((entry) => entry.cells);
 }
 
 // Excel sheet names are limited to 31 characters and cannot contain these characters.
@@ -176,14 +188,53 @@ function sheetNameFor(title) {
   return (title.replace(/[\\/?*[\]:]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Report').slice(0, 31);
 }
 
+const THIN_BORDER = {
+  top: { style: 'thin', color: { rgb: '999999' } },
+  bottom: { style: 'thin', color: { rgb: '999999' } },
+  left: { style: 'thin', color: { rgb: '999999' } },
+  right: { style: 'thin', color: { rgb: '999999' } },
+};
+const CELL_STYLES = {
+  title: { font: { bold: true, sz: 14 } },
+  heading: { font: { bold: true, sz: 12 } },
+  header: {
+    font: { bold: true },
+    fill: { patternType: 'solid', fgColor: { rgb: 'E8EEF0' } },
+    border: THIN_BORDER,
+    alignment: { wrapText: true, vertical: 'top' },
+  },
+  body: {
+    border: THIN_BORDER,
+    alignment: { wrapText: true, vertical: 'top' },
+  },
+};
+
+// Sets column widths from the longest text in each column, and applies the table styling used by the PDF.
+function styledSheet(entries, rows) {
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  const widths = [];
+  entries.forEach((entry, rowIndex) => {
+    entry.cells.forEach((text, columnIndex) => {
+      const style = CELL_STYLES[entry.kind];
+      const cell = sheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+      if (cell && style) cell.s = style;
+      const longest = String(text).split('\n').reduce((max, line) => Math.max(max, line.length), 0);
+      widths[columnIndex] = Math.max(widths[columnIndex] || 8, Math.min(longest + 2, 60));
+    });
+  });
+  sheet['!cols'] = widths.map((wch) => ({ wch }));
+  return sheet;
+}
+
 // Saves every table under the given element as one Excel workbook named after the title.
 export function downloadElementExcel(element, title) {
   if (!element) return;
-  const rows = reportToRows(element).map((row) => row.map(excelCell));
-  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  const entries = reportEntries(element);
+  const sheet = styledSheet(entries, entries.map((entry) => entry.cells.map(excelCell)));
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, sheetNameFor(title));
-  const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array', cellStyles: true });
+
   const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

@@ -527,6 +527,16 @@ tbody tr:hover { background: #f7fbfa; }
   align-items: stretch;
 }
 .toll-upload-pair > * { min-width: 0; margin: 0; }
+.toll-upload-form { display: flex; flex-direction: column; gap: 8px; }
+.toll-upload-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toll-upload-row input[type="file"] { flex: 1 1 220px; min-width: 0; height: 40px; box-sizing: border-box; }
+.toll-upload-row .btn { height: 40px; min-width: 160px; box-sizing: border-box; white-space: nowrap; }
+.toll-saved-box { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid #e3ecee; }
+.toll-saved-list { list-style: none; margin: 0; padding: 0; }
+.toll-saved-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e3ecee; }
+.toll-saved-item:last-child { border-bottom: none; }
+.toll-saved-name { min-width: 0; overflow-wrap: anywhere; }
+.toll-saved-actions { display: flex; gap: 8px; flex-shrink: 0; }
 @media (max-width: 900px) {
   .toll-upload-pair { grid-template-columns: minmax(0, 1fr); }
 }
@@ -573,11 +583,13 @@ tbody tr:hover { background: #f7fbfa; }
 .toll-status-tooltip strong { display: block; margin-bottom: 4px; }
 .toll-status-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 .toll-pdf-button {
+  min-width: 64px;
   border: 1px solid #9fb6c2;
   border-radius: 4px;
   background: #fff;
@@ -594,42 +606,26 @@ tbody tr:hover { background: #f7fbfa; }
   background: #edf7f9;
   border-color: #126b7a;
 }
-.toll-tooltip-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(180px, 1fr));
-  gap: 14px;
-  min-width: 420px;
-}
-.toll-tooltip-column {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.toll-tooltip-column > strong {
-  margin-bottom: 2px;
-  white-space: nowrap;
-}
-.toll-tooltip-route,
 .toll-tooltip-statement {
   display: flex;
   flex-direction: column;
   gap: 2px;
   white-space: normal;
+  color: #c62828;
+  font-weight: 600;
 }
-.toll-tooltip-route { color: #2e7d32; font-weight: 600; }
-.toll-tooltip-statement { color: #c62828; font-weight: 600; }
 .toll-calculation-table th:nth-child(1),
-.toll-calculation-table td:nth-child(1) { width: 6%; }
+.toll-calculation-table td:nth-child(1) { width: 5%; }
 .toll-calculation-table th:nth-child(2),
-.toll-calculation-table td:nth-child(2) { width: 36%; }
+.toll-calculation-table td:nth-child(2) { width: 32%; }
 .toll-calculation-table th:nth-child(3),
-.toll-calculation-table td:nth-child(3) { width: 14%; }
+.toll-calculation-table td:nth-child(3) { width: 13%; }
 .toll-calculation-table th:nth-child(4),
-.toll-calculation-table td:nth-child(4) { width: 20%; }
+.toll-calculation-table td:nth-child(4) { width: 19%; }
 .toll-calculation-table th:nth-child(5),
-.toll-calculation-table td:nth-child(5) { width: 16%; }
+.toll-calculation-table td:nth-child(5) { width: 14%; }
 .toll-calculation-table th:nth-child(6),
-.toll-calculation-table td:nth-child(6) { width: 8%; text-align: center; }
+.toll-calculation-table td:nth-child(6) { width: 17%; text-align: center; }
 .toll-route-part { white-space: nowrap; }
 .toll-route-arrow { color: var(--muted); }
 .toll-calculation-table { font-size: 20px; }
