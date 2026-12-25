@@ -17,7 +17,7 @@ const {
   buildTollChargesByTripId,
 } = require('../utils/monthlyIncomeTolls');
 const { buildMonthlyIncomePdf } = require('../utils/monthlyIncomePdf');
-const { buildMonthlyIncomeCsv } = require('../utils/monthlyIncomeCsv');
+const { buildMonthlyIncomeXlsx } = require('../utils/monthlyIncomeXlsx');
 const { monthlyIncomeFileName } = require('../utils/monthlyIncomeLayout');
 
 // Loads the customer and the month's income report. Returns null when the customer does not exist.
@@ -81,8 +81,8 @@ async function downloadCustomerMonthlyIncomePdf(req, res) {
   res.send(pdf);
 }
 
-// GET /api/v1/customers/:customerId/income/csv?month=YYYY-MM: the same report as the PDF, as CSV.
-async function downloadCustomerMonthlyIncomeCsv(req, res) {
+// GET /api/v1/customers/:customerId/income/xlsx?month=YYYY-MM: the same report as the PDF, as an Excel workbook.
+async function downloadCustomerMonthlyIncomeXlsx(req, res) {
   const { customerId } = req.params;
   const month = req.query.month || defaultIncomeMonth();
   const monthError = validateIncomeMonth(month);
@@ -90,13 +90,13 @@ async function downloadCustomerMonthlyIncomeCsv(req, res) {
 
   const report = await loadCustomerMonthlyIncome(customerId, month);
   if (!report) return res.status(404).json({ error: 'Customer not found' });
-  const csv = Buffer.from(buildMonthlyIncomeCsv(report.income, report.customer), 'utf8');
+  const xlsx = Buffer.from(await buildMonthlyIncomeXlsx(report.income));
   res.set({
-    'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="${monthlyIncomeFileName(month, 'csv')}"`,
-    'Content-Length': csv.length,
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="${monthlyIncomeFileName(month, 'xlsx')}"`,
+    'Content-Length': xlsx.length,
   });
-  res.send(csv);
+  res.send(xlsx);
 }
 
 // PATCH /api/v1/customers/:customerId/income/:tripId
@@ -144,4 +144,4 @@ async function updateCustomerMonthlyIncomeRow(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getCustomerMonthlyIncome, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeCsv, updateCustomerMonthlyIncomeRow };
+module.exports = { getCustomerMonthlyIncome, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeXlsx, updateCustomerMonthlyIncomeRow };

@@ -76,7 +76,7 @@ export const {
   updateDefEntry, deleteDefEntry,
   updateRtoEntry,
   updateOtherExpense, deleteOtherExpense,
-  createCustomer, listCustomers, getCustomer, getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeCsv,
+  createCustomer, listCustomers, getCustomer, getCustomerMonthlyIncome, updateCustomerMonthlyIncomeRow, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeXlsx,
   getDriverMonthlySalary, downloadDriverMonthlySummary, getDriverMonthlySummaryUrl,
   updateCustomer, updateCustomerReminderDays, setCustomerStatus, deleteCustomer,
   addVehicleToCustomer, createVehicleUser, updateVehicleUser, deleteVehicleUser,

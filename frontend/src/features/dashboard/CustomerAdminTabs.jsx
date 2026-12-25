@@ -22,7 +22,7 @@ export default function CustomerAdminTabs({ tabs }) {
               className={`customer-admin-tab${selected ? ' is-active' : ''}`}
               onClick={() => setActiveId(tab.id)}
             >
-              <img className="customer-admin-tab-icon" src={tab.icon} alt="" />
+              <img className="customer-admin-tab-icon" src={tab.icon} alt="" title={tab.label} />
               <span>{tab.label}</span>
             </button>
           );

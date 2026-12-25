@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@kps/shared": "1.0.0",
     "axios": "^1.7.2",
     "qrcode.react": "^4.2.0",

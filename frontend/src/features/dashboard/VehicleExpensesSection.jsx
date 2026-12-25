@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { formatMonthLabel, monthKey } from '@kps/shared';
-import { downloadSectionReportCsv } from './SectionReport';
+import { downloadSectionReportExcel } from './SectionReport';
 
 function formatRs(value) {
   return `Rs ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -92,8 +92,8 @@ export default function VehicleExpensesSection({
     window.print();
   }
 
-  function downloadExpensesCsv() {
-    downloadSectionReportCsv('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel}`);
+  function downloadExpensesExcel() {
+    downloadSectionReportExcel('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel}`);
   }
 
   // The report lists every vehicle, or only the one picked in the Vehicle filter.
@@ -165,8 +165,8 @@ export default function VehicleExpensesSection({
           <button type="button" className="btn" onClick={printExpenses} disabled={loading || vehicles.length === 0}>
             Download PDF
           </button>
-          <button type="button" className="btn" onClick={downloadExpensesCsv} disabled={loading || vehicles.length === 0}>
-            Download CSV
+          <button type="button" className="btn" onClick={downloadExpensesExcel} disabled={loading || vehicles.length === 0}>
+            Download Excel
           </button>
         </form>
       </div>

@@ -6,7 +6,7 @@ import MonthlyTripKmChart from './MonthlyTripKmChart';
 import { buildMonthlyTripKmRows, lastTwelveMonthKeys } from './monthlyTripKm';
 import {
   SectionReport,
-  downloadSectionReportCsv,
+  downloadSectionReportExcel,
   printSectionReport,
 } from './SectionReport';
 import { TripKmReport } from './SectionReports';
@@ -87,8 +87,8 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
   useEffect(() => {
     if (!printTarget) return;
     const frame = window.requestAnimationFrame(() => {
-      if (printTarget.format === 'csv') {
-        downloadSectionReportCsv(REPORT_ID, printTarget.title);
+      if (printTarget.format === 'excel') {
+        downloadSectionReportExcel(REPORT_ID, printTarget.title);
       } else {
         printSectionReport(REPORT_ID, printTarget.title);
       }
@@ -152,8 +152,8 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
       <button type="button" className="btn" onClick={() => downloadTripKm('pdf')} disabled={!scopeKey} style={{ flex: 'none', height: 38, whiteSpace: 'nowrap' }}>
         Download PDF
       </button>
-      <button type="button" className="btn" onClick={() => downloadTripKm('csv')} disabled={!scopeKey} style={{ flex: 'none', height: 38, whiteSpace: 'nowrap' }}>
-        Download CSV
+      <button type="button" className="btn" onClick={() => downloadTripKm('excel')} disabled={!scopeKey} style={{ flex: 'none', height: 38, whiteSpace: 'nowrap' }}>
+        Download Excel
       </button>
     </div>
   );

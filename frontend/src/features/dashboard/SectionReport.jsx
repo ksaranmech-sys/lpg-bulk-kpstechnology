@@ -1,4 +1,5 @@
 import React from 'react';
+import * as XLSX from '@e965/xlsx';
 import { formatMonthLabel } from '@kps/shared';
 
 export const ALL_PERIODS = 'all';
@@ -29,7 +30,7 @@ export function SectionPeriodControls({
   onMonthChange,
   onYearChange,
   onDownload,
-  onDownloadCsv,
+  onDownloadExcel,
   disabled = false,
   yearOptions,
   showMonth = true,
@@ -76,9 +77,9 @@ export function SectionPeriodControls({
       <button type="button" className="btn" onClick={onDownload} disabled={disabled} style={{ flex: 'none' }}>
         Download PDF
       </button>
-      {onDownloadCsv && (
-        <button type="button" className="btn" onClick={onDownloadCsv} disabled={disabled} style={{ flex: 'none' }}>
-          Download CSV
+      {onDownloadExcel && (
+        <button type="button" className="btn" onClick={onDownloadExcel} disabled={disabled} style={{ flex: 'none' }}>
+          Download Excel
         </button>
       )}
     </div>
@@ -96,12 +97,15 @@ export function SectionReport({ id, title, children }) {
   );
 }
 
-function csvCell(value) {
-  const text = String(value ?? '');
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+// Amounts are written as numbers so Excel can sum them; Indian grouping ("1,17,285.38") is accepted.
+// Leading zeros (vehicle or document codes such as "007") stay text.
+const NUMBER_TEXT = /^-?(0|[1-9]\d{0,2}(,\d{2,3})*|[1-9]\d*)(\.\d+)?$/;
+function excelCell(text) {
+  if (NUMBER_TEXT.test(text)) return Number(text.replace(/,/g, ''));
+  return text;
 }
 
-// The nearest heading before a table names it in the CSV, matching the printed PDF layout.
+// The nearest heading before a table names it in the sheet, matching the printed PDF layout.
 function headingBefore(table) {
   let element = table.previousElementSibling;
   while (element) {
@@ -143,7 +147,8 @@ function sectionHeadings(table) {
   return headings;
 }
 
-export function reportToCsv(report) {
+// Rows of the report in reading order: title, then each table with its headings and a blank separator row.
+export function reportToRows(report) {
   const lines = [];
   const title = report.querySelector('.kps-section-report-title')?.textContent.replace(/\s+/g, ' ').trim();
   if (title) lines.push([title]);
@@ -163,25 +168,35 @@ export function reportToCsv(report) {
     });
     lines.push([]);
   });
-  return lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+  return lines;
 }
 
-// Saves every table under the given element as one CSV file named after the title.
-export function downloadElementCsv(element, title) {
+// Excel sheet names are limited to 31 characters and cannot contain these characters.
+function sheetNameFor(title) {
+  return (title.replace(/[\\/?*[\]:]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Report').slice(0, 31);
+}
+
+// Saves every table under the given element as one Excel workbook named after the title.
+export function downloadElementExcel(element, title) {
   if (!element) return;
-  const blob = new Blob([`\uFEFF${reportToCsv(element)}`], { type: 'text/csv;charset=utf-8' });
+  const rows = reportToRows(element).map((row) => row.map(excelCell));
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, sheetNameFor(title));
+  const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'report'}.csv`;
+  link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'report'}.xlsx`;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadSectionReportCsv(reportId, title) {
-  downloadElementCsv(document.getElementById(reportId), title);
+export function downloadSectionReportExcel(reportId, title) {
+  downloadElementExcel(document.getElementById(reportId), title);
 }
 
 export function printSectionReport(reportId, title) {

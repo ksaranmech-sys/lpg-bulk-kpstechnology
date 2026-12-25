@@ -10,7 +10,7 @@ import {
   ALL_PERIODS,
   SectionPeriodControls,
   SectionReport,
-  downloadSectionReportCsv,
+  downloadSectionReportExcel,
   periodLabelFor,
   printSectionReport,
 } from './SectionReport';
@@ -52,8 +52,8 @@ export default function VehicleReminderMaintenanceSection({
   useEffect(() => {
     if (!printTarget) return;
     const frame = window.requestAnimationFrame(() => {
-      if (printTarget.format === 'csv') {
-        downloadSectionReportCsv(printTarget.id, printTarget.title);
+      if (printTarget.format === 'excel') {
+        downloadSectionReportExcel(printTarget.id, printTarget.title);
       } else {
         printSectionReport(printTarget.id, printTarget.title);
       }
@@ -216,10 +216,10 @@ export default function VehicleReminderMaintenanceSection({
           <button
             type="button"
             className="btn"
-            onClick={() => downloadMaintenanceAndReminders('csv')}
+            onClick={() => downloadMaintenanceAndReminders('excel')}
             disabled={pdfLoading}
           >
-            Download CSV
+            Download Excel
           </button>
         </>
       )}
@@ -239,7 +239,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('warranty')}
               onMonthChange={setPeriodFor('warranty')}
               onDownload={() => downloadSection('warranty', 'Warranty Details')}
-              onDownloadCsv={() => downloadSection('warranty', 'Warranty Details', 'csv')}
+              onDownloadExcel={() => downloadSection('warranty', 'Warranty Details', 'excel')}
               disabled={controlsDisabled}
             />
           )}
@@ -265,7 +265,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('reminder')}
               onMonthChange={setPeriodFor('reminder')}
               onDownload={() => downloadSection('reminder', 'Reminder / Expiry Dates')}
-              onDownloadCsv={() => downloadSection('reminder', 'Reminder / Expiry Dates', 'csv')}
+              onDownloadExcel={() => downloadSection('reminder', 'Reminder / Expiry Dates', 'excel')}
               disabled={controlsDisabled}
             />
           )}
@@ -293,7 +293,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('maintenance')}
               onMonthChange={setPeriodFor('maintenance')}
               onDownload={() => downloadSection('maintenance', 'Vehicle Maintenance')}
-              onDownloadCsv={() => downloadSection('maintenance', 'Vehicle Maintenance', 'csv')}
+              onDownloadExcel={() => downloadSection('maintenance', 'Vehicle Maintenance', 'excel')}
               disabled={controlsDisabled}
             />
           )}
@@ -315,7 +315,7 @@ export default function VehicleReminderMaintenanceSection({
               selectedMonth={periodFor('tyre')}
               onMonthChange={setPeriodFor('tyre')}
               onDownload={() => downloadSection('tyre', 'Tyre Details')}
-              onDownloadCsv={() => downloadSection('tyre', 'Tyre Details', 'csv')}
+              onDownloadExcel={() => downloadSection('tyre', 'Tyre Details', 'excel')}
               disabled={controlsDisabled}
             />
           )}

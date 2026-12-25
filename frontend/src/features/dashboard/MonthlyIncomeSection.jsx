@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { currentMonth, previousMonth, formatMonthLabel, formatDateLong } from '@kps/shared';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
-import { downloadElementCsv } from './SectionReport';
+import { downloadElementExcel } from './SectionReport';
 
 const money = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : 'NA');
@@ -290,12 +290,12 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
         <button
           type="button"
           className="btn secondary"
-          onClick={(event) => blockEdit.onCsv(blockKey, event)}
+          onClick={(event) => blockEdit.onExcel(blockKey, event)}
           disabled={otherEditing || blockEdit.saving || rows.length === 0}
-          title="Download as CSV (this table only)"
+          title="Download as Excel (this table only)"
           style={buttonStyle}
         >
-          Download CSV
+          Download Excel
         </button>
       </div>
       <div className="income-table-scroll">
@@ -697,9 +697,9 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     window.print();
   }
 
-  function csvBlock(blockKey, event) {
+  function excelBlock(blockKey, event) {
     const table = event.currentTarget.closest('.income-group');
-    downloadElementCsv(table, `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`);
+    downloadElementExcel(table, `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`);
   }
 
   const blockEdit = {
@@ -710,7 +710,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     onCancel: cancelEditing,
     onSave: saveMonthlyIncome,
     onPrint: printBlock,
-    onCsv: csvBlock,
+    onExcel: excelBlock,
   };
 
   const isArchivedMonth = month !== currentMonth() && !recentMonthKeys.includes(month);
@@ -755,15 +755,19 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     }
   }
 
-  // Server-generated CSV with the same headings, rows and totals as the PDF.
-  async function downloadIncomeCsv() {
+  // Server-generated Excel workbook with the same rows as the PDF, one row per unloading.
+  async function downloadIncomeExcel() {
     setCsvBusy(true);
     setError('');
     try {
-      const response = await api.downloadCustomerMonthlyIncomeCsv(customerId, month);
-      saveDownload(response, 'text/csv', `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}.csv`);
+      const response = await api.downloadCustomerMonthlyIncomeXlsx(customerId, month);
+      saveDownload(
+        response,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}.xlsx`,
+      );
     } catch (err) {
-      setError(err?.response?.data?.error || 'Could not create the CSV. Please try again.');
+      setError(err?.response?.data?.error || 'Could not create the Excel file. Please try again.');
     } finally {
       setCsvBusy(false);
     }
@@ -1024,12 +1028,12 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           <button
             type="button"
             className="btn secondary"
-            onClick={downloadIncomeCsv}
+            onClick={downloadIncomeExcel}
             disabled={loading || csvBusy || editing || editingBlock !== null || !income || income.groups.length === 0}
-            title="Download as CSV"
+            title="Download as Excel (.xlsx)"
             style={{ padding: '6px 12px', fontSize: 13 }}
           >
-            {csvBusy ? 'Preparing CSV…' : 'Download CSV'}
+            {csvBusy ? 'Preparing Excel…' : 'Download Excel'}
           </button>
         </div>
       </div>

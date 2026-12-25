@@ -5,7 +5,7 @@ import { formatVerificationDate } from './dieselVerificationData';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getCalculationStorageKey } from './verificationStorage';
 import { getCustomerId } from './verificationFormat';
-import { SectionReport, downloadSectionReportCsv, printSectionReport } from './SectionReport';
+import { SectionReport, downloadSectionReportExcel, printSectionReport } from './SectionReport';
 
 const tollAmountFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -230,8 +230,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   useEffect(() => {
     if (!printRowId) return;
     const title = `Toll Charge Comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`;
-    if (printFormat === 'csv') {
-      downloadSectionReportCsv('toll-charge-comparison-report', title);
+    if (printFormat === 'excel') {
+      downloadSectionReportExcel('toll-charge-comparison-report', title);
     } else {
       printSectionReport('toll-charge-comparison-report', title);
     }
@@ -502,12 +502,12 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             type="button"
             className="btn"
             style={{ flex: 'none' }}
-            onClick={() => downloadSectionReportCsv(
+            onClick={() => downloadSectionReportExcel(
               'toll-charge-comparison-report',
               `Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
             )}
           >
-            Download CSV
+            Download Excel
           </button>
           </>
         )}
@@ -614,13 +614,13 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                               type="button"
                               className="toll-pdf-button"
                               onClick={() => {
-                                setPrintFormat('csv');
+                                setPrintFormat('excel');
                                 setPrintRowId(row.id);
                               }}
-                              aria-label="Download toll comparison CSV"
-                              title="Download toll comparison CSV"
+                              aria-label="Download toll comparison Excel"
+                              title="Download toll comparison Excel"
                             >
-                              CSV ↓
+                              Excel ↓
                             </button>
                           </span>
                         </td>

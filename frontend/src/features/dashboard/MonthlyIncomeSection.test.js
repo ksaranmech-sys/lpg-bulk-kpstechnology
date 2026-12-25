@@ -8,7 +8,7 @@ jest.mock('../../api/api', () => ({
   getCustomerMonthlyIncome: jest.fn(),
   updateCustomerMonthlyIncomeRow: jest.fn(),
   downloadCustomerMonthlyIncomePdf: jest.fn(),
-  downloadCustomerMonthlyIncomeCsv: jest.fn(),
+  downloadCustomerMonthlyIncomeXlsx: jest.fn(),
 }));
 
 const rates = { tds: 0.02, diesel: 0.4, amount: 0.6, shortagePerKg: 5 };
@@ -478,7 +478,7 @@ test('labels the current month as live and offers it before the 11th', async () 
   await unmount();
 });
 
-test('header Download CSV saves the server-generated CSV named for the month', async () => {
+test('header Download Excel saves the server-generated workbook named for the month', async () => {
   const totals = { trips: 1, pricedTrips: 1, tripIncome: 10000, shortage: 0, tds: 200, diesel: 3920, amount: 5880 };
   const state = { state: 'KA', rows: [row({ vehicleNumber: 'KA01AA0001' })], totals };
   api.getCustomerMonthlyIncome.mockResolvedValue(response('2026-09', [{
@@ -489,21 +489,21 @@ test('header Download CSV saves the server-generated CSV named for the month', a
     periods: [{ key: 'month', label: '1 - 30', states: [state], totals }],
     totals,
   }]));
-  api.downloadCustomerMonthlyIncomeCsv.mockResolvedValue({ data: new Blob(['S.No\n1'], { type: 'text/csv' }) });
+  api.downloadCustomerMonthlyIncomeXlsx.mockResolvedValue({ data: new Blob(['xlsx'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) });
   const originalCreateObjectURL = URL.createObjectURL;
   const originalRevokeObjectURL = URL.revokeObjectURL;
   const originalClick = HTMLAnchorElement.prototype.click;
   let downloadName = null;
-  URL.createObjectURL = jest.fn(() => 'blob:csv');
+  URL.createObjectURL = jest.fn(() => 'blob:xlsx');
   URL.revokeObjectURL = jest.fn();
   HTMLAnchorElement.prototype.click = function clickAnchor() { downloadName = this.download; };
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
   await click(buttonByText(container, 'September 2026'));
-  await click(buttonByText(container, 'Download CSV'));
+  await click(buttonByText(container, 'Download Excel'));
 
-  expect(api.downloadCustomerMonthlyIncomeCsv).toHaveBeenCalledWith('c1', '2026-09');
-  expect(downloadName).toBe('Monthly-Income_September-2026.csv');
+  expect(api.downloadCustomerMonthlyIncomeXlsx).toHaveBeenCalledWith('c1', '2026-09');
+  expect(downloadName).toBe('Monthly-Income_September-2026.xlsx');
 
   URL.createObjectURL = originalCreateObjectURL;
   URL.revokeObjectURL = originalRevokeObjectURL;

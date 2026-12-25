@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { formatMonthLabel } from '@kps/shared';
 import MonthlyTripKmSection from './MonthlyTripKmSection';
 import * as api from '../../api/api';
-import { downloadSectionReportCsv, printSectionReport } from './SectionReport';
+import { downloadSectionReportExcel, printSectionReport } from './SectionReport';
 
 jest.mock('../../api/api', () => ({
   listTripsForVehicle: jest.fn(),
@@ -12,7 +12,7 @@ jest.mock('../../api/api', () => ({
 jest.mock('./SectionReport', () => ({
   ...jest.requireActual('./SectionReport'),
   printSectionReport: jest.fn(),
-  downloadSectionReportCsv: jest.fn(),
+  downloadSectionReportExcel: jest.fn(),
 }));
 
 jest.mock('./MonthlyTripKmChart', () => ({ data }) => <div>Chart months {data.length}</div>);
@@ -120,7 +120,7 @@ test('Download PDF loads trips for every vehicle when All vehicles is selected',
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-test('Download CSV is limited to the selected vehicle', async () => {
+test('Download Excel is limited to the selected vehicle', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const frameSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
     callback(0);
@@ -144,13 +144,13 @@ test('Download CSV is limited to the selected vehicle', async () => {
   api.listTripsForVehicle.mockClear();
 
   await act(async () => {
-    buttonByText(container, 'Download CSV').click();
+    buttonByText(container, 'Download Excel').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   expect(api.listTripsForVehicle).toHaveBeenCalledTimes(1);
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
-  expect(downloadSectionReportCsv).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
+  expect(downloadSectionReportExcel).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
 
   frameSpy.mockRestore();
   await act(async () => root.unmount());

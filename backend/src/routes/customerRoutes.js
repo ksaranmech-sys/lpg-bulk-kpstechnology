@@ -30,7 +30,7 @@ router.get('/:customerId/users/:userId/monthly-summary', requireRole(ROLES.SUPER
 router.post('/:customerId/users/:userId/monthly-summary/token', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), ownCustomerOnly, ctrl.createDriverMonthlySummaryToken);
 router.get('/:customerId/income', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.getCustomerMonthlyIncome);
 router.get('/:customerId/income/pdf', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.downloadCustomerMonthlyIncomePdf);
-router.get('/:customerId/income/csv', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.downloadCustomerMonthlyIncomeCsv);
+router.get('/:customerId/income/xlsx', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.downloadCustomerMonthlyIncomeXlsx);
 router.patch('/:customerId/income/:tripId', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.incomeRowUpdate, ownCustomerOnly, ctrl.updateCustomerMonthlyIncomeRow);
 router.patch('/:customerId', requireRole(ROLES.SUPER_ADMIN), rules.updateCustomer, ctrl.updateCustomer);
 router.patch('/:customerId/reminder-days', requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, ctrl.updateCustomerReminderDays);
