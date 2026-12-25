@@ -94,7 +94,7 @@ export default function Dashboard() {
     },
     {
       id: 'monthly-trip-km',
-      label: 'Monthly Trip KM',
+      label: 'Monthly trip KM and Cumulative KM',
       icon: '/dashboard-icons/trip_income.png',
       children: (
         <div className="customer-admin-section" style={{ order: 2 }}>

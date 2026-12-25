@@ -13,7 +13,7 @@ import { TripKmReport } from './SectionReports';
 import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 const REPORT_ID = 'report-trip-km';
-const SECTION_TITLE = 'Monthly Trip KM';
+const SECTION_TITLE = 'Monthly trip KM and Cumulative KM';
 
 // One entry per month for the last 12 months, summing trip KM across the given vehicles.
 function buildMonthlyTotals(rowsByVehicle, monthKeys) {
@@ -127,8 +127,8 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     }
   }
 
-  const vehicleSelect = (id) => (
-    <div className="combined-reminder-vehicle field">
+  const vehicleSelect = (id, wrapperStyle) => (
+    <div className="combined-reminder-vehicle field" style={wrapperStyle}>
       <label htmlFor={id}>Vehicle</label>
       <select
         id={id}
@@ -145,8 +145,18 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     </div>
   );
 
-  // The vehicle select sits where the Year select used to be; the PDF/CSV buttons move below the chart.
-  const headerControls = vehicleSelect('monthly-trip-km-vehicle');
+  // The vehicle select and the PDF/CSV buttons share the header row.
+  const headerControls = (
+    <div style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'nowrap', gap: 12 }}>
+      {vehicleSelect('monthly-trip-km-vehicle', { marginBottom: 0 })}
+      <button type="button" className="btn" onClick={() => downloadTripKm('pdf')} disabled={!scopeKey} style={{ flex: 'none', height: 38, whiteSpace: 'nowrap' }}>
+        Download PDF
+      </button>
+      <button type="button" className="btn" onClick={() => downloadTripKm('csv')} disabled={!scopeKey} style={{ flex: 'none', height: 38, whiteSpace: 'nowrap' }}>
+        Download CSV
+      </button>
+    </div>
+  );
 
   // Month-by-month table for the chosen vehicle, shown under the chart.
   const selectedVehicleRows = combinedVehicleId === 'all'
@@ -164,18 +174,11 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
       >
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="section-detail-header">
-          <h3 className="section-title section-detail-title">{SECTION_TITLE} - {scopeLabel}</h3>
+          <h3 className="section-title section-detail-title">Monthly KM - {scopeLabel}</h3>
           <div className="section-detail-periods">{headerControls}</div>
         </div>
+        <h4 style={{ margin: '12px 0 8px' }}>Monthly KM and Cumulative KM</h4>
         {chartLoading ? <p>Loading trip KM...</p> : <MonthlyTripKmChart data={monthlyTotals} />}
-        <div className="section-detail-periods" style={{ marginTop: 12 }}>
-          <button type="button" className="btn" onClick={() => downloadTripKm('pdf')} disabled={!scopeKey} style={{ flex: 'none' }}>
-            Download PDF
-          </button>
-          <button type="button" className="btn" onClick={() => downloadTripKm('csv')} disabled={!scopeKey} style={{ flex: 'none' }}>
-            Download CSV
-          </button>
-        </div>
         {!chartLoading && selectedVehicleRows.length > 0 && (
           <div style={{ overflowX: 'auto', marginTop: 16 }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -200,9 +203,6 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
             </table>
           </div>
         )}
-        <div className="section-detail-periods" style={{ marginTop: 16 }}>
-          {vehicleSelect('monthly-trip-km-vehicle-bottom')}
-        </div>
       </DashboardDisclosure>
       {/* The report sits outside the disclosure: a collapsed <details> would hide it from the print. */}
       <div>

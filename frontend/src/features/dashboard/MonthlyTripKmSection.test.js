@@ -26,7 +26,7 @@ function buttonByText(container, text) {
   return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
 }
 
-test('selecting a vehicle shows its last-12-months table under the chart and syncs the bottom selector', async () => {
+test('selecting a vehicle shows its last-12-months table under the chart', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const previousMonth = new Date();
   previousMonth.setDate(1);
@@ -51,14 +51,15 @@ test('selecting a vehicle shows its last-12-months table under the chart and syn
     root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
   });
 
-  const bottomSelect = container.querySelector('#monthly-trip-km-vehicle-bottom');
+  const vehicleSelect = container.querySelector('#monthly-trip-km-vehicle');
   await act(async () => {
-    bottomSelect.value = 'vehicle-1';
-    bottomSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    vehicleSelect.value = 'vehicle-1';
+    vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
 
+  expect(container.querySelector('#monthly-trip-km-vehicle-bottom')).toBeNull();
   expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('vehicle-1');
-  expect(container.textContent).toContain('Monthly Trip KM - KA01AB1234');
+  expect(container.textContent).toContain('Monthly KM - KA01AB1234');
   expect(container.querySelector('table')).not.toBeNull();
   expect(container.textContent).toContain('120 km');
   expect(container.textContent).not.toContain(formatMonthLabel(oldMonthKey));
@@ -79,7 +80,7 @@ test('defaults to All vehicles with a monthly chart and no month selector', asyn
 
   expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('all');
   expect(container.querySelector('.section-period-month')).toBeNull();
-  expect(container.textContent).toContain('Monthly Trip KM - All vehicles');
+  expect(container.textContent).toContain('Monthly KM - All vehicles');
   expect(container.textContent).toContain('Chart months 12');
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
@@ -112,7 +113,7 @@ test('Download PDF loads trips for every vehicle when All vehicles is selected',
   expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
-  expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly Trip KM'));
+  expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
 
   frameSpy.mockRestore();
   await act(async () => root.unmount());
@@ -149,7 +150,7 @@ test('Download CSV is limited to the selected vehicle', async () => {
 
   expect(api.listTripsForVehicle).toHaveBeenCalledTimes(1);
   expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
-  expect(downloadSectionReportCsv).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly Trip KM'));
+  expect(downloadSectionReportCsv).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
 
   frameSpy.mockRestore();
   await act(async () => root.unmount());
