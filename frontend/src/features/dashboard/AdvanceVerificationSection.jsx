@@ -380,7 +380,7 @@ export default function AdvanceVerificationSection({
             </div>
           )}
 
-          <div style={{ marginBottom: 16 }}>
+          <div className="verification-card" style={{ minHeight: 'auto' }}>
           <h5 className="section-title" style={{ margin: 0 }}>
             Saved advance statements — {month}
           </h5>
@@ -413,10 +413,7 @@ export default function AdvanceVerificationSection({
               ))}
             </ul>
           )}
-          </div>
-
-          <div className="verification-card">
-          <form onSubmit={handleUpload} className="toll-upload-form">
+          <form onSubmit={handleUpload} className="toll-upload-form" style={{ paddingTop: 16, borderTop: '1px solid #e3ecee' }}>
             <label htmlFor="advance-verification-file">Monthly advance statement (PDF, Excel .xls/.xlsx, or CSV)</label>
             <div className="toll-upload-row">
               <input
