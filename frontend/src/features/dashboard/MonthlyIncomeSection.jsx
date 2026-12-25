@@ -682,10 +682,16 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
     activeNodes.forEach((node) => node.setAttribute('data-print-active', 'true'));
     area.setAttribute('data-printing-block', 'true');
     document.title = `Monthly-Income_${formatMonthLabel(month).replace(/\s+/g, '-')}_${blockKey}`;
+    // Appended last so its landscape @page wins over the portrait rules of other dashboard sections.
+    const landscapeStyle = document.createElement('style');
+    landscapeStyle.setAttribute('data-landscape-print', 'true');
+    landscapeStyle.textContent = '@page { size: A4 landscape; margin: 8mm 9mm; }';
+    document.head.appendChild(landscapeStyle);
     window.addEventListener('afterprint', () => {
       document.title = originalTitle;
       activeNodes.forEach((node) => node.removeAttribute('data-print-active'));
       area.removeAttribute('data-printing-block');
+      landscapeStyle.remove();
     }, { once: true });
     window.print();
   }

@@ -426,6 +426,8 @@ test('per-table Edit and Print affect only that table', async () => {
   window.print = jest.fn(() => {
     printState.block = document.querySelector('.monthly-income-print-area')?.getAttribute('data-printing-block');
     printState.active = document.querySelectorAll('.income-group[data-print-active]').length;
+    printState.landscape = Array.from(document.head.querySelectorAll('style[data-landscape-print]'))
+      .some((style) => style.textContent.includes('A4 landscape'));
   });
 
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
@@ -448,10 +450,12 @@ test('per-table Edit and Print affect only that table', async () => {
   expect(window.print).toHaveBeenCalledTimes(1);
   expect(printState.block).toBeTruthy();
   expect(printState.active).toBe(1);
+  expect(printState.landscape).toBe(true);
   expect(document.querySelectorAll('[data-print-active]').length).toBe(3);
   window.dispatchEvent(new Event('afterprint'));
   expect(document.querySelector('[data-printing-block]')).toBeNull();
   expect(document.querySelector('[data-print-active]')).toBeNull();
+  expect(document.querySelector('[data-landscape-print]')).toBeNull();
 
   window.print = originalPrint;
   await unmount();
