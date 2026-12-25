@@ -177,6 +177,7 @@ export default function VehicleReminderMaintenanceSection({
 
   return (
     <>
+    {tripKmError && <p className="error-text" role="alert">{tripKmError}</p>}
     <DashboardDisclosure
       title="Vehicle Reminders & Maintenance"
       className="card"
