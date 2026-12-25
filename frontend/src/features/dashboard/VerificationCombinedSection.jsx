@@ -199,35 +199,6 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
       {archiveError && <p className="error-text" role="alert">{archiveError}</p>}
       {archiveMessage && <p role="status" style={{ color: '#257044' }}>{archiveMessage}</p>}
 
-      <div className="verification-archive-list" style={{ marginTop: 18 }}>
-        <h4 className="section-title" style={{ margin: '0 0 8px' }}>Archived monthly PDF reports</h4>
-        {archivesLoading ? <p>Loading archived reports...</p> : archives.length === 0 ? (
-          <p style={{ color: '#666' }}>Months with saved verification statements are archived automatically. Save a PDF to archive the selected month now.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-            {archives.map((archive) => (
-              <li
-                key={archive._id}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
-              >
-                <span>
-                  {monthLabel(archive.month)} · {archive.vehicleCount} vehicle{archive.vehicleCount === 1 ? '' : 's'}
-                  {archive.generatedAt ? ` · Saved ${new Date(archive.generatedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => downloadArchive(archive)}
-                  disabled={Boolean(downloadingArchiveId) || savingArchive}
-                >
-                  {downloadingArchiveId === String(archive._id) ? 'Downloading...' : 'Download PDF'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
       <DashboardDisclosure
         title="Diesel Verification & DEF"
         headingLevel={4}
@@ -268,6 +239,35 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         month={month}
         sideUpload={<TollRouteUpload customerId={customerId} />}
       />
+
+      <div className="verification-archive-list" style={{ marginTop: 18 }}>
+        <h4 className="section-title" style={{ margin: '0 0 8px' }}>Archived monthly PDF reports</h4>
+        {archivesLoading ? <p>Loading archived reports...</p> : archives.length === 0 ? (
+          <p style={{ color: '#666' }}>Months with saved verification statements are archived automatically. Save a PDF to archive the selected month now.</p>
+        ) : (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+            {archives.map((archive) => (
+              <li
+                key={archive._id}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+              >
+                <span>
+                  {monthLabel(archive.month)} · {archive.vehicleCount} vehicle{archive.vehicleCount === 1 ? '' : 's'}
+                  {archive.generatedAt ? ` · Saved ${new Date(archive.generatedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => downloadArchive(archive)}
+                  disabled={Boolean(downloadingArchiveId) || savingArchive}
+                >
+                  {downloadingArchiveId === String(archive._id) ? 'Downloading...' : 'Download PDF'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </DashboardDisclosure>
   );
 }
