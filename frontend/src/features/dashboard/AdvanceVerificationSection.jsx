@@ -380,9 +380,10 @@ export default function AdvanceVerificationSection({
             </div>
           )}
 
-          <form onSubmit={handleUpload} style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', margin: '4px 0 20px' }}>
-            <div className="field" style={{ minWidth: 260 }}>
-              <label htmlFor="advance-verification-file">Monthly advance statement (PDF, Excel .xls/.xlsx, or CSV)</label>
+          <div className="verification-card">
+          <form onSubmit={handleUpload} className="toll-upload-form">
+            <label htmlFor="advance-verification-file">Monthly advance statement (PDF, Excel .xls/.xlsx, or CSV)</label>
+            <div className="toll-upload-row">
               <input
                 id="advance-verification-file"
                 ref={fileInputRef}
@@ -391,31 +392,28 @@ export default function AdvanceVerificationSection({
                 required
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
               />
-              <small>
-                Include Date and an Amount, Debit, or Withdrawal column. Match rows by the complete vehicle number or Driver Mobile Number; statements containing only the last four digits are matched to the selected vehicle&apos;s suffix. Rows without either identifier use the selected vehicle.
-                PDFs must contain selectable text.
-              </small>
-            </div>
-            {file && (
-              <button type="button" className="btn btn-secondary" onClick={clearSelectedFile} disabled={saving}>
-                Remove selected file
+              {file && (
+                <button type="button" className="btn btn-secondary" onClick={clearSelectedFile} disabled={saving}>
+                  Remove selected file
+                </button>
+              )}
+              <button type="submit" className="btn btn-primary" disabled={!file || saving}>
+                {saving ? 'Uploading...' : 'Upload Statement'}
               </button>
-            )}
-            <button type="submit" className="btn btn-primary" disabled={!file || saving}>
-              {saving ? 'Uploading...' : 'Upload Statement'}
-            </button>
+            </div>
           </form>
 
           {error && <p className="error-text" role="alert">{error}</p>}
           {message && <p role="status" style={{ color: '#257044' }}>{message}</p>}
 
-          <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
+          <div className="toll-saved-box">
+          <h5 className="section-title" style={{ margin: 0 }}>
             Saved advance statements — {month}
           </h5>
           {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
             <p style={{ color: '#666' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
           ) : null}
-          <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
             <div className="field" style={{ minWidth: 260 }}>
               <label htmlFor="saved-advance-statement">Select saved statement</label>
               <select
@@ -463,15 +461,12 @@ export default function AdvanceVerificationSection({
               Calculate Advance Verification
             </button>
           </div>
-
+          </div>
+          </div>
 
           <h5 className="section-title" style={{ margin: '18px 0 8px' }}>
             Trip comparison — {selectedVehicle?.vehicleNumber}
           </h5>
-          <small className="verification-comparison-note">
-            Advances from all saved statements for this month and the previous month are summed from the previous trip&apos;s Load Turn date through this trip&apos;s Load Turn date.
-            Trip data refreshes automatically every 30 seconds while this page is open.
-          </small>
           {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
             <p style={{ color: '#666' }}>Upload or select an advance statement to calculate this comparison.</p>
           ) : !calculationReady ? (
