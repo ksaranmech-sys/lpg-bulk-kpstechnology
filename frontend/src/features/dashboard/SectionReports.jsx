@@ -209,9 +209,10 @@ export function TyreReport({ vehicles }) {
 }
 
 // tripRowsByVehicle: [{ vehicle, rows }] where rows are buildMonthlyTripKmRows output.
-export function TripKmReport({ tripRowsByVehicle, year, selectedMonth }) {
+// monthKeys: the 'YYYY-MM' months to include, in any order.
+export function TripKmReport({ tripRowsByVehicle, monthKeys }) {
   return tripRowsByVehicle.map(({ vehicle, rows }) => {
-    const filtered = filterTripRowsByPeriod(rows, year, selectedMonth);
+    const filtered = rows.filter((row) => monthKeys.includes(row.monthKey));
     return (
       <section key={String(vehicle._id)} className="kps-section-report-vehicle">
         <VehicleHeading vehicle={vehicle} />

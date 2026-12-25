@@ -1,5 +1,13 @@
 import { tripHistoryMonthKey } from '@kps/shared';
 
+// The 12 'YYYY-MM' keys ending with the current month, oldest first.
+export function lastTwelveMonthKeys(now = new Date()) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (11 - index), 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
 // Returns one row per calendar month from the first trip month through the current month, oldest first.
 // Months without trips are included with zero KM so the running total stays continuous.
 export function buildMonthlyTripKmRows(trips, now = new Date()) {

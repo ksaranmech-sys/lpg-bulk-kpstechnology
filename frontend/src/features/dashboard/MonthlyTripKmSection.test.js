@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { formatMonthLabel } from '@kps/shared';
 import MonthlyTripKmSection from './MonthlyTripKmSection';
 import * as api from '../../api/api';
 import { downloadSectionReportCsv, printSectionReport } from './SectionReport';
@@ -25,11 +26,23 @@ function buttonByText(container, text) {
   return Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
 }
 
-test('selecting a vehicle shows its monthly table under the chart and syncs the bottom selector', async () => {
+test('selecting a vehicle shows its last-12-months table under the chart and syncs the bottom selector', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  const year = new Date().getFullYear();
+  const previousMonth = new Date();
+  previousMonth.setDate(1);
+  previousMonth.setMonth(previousMonth.getMonth() - 1);
+  const previousMonthKey = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, '0')}`;
+  const thirteenMonthsAgo = new Date();
+  thirteenMonthsAgo.setDate(1);
+  thirteenMonthsAgo.setMonth(thirteenMonthsAgo.getMonth() - 13);
+  const oldMonthKey = `${thirteenMonthsAgo.getFullYear()}-${String(thirteenMonthsAgo.getMonth() + 1).padStart(2, '0')}`;
   api.listTripsForVehicle.mockResolvedValue({
-    data: { trips: [{ status: 'closed', turnDate: `${year}-03-10`, driverKm: 120 }] },
+    data: {
+      trips: [
+        { status: 'closed', turnDate: `${previousMonthKey}-10`, driverKm: 120 },
+        { status: 'closed', turnDate: `${oldMonthKey}-10`, driverKm: 999 },
+      ],
+    },
   });
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -48,6 +61,7 @@ test('selecting a vehicle shows its monthly table under the chart and syncs the 
   expect(container.textContent).toContain('Monthly Trip KM - KA01AB1234');
   expect(container.querySelector('table')).not.toBeNull();
   expect(container.textContent).toContain('120 km');
+  expect(container.textContent).not.toContain(formatMonthLabel(oldMonthKey));
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
