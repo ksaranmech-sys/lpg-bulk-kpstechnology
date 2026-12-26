@@ -121,7 +121,8 @@ app.use((err, req, res, next) => {
     });
   }
   // Never leak internal error text (stack traces, DB messages) to clients on unexpected failures.
-  const message = status >= 500 && config.isProduction ? 'Internal server error' : err.message || 'Internal server error';
+  // Errors marked `expose` are safe, intentional messages (e.g. a photo storage failure) and are shown to the user.
+  const message = status >= 500 && config.isProduction && !err.expose ? 'Internal server error' : err.message || 'Internal server error';
   res.status(status).json({ error: message });
 });
 

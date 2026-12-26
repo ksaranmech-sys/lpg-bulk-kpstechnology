@@ -35,3 +35,8 @@ test('production starts with cloudinary storage configured', () => {
   const result = loadConfigInProduction({ STORAGE_DRIVER: 'cloudinary', CLOUDINARY_URL: 'cloudinary://key:secret@cloud' });
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('production accepts cloudinary with stray whitespace or capitals from the host dashboard', () => {
+  const result = loadConfigInProduction({ STORAGE_DRIVER: ' Cloudinary ', CLOUDINARY_URL: 'cloudinary://key:secret@cloud' });
+  assert.equal(result.status, 0, result.stderr);
+});

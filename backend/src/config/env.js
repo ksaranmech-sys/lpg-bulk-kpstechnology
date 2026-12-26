@@ -47,7 +47,8 @@ const config = {
   adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD || '',
   autoSeed: process.env.AUTO_SEED !== 'false',
   storage: {
-    driver: process.env.STORAGE_DRIVER || 'local',
+    // Trim and lowercase so a value pasted into the host dashboard with stray spaces still matches.
+    driver: (process.env.STORAGE_DRIVER || 'local').trim().toLowerCase(),
     uploadDir: process.env.UPLOAD_DIR || 'uploads',
     cloudinaryUrl: process.env.CLOUDINARY_URL || '',
     cloudinaryFolder: process.env.CLOUDINARY_FOLDER || 'kps-fleet',

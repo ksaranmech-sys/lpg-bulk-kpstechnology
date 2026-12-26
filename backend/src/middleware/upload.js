@@ -41,7 +41,9 @@ async function saveToCloudinary(file) {
         // Cap stored size so a 12MP camera photo becomes a small receipt image.
         transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto:eco', fetch_format: 'auto' }],
       },
-      (err, result) => (err ? reject(err) : resolve(result.secure_url))
+      (err, result) => (err
+        ? reject(Object.assign(new Error(`Photo upload to Cloudinary failed: ${err.message || err.http_code || 'unknown error'}`), { status: 502, expose: true }))
+        : resolve(result.secure_url))
     );
     stream.end(file.buffer);
   });
