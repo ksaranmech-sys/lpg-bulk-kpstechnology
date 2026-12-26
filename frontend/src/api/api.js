@@ -49,13 +49,14 @@ export async function compressPhoto(file) {
 
 // Every photo-carrying endpoint compresses the file first.
 const withCompressedPhoto = (fn) => async (tripId, fields, file, ...rest) => fn(tripId, fields, await compressPhoto(file), ...rest);
+const compressPhotos = (files) => Promise.all(Array.from(files || []).map(compressPhoto));
 export const setLoadingDetailsWithPhoto = withCompressedPhoto(client.setLoadingDetailsWithPhoto);
 export const addDieselEntry = withCompressedPhoto(client.addDieselEntry);
 export const addDefEntry = withCompressedPhoto(client.addDefEntry);
 export const addRtoEntry = withCompressedPhoto(client.addRtoEntry);
 export const addOtherExpense = withCompressedPhoto(client.addOtherExpense);
-export const createVehicleExpense = async (data, file) => client.createVehicleExpense(data, await compressPhoto(file));
-export const updateVehicleExpense = async (expenseId, data, file) => client.updateVehicleExpense(expenseId, data, await compressPhoto(file));
+export const createVehicleExpense = async (data, files) => client.createVehicleExpense(data, await compressPhotos(files));
+export const updateVehicleExpense = async (expenseId, data, files) => client.updateVehicleExpense(expenseId, data, await compressPhotos(files));
 
 export const {
   login, logout, getMe, changePassword, setRecoveryContact, forgotPassword, resetPasswordWithToken,

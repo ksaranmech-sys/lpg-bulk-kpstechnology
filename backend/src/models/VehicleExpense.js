@@ -15,7 +15,9 @@ const vehicleExpenseSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     date: { type: Date, required: true },
     note: { type: String, trim: true, maxlength: 500 },
-    // Optional receipt / bill photo (URL from the upload middleware - local disk or Cloudinary).
+    // Optional receipt / bill photos (URLs from the upload middleware - local disk or Cloudinary).
+    // `photo` is the legacy single-photo field, still read for records saved before `photos` existed.
+    photos: [{ url: { type: String } }],
     photo: { url: { type: String } },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },

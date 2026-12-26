@@ -3,7 +3,7 @@ import { VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_
 import * as api from '../../api/api';
 import ComboBoxInput from '../../components/ComboBoxInput';
 
-const EMPTY_FORM = { category: '', tyreMaker: '', tyreModel: '', tyrePosition: '', tyreNumber: '', tyreNumber2: '', amount: '', date: '', note: '', photo: null, removePhoto: false };
+const EMPTY_FORM = { category: '', tyreMaker: '', tyreModel: '', tyrePosition: '', tyreNumber: '', tyreNumber2: '', amount: '', date: '', note: '', photos: [], removePhoto: false };
 const cell = { padding: '8px 12px' };
 
 function formatRs(value) {
@@ -14,9 +14,15 @@ function toInputDate(value) {
   return value ? new Date(value).toISOString().slice(0, 10) : '';
 }
 
+// Receipts saved before multi-photo support only have the single `photo` field.
+function expensePhotoUrls(expense) {
+  if (expense.photos?.length) return expense.photos.map((entry) => entry.url).filter(Boolean);
+  return expense.photo?.url ? [expense.photo.url] : [];
+}
+
 // Strips the client-only photo state from a form before sending it to the API.
 function expensePayload(state) {
-  const { photo, removePhoto, ...fields } = state;
+  const { photos, removePhoto, ...fields } = state;
   return { ...fields, amount: Number(state.amount) };
 }
 
@@ -71,7 +77,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
     setError('');
     setSaving(true);
     try {
-      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: vehicle._id }, form.photo);
+      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: vehicle._id }, form.photos);
       setExpenses((current) => [res.data.expense, ...current]);
       setForm(EMPTY_FORM);
       setShowAddForm(false);
@@ -97,7 +103,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
       amount: expense.amount == null ? '' : String(Math.round(Number(expense.amount))),
       date: toInputDate(expense.date),
       note: expense.note || '',
-      photo: null,
+      photos: [],
       removePhoto: false,
     });
     setError('');
@@ -115,8 +121,8 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
     setEditSaving(true);
     try {
       const payload = expensePayload(editForm);
-      if (editForm.removePhoto && !editForm.photo) payload.removePhoto = true;
-      const res = await api.updateVehicleExpense(editId, payload, editForm.photo);
+      if (editForm.removePhoto && !editForm.photos.length) payload.removePhoto = true;
+      const res = await api.updateVehicleExpense(editId, payload, editForm.photos);
       setExpenses((current) => current.map((expense) => (expense._id === editId ? res.data.expense : expense)));
       cancelEdit();
       setSelected([]);
@@ -154,7 +160,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
     };
   }
 
-  function renderFields(state, setState, existingPhotoUrl, expenseId = '') {
+  function renderFields(state, setState, existingPhotoUrls = [], expenseId = '') {
     return (
       <>
         <div className="grid-2">
@@ -247,19 +253,22 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
           <input
             type="file"
             accept="image/*"
-            onChange={(e) => setState({ ...state, photo: e.target.files?.[0] || null, removePhoto: false })}
+            multiple
+            onChange={(e) => setState({ ...state, photos: Array.from(e.target.files || []), removePhoto: false })}
           />
-          {existingPhotoUrl && !state.photo && (
-            <div style={{ fontSize: 13, marginTop: 6, display: 'flex', gap: 10, alignItems: 'center' }}>
+          {existingPhotoUrls.length > 0 && state.photos.length === 0 && (
+            <div style={{ fontSize: 13, marginTop: 6, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {state.removePhoto ? (
                 <>
-                  <span>Current photo will be removed.</span>
-                  <button type="button" className="salary-archive-link" onClick={() => setState({ ...state, removePhoto: false })}>Keep photo</button>
+                  <span>Current photos will be removed.</span>
+                  <button type="button" className="salary-archive-link" onClick={() => setState({ ...state, removePhoto: false })}>Keep photos</button>
                 </>
               ) : (
                 <>
-                  <a href={existingPhotoUrl} target="_blank" rel="noreferrer">View current photo</a>
-                  <button type="button" className="salary-archive-link" onClick={() => setState({ ...state, removePhoto: true })}>Remove photo</button>
+                  {existingPhotoUrls.map((url, index) => (
+                    <a key={url} href={url} target="_blank" rel="noreferrer">View photo {index + 1}</a>
+                  ))}
+                  <button type="button" className="salary-archive-link" onClick={() => setState({ ...state, removePhoto: true })}>Remove photos</button>
                 </>
               )}
             </div>
@@ -304,7 +313,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
                   {editId === expense._id ? (
                     <td colSpan={7} style={cell}>
                       <form onSubmit={saveEdit}>
-                        {renderFields(editForm, setEditForm, expense.photo?.url, expense._id)}
+                        {renderFields(editForm, setEditForm, expensePhotoUrls(expense), expense._id)}
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button className="btn" disabled={editSaving} type="submit">{editSaving ? 'Saving...' : 'Save'}</button>
                           <button type="button" className="btn secondary" onClick={cancelEdit}>Cancel</button>
@@ -336,7 +345,16 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
                       </td>
                       <td style={{ ...cell, textAlign: 'right' }}>{formatRs(expense.amount)}</td>
                       <td style={cell}>{expense.note || '-'}</td>
-                      <td style={cell}>{expense.photo?.url ? <a href={expense.photo.url} target="_blank" rel="noreferrer">view</a> : '-'}</td>
+                      <td style={cell}>
+                        {expensePhotoUrls(expense).length
+                          ? expensePhotoUrls(expense).map((url, index, urls) => (
+                            <span key={url}>
+                              {index > 0 && ' '}
+                              <a href={url} target="_blank" rel="noreferrer">{urls.length > 1 ? `view ${index + 1}` : 'view'}</a>
+                            </span>
+                          ))
+                          : '-'}
+                      </td>
                     </>
                   )}
                 </tr>

@@ -75,13 +75,16 @@ export function createApiClient({ baseURL, session, onSessionExpired }) {
 }
 
 // Multipart body for photo uploads. `file` is a browser File on web, or { uri, name, type } on
-// React Native - FormData.append accepts both.
+// React Native - FormData.append accepts both. `file` may also be an array to send several files
+// under the same field name.
 function buildFormData(fields, file, fileField = 'photo') {
   const fd = new FormData();
   Object.entries(fields).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') fd.append(key, value);
   });
-  if (file) fd.append(fileField, file);
+  (Array.isArray(file) ? file : [file]).forEach((entry) => {
+    if (entry) fd.append(fileField, entry);
+  });
   return fd;
 }
 
@@ -244,12 +247,12 @@ export function createEndpoints(api) {
 
     // ---- Vehicle expenses ----
     listVehicleExpenses: (params = {}) => api.get('/vehicle-expenses', { params }),
-    // `file` (optional receipt photo) switches the request to multipart; JSON otherwise.
-    createVehicleExpense: (data, file) => (file
-      ? api.post('/vehicle-expenses', buildFormData(data, file), multipart)
+    // `files` (optional receipt photos) switches the request to multipart; JSON otherwise.
+    createVehicleExpense: (data, files) => (files?.length
+      ? api.post('/vehicle-expenses', buildFormData(data, files), multipart)
       : api.post('/vehicle-expenses', data)),
-    updateVehicleExpense: (expenseId, data, file) => (file
-      ? api.patch(`/vehicle-expenses/${expenseId}`, buildFormData(data, file), multipart)
+    updateVehicleExpense: (expenseId, data, files) => (files?.length
+      ? api.patch(`/vehicle-expenses/${expenseId}`, buildFormData(data, files), multipart)
       : api.patch(`/vehicle-expenses/${expenseId}`, data)),
     deleteVehicleExpense: (expenseId) => api.delete(`/vehicle-expenses/${expenseId}`),
 

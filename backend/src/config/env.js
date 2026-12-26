@@ -72,9 +72,10 @@ if (isProduction) {
   if (!config.allowedOrigins.length) {
     console.warn('[config] ALLOWED_ORIGINS is not set - any website can call this API. Set it on your host (e.g. Render).');
   }
-  if (config.storage.driver === 'local') {
-    console.warn('[config] STORAGE_DRIVER=local in production - uploaded photos will be lost on every redeploy. Use "cloudinary".');
+  if (config.storage.driver !== 'cloudinary') {
+    throw new Error('[config] STORAGE_DRIVER must be "cloudinary" in production - local disk photos are lost on every Render redeploy.');
   }
+  if (!config.storage.cloudinaryUrl) throw new Error('[config] CLOUDINARY_URL is required in production when STORAGE_DRIVER=cloudinary.');
 }
 
 module.exports = config;

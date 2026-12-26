@@ -10,7 +10,7 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/he
 // This keeps the local-disk-vs-cloud swap to one file.
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 }, // 10MB - phone camera photos
+  limits: { fileSize: 10 * 1024 * 1024, files: 10 }, // 10MB per phone camera photo
   fileFilter: (req, file, cb) => {
     if (!ALLOWED_MIME.has(file.mimetype)) {
       return cb(Object.assign(new Error('Only JPEG, PNG, WebP or HEIC photos are allowed'), { status: 400 }));

@@ -27,6 +27,11 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Multer's array() gives one entry per receipt file; each is stored and kept as { url }.
+function saveReceiptPhotos(files = []) {
+  return Promise.all(files.map(async (file) => ({ url: await saveUploadedFile(file) })));
+}
+
 async function resolveVehicleForUser(user, vehicleId) {
   const vehicle = await Vehicle.findById(vehicleId).select('_id customer');
   if (!vehicle) return { error: { status: 404, message: 'Vehicle not found' } };
@@ -81,7 +86,7 @@ async function createVehicleExpense(req, res) {
   const { vehicle, error } = await resolveVehicleForUser(user, vehicleId);
   if (error) return res.status(error.status).json({ error: error.message });
 
-  const photo = req.file ? { url: await saveUploadedFile(req.file) } : undefined;
+  const photos = await saveReceiptPhotos(req.files);
   const expense = await VehicleExpense.create({
     customer: vehicle.customer,
     vehicle: vehicle._id,
@@ -94,7 +99,7 @@ async function createVehicleExpense(req, res) {
     amount: parsedAmount,
     date: parsedDate,
     note: note ? String(note).trim() : undefined,
-    photo,
+    photos: photos.length ? photos : undefined,
     createdBy: user.id,
   });
   const populated = await expense.populate(...POPULATE_VEHICLE);
@@ -144,9 +149,11 @@ async function updateVehicleExpense(req, res) {
     expense.date = parsedDate;
   }
   if (note !== undefined) expense.note = note ? String(note).trim() : undefined;
-  if (req.file) {
-    expense.photo = { url: await saveUploadedFile(req.file) };
+  if (req.files?.length) {
+    expense.photos = await saveReceiptPhotos(req.files);
+    expense.photo = undefined;
   } else if (req.body.removePhoto === true || req.body.removePhoto === 'true') {
+    expense.photos = undefined;
     expense.photo = undefined;
   }
 
