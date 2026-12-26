@@ -9,7 +9,8 @@ import {
 } from '../../utils/vehicleDataRefresh';
 import CumulativeTripKmBox from './CumulativeTripKmBox';
 
-const MAX_MILEAGE_DIGITS = 7;
+const MAX_MILEAGE_DIGITS = 8;
+const MAX_TYRE_NUMBER_LENGTH = 12;
 
 function tyreRows(tyres = []) {
   return Array.from({ length: 9 }, (_, index) => {
@@ -18,6 +19,8 @@ function tyreRows(tyres = []) {
       position: index + 1,
       tyreNumber: tyre.tyreNumber || '',
       tyreNumber2: tyre.tyreNumber2 || '',
+      tyreMakeModel: tyre.tyreMakeModel || '',
+      storeName: tyre.storeName || '',
       installedOdometerKm: tyre.installedOdometerKm == null
         ? (tyre.odometerKm == null ? '' : String(tyre.odometerKm))
         : String(tyre.installedOdometerKm),
@@ -164,14 +167,18 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
         <table className="tyre-details-table">
           <colgroup>
             <col className="tyre-position-column" />
+            <col className="tyre-text-column" />
+            <col className="tyre-text-column" />
             <col className="tyre-numbers-column" />
             <col className="tyre-mileage-column" />
             <col className="tyre-mileage-column" />
-            <col className="tyre-mileage-column" />
+            <col className="tyre-expected-column" />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">Tyre Position</th>
+              <th scope="col">Make / Model</th>
+              <th scope="col">Store Name</th>
               <th scope="col">Tyre Numbers (1 &amp; 2)</th>
               <th scope="col">Installed ODO (km)/Starting Cumulative Trip KM</th>
               <th scope="col">Mileage upto now (km)/Trip Mileage upto now</th>
@@ -182,6 +189,26 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
             {tyres.map((tyre) => (
               <tr key={tyre.position}>
                 <th scope="row">{VEHICLE_TYRE_POSITIONS[tyre.position - 1]}</th>
+                <td data-label="Make / Model">
+                  <input
+                    id={`tyre-make-model-${tyre.position}`}
+                    className="tyre-details-input"
+                    aria-label={`Make / Model for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]}`}
+                    value={tyre.tyreMakeModel}
+                    maxLength={100}
+                    onChange={(event) => updateTyre(tyre.position, 'tyreMakeModel', event.target.value)}
+                  />
+                </td>
+                <td data-label="Store Name">
+                  <input
+                    id={`tyre-store-name-${tyre.position}`}
+                    className="tyre-details-input"
+                    aria-label={`Store Name for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]}`}
+                    value={tyre.storeName}
+                    maxLength={100}
+                    onChange={(event) => updateTyre(tyre.position, 'storeName', event.target.value)}
+                  />
+                </td>
                 <td data-label="Tyre Numbers">
                   <div className="tyre-number-fields">
                     <label className="tyre-number-field">
@@ -190,7 +217,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
                         className="tyre-details-input"
                         aria-label={`Tyre Number 1 for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]}`}
                         value={tyre.tyreNumber}
-                        maxLength={50}
+                        maxLength={MAX_TYRE_NUMBER_LENGTH}
                         onChange={(event) => updateTyre(tyre.position, 'tyreNumber', event.target.value)}
                       />
                     </label>
@@ -200,7 +227,7 @@ export default function VehicleTyreDetails({ vehicle, onVehicleUpdated, periodCo
                         className="tyre-details-input"
                         aria-label={`Tyre Number 2 for ${VEHICLE_TYRE_POSITIONS[tyre.position - 1]}`}
                         value={tyre.tyreNumber2}
-                        maxLength={50}
+                        maxLength={MAX_TYRE_NUMBER_LENGTH}
                         onChange={(event) => updateTyre(tyre.position, 'tyreNumber2', event.target.value)}
                       />
                     </label>

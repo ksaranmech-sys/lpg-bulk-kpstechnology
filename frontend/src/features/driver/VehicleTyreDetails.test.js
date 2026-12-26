@@ -54,7 +54,7 @@ test('renders tyre details as a bordered table with labeled inputs for each posi
 
   const table = container.querySelector('.tyre-details-table');
   expect(table).not.toBeNull();
-  expect(table.querySelectorAll('thead th')).toHaveLength(5);
+  expect(table.querySelectorAll('thead th')).toHaveLength(7);
   expect(table.querySelector('thead').textContent).toContain('Installed ODO (km)/Starting Cumulative Trip KM');
   expect(table.querySelector('thead').textContent).toContain('Mileage upto now (km)/Trip Mileage upto now');
   expect(table.querySelector('thead').textContent).not.toContain('Installed Odometer');
@@ -78,10 +78,10 @@ test('renders tyre details as a bordered table with labeled inputs for each posi
     'Expected Mileage for Front Tyre (km)',
   ].forEach((label) => {
     const input = container.querySelector(`[aria-label="${label}"]`);
-    expect(input.maxLength).toBe(7);
+    expect(input.maxLength).toBe(8);
     expect(input.inputMode).toBe('numeric');
   });
-  expect(container.querySelectorAll('.tyre-details-input')).toHaveLength(63);
+  expect(container.querySelectorAll('.tyre-details-input')).toHaveLength(81);
 
   const startingTripInput = container.querySelector('[aria-label="Starting Cumulative Trip KM for Front Tyre"]');
   const tripMileageInput = container.querySelector('[aria-label="Trip Mileage upto now for Front Tyre (km)"]');

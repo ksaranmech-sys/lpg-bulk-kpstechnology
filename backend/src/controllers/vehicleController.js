@@ -207,6 +207,8 @@ async function updateVehicleTyres(req, res) {
       position: Number(tyre.position),
       tyreNumber: String(tyre.tyreNumber || '').trim(),
       tyreNumber2: String(tyre.tyreNumber2 || '').trim(),
+      tyreMakeModel: String(tyre.tyreMakeModel || '').trim(),
+      storeName: String(tyre.storeName || '').trim(),
       installedOdometerKm: tyre.installedOdometerKm == null || tyre.installedOdometerKm === ''
         ? null
         : Number(tyre.installedOdometerKm),

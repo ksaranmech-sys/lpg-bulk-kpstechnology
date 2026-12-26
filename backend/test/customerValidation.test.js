@@ -234,7 +234,16 @@ test('vehicle tyre updates require exactly nine valid positions', async () => {
     tyre.position === 7 ? { ...tyre, manualMileageKm: -1 } : tyre
   )) }))?.field, 'tyres');
   assert.equal((await run(rules.updateVehicleTyres, { tyres: tyres.map((tyre) => (
-    tyre.position === 7 ? { ...tyre, tyreNumber2: 'x'.repeat(51) } : tyre
+    tyre.position === 7 ? { ...tyre, tyreNumber2: 'x'.repeat(13) } : tyre
+  )) }))?.field, 'tyres');
+  assert.equal((await run(rules.updateVehicleTyres, { tyres: tyres.map((tyre) => (
+    tyre.position === 7 ? { ...tyre, installedOdometerKm: 100000000 } : tyre
+  )) }))?.field, 'tyres');
+  assert.equal((await run(rules.updateVehicleTyres, { tyres: tyres.map((tyre) => (
+    tyre.position === 7 ? { ...tyre, tyreMakeModel: 'x'.repeat(101) } : tyre
+  )) }))?.field, 'tyres');
+  assert.equal((await run(rules.updateVehicleTyres, { tyres: tyres.map((tyre) => (
+    tyre.position === 7 ? { ...tyre, storeName: 'x'.repeat(101) } : tyre
   )) }))?.field, 'tyres');
 });
 

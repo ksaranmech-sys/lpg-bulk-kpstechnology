@@ -12,8 +12,10 @@ const reminderDocumentSchema = new mongoose.Schema(
 const tyrePositionSchema = new mongoose.Schema(
   {
     position: { type: Number, required: true, min: 1, max: 9 },
-    tyreNumber: { type: String, trim: true, maxlength: 50, default: '' },
-    tyreNumber2: { type: String, trim: true, maxlength: 50, default: '' },
+    tyreNumber: { type: String, trim: true, maxlength: 12, default: '' },
+    tyreNumber2: { type: String, trim: true, maxlength: 12, default: '' },
+    tyreMakeModel: { type: String, trim: true, maxlength: 100, default: '' },
+    storeName: { type: String, trim: true, maxlength: 100, default: '' },
     installedOdometerKm: { type: Number, min: 0, default: null },
     startingTripKm: { type: Number, min: 0, default: null },
     manualMileageKm: { type: Number, min: 0, default: null },

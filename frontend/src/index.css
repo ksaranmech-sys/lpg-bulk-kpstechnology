@@ -731,9 +731,11 @@ tbody tr:hover { background: #f7fbfa; }
   border-collapse: separate;
   border-spacing: 0;
 }
-.tyre-position-column { width: 14.5%; }
-.tyre-numbers-column { width: 27.5%; }
-.tyre-mileage-column { width: 19.333%; }
+.tyre-position-column { width: 10%; }
+.tyre-text-column { width: 14%; }
+.tyre-numbers-column { width: 22%; }
+.tyre-mileage-column { width: 14%; }
+.tyre-expected-column { width: 12%; }
 .tyre-details-table th,
 .tyre-details-table td {
   padding: 5px;
