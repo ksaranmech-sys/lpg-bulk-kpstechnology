@@ -121,21 +121,23 @@ export default function RateManagement({ user, customerId, onApplied }) {
   return (
     <form onSubmit={uploadSheet} className="verification-card">
       <label htmlFor="rate-sheet-upload" className="verification-card-title">Rate Management</label>
-      <input
-        key={fileInputKey}
-        id="rate-sheet-upload"
-        type="file"
-        className="verification-file-input"
-        accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        onChange={(event) => {
-          setFile(event.target.files?.[0] || null);
-          resetMessages();
-        }}
-      />
-      <div className="verification-card-actions">
-        <button type="submit" className="btn btn-primary" disabled={!file || busy}>
-          {busy && file ? 'Uploading...' : 'Upload'}
-        </button>
+      <div className="verification-upload-row">
+        <input
+          key={fileInputKey}
+          id="rate-sheet-upload"
+          type="file"
+          className="verification-file-input"
+          accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(event) => {
+            setFile(event.target.files?.[0] || null);
+            resetMessages();
+          }}
+        />
+        <div className="verification-card-actions">
+          <button type="submit" className="btn btn-primary" disabled={!file || busy}>
+            {busy && file ? 'Uploading...' : 'Upload'}
+          </button>
+        </div>
       </div>
       {pending && (
         <div className="verification-pending">
@@ -168,17 +170,6 @@ export default function RateManagement({ user, customerId, onApplied }) {
 
       {current ? (
         <div className="verification-list-block">
-          <div className="verification-card-actions">
-            <p className="verification-empty">
-              Current rate file: <strong>{current.fileName}</strong>, effective from <strong>{current.effectiveMonth}</strong>.
-              Earlier months are not changed.
-            </p>
-            {current.hasFile && (
-              <button type="button" className="btn btn-secondary" onClick={() => downloadRevision(current)} disabled={Boolean(downloadingId)}>
-                {downloadingId === current.id ? 'Downloading...' : 'Download ↓'}
-              </button>
-            )}
-          </div>
           <button
             type="button"
             className="archive-link"

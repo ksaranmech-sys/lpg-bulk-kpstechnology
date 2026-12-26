@@ -40,6 +40,31 @@ test('a trip without a customer uses the global table', () => {
   assert.equal(customerRouteKm.routeKmTableForTrip({}, globalTable), globalTable);
 });
 
+test('each trip uses the KM sheet in force for its month; a sheet applied later does not change earlier months', () => {
+  const oldSheet = { rows: [{ ...customerTable[0], km: 70 }], effectiveMonth: '2024-01', appliedAt: new Date('2023-12-20') };
+  const newSheet = { rows: [{ ...customerTable[0], km: 80 }], effectiveMonth: '2024-06', appliedAt: new Date('2024-05-20') };
+  customerRouteKm.setCustomerRouteKmSheets(customerA, [newSheet, oldSheet]);
+  try {
+    const kmIn = (date) => customerRouteKm.routeKmTableForTrip({ ...trip(customerA), date: new Date(date) }, globalTable)[0].km;
+    assert.equal(kmIn('2024-03-10'), 70);
+    assert.equal(kmIn('2024-06-10'), 80);
+    assert.equal(kmIn('2024-08-10'), 80);
+    assert.equal(customerRouteKm.kmTableValueError(customerA, { loadingLocation: 'Mysore, TOP', date: '2024-03-10' }), null);
+    assert.match(customerRouteKm.kmTableValueError(customerA, { corporation: 'BPC-KA', date: '2024-03-10' }), /not in the uploaded KM table/);
+  } finally {
+    customerRouteKm.clearCustomerRouteKm(customerA);
+  }
+});
+
+test('a month before the first applied sheet uses that sheet', () => {
+  customerRouteKm.setCustomerRouteKmSheets(customerA, [{ rows: customerTable, effectiveMonth: '2024-06' }]);
+  try {
+    assert.equal(customerRouteKm.routeKmTableForCustomer(customerA, '2024-01-15')[0].km, 75);
+  } finally {
+    customerRouteKm.clearCustomerRouteKm(customerA);
+  }
+});
+
 test('values outside an uploaded KM table are rejected, and customers without a table are not restricted', () => {
   customerRouteKm.setCustomerRouteKm(customerA, customerTable);
   try {

@@ -5,17 +5,18 @@ import RateManagement from './RateManagement';
 import RateKmTable from './RateKmTable';
 import { getRecentMonths, monthLabel, requestError } from './verificationFormat';
 
+// Sample types listed under the Sample title, each showing its latest uploaded file.
+const SAMPLE_ROW_TYPES = ['Trip Create Sample', 'Rate Management sample', 'KM Table sample'];
+
 export default function SampleRateTripManagement({ customers = [], user, onRateApplied }) {
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
-  const [sampleFiles, setSampleFiles] = useState([]);
+  const [sampleUploads, setSampleUploads] = useState([]);
   const [sampleUploading, setSampleUploading] = useState(false);
   const [sampleDownloading, setSampleDownloading] = useState(false);
   const [deletingSampleId, setDeletingSampleId] = useState('');
   const [sampleMessage, setSampleMessage] = useState('');
   const [sampleError, setSampleError] = useState('');
   const [uploadedSamples, setUploadedSamples] = useState([]);
-  const [selectedSampleId, setSelectedSampleId] = useState('');
-  const [sampleType, setSampleType] = useState('');
   const sampleTypeOptions = [
     'Advance statement sample',
     'Diesel Statement Sample',
@@ -55,11 +56,6 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
           ? response.data.verificationSamples
           : [];
         setUploadedSamples(nextSamples);
-        setSelectedSampleId((currentId) => (
-          nextSamples.some((sample) => sample.id === currentId)
-            ? currentId
-            : String(nextSamples[0]?.id || '')
-        ));
       }
     } catch (error) {
       if (active) setUploadedSamples([]);
@@ -162,23 +158,23 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
 
   async function uploadSample(event) {
     event.preventDefault();
-    if (sampleFiles.length === 0) return;
+    if (sampleUploads.length === 0 || sampleUploads.some((entry) => !entry.type)) return;
     setSampleUploading(true);
     setSampleError('');
     setSampleMessage('');
     try {
       const uploaded = [];
-      for (const file of sampleFiles) {
-        const response = await api.uploadVerificationSample(file, sampleType);
+      for (const { file, type } of sampleUploads) {
+        const response = await api.uploadVerificationSample(file, type);
         uploaded.push({
           id: response.data?.id,
           originalName: response.data?.originalName || file.name,
+          sampleType: type,
         });
       }
       setUploadedSamples((current) => [...current, ...uploaded]);
-      setSelectedSampleId(uploaded[uploaded.length - 1]?.id || '');
       setSampleMessage(`${uploaded.length} sample Excel file${uploaded.length === 1 ? '' : 's'} uploaded successfully.`);
-      setSampleFiles([]);
+      setSampleUploads([]);
       await refreshSampleFiles();
     } catch (error) {
       setSampleError(requestError(error, 'Failed to upload the sample Excel file.'));
@@ -194,13 +190,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
     setSampleMessage('');
     try {
       await api.deleteVerificationSample(sample.id);
-      setUploadedSamples((current) => {
-        const remaining = current.filter((entry) => entry.id !== sample.id);
-        setSelectedSampleId((currentId) => (
-          currentId === sample.id ? String(remaining[0]?.id || '') : currentId
-        ));
-        return remaining;
-      });
+      setUploadedSamples((current) => current.filter((entry) => entry.id !== sample.id));
       setSampleMessage(`${sample.originalName} deleted successfully.`);
       await refreshSampleFiles();
     } catch (error) {
@@ -336,75 +326,52 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   return (
     <DashboardDisclosure title="Sample / Rate & Trip Management" className="card verification-tab" testId="sample-rate-trip-card" iconSrc="/dashboard-icons/sample_rate_trip_management.png">
       <div className="verification-uploads">
-        {uploadedSamples.length > 0 ? (
-          <form onSubmit={(event) => event.preventDefault()} className="verification-card verification-card--success">
-            <div className="field verification-field-flush">
-              <label htmlFor="uploaded-sample-file" className="verification-card-title">Sample</label>
-              <select
-                id="uploaded-sample-file"
-                value={selectedSampleId}
-                onChange={(event) => setSelectedSampleId(event.target.value)}
-              >
-                {uploadedSamples.map((sample) => (
-                  <option key={sample.id} value={sample.id}>
-                    {sample.originalName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="verification-card-actions">
-              {user?.role !== 'super_admin' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => downloadSample(selectedSampleId)}
-                  disabled={!selectedSampleId || sampleDownloading || sampleUploading}
-                >
-                  {sampleDownloading ? 'Downloading...' : 'Download ↓'}
-                </button>
-              )}
-              {user?.role === 'super_admin' && (
-                <>
+        <div className="verification-uploads-column">
+        <div className="verification-card verification-card--success">
+          <div className="verification-card-title">Sample</div>
+          <div className="sample-tiles">
+          {SAMPLE_ROW_TYPES.flatMap((type) => {
+            const matches = uploadedSamples.filter((entry) => entry.sampleType === type);
+            if (matches.length === 0) {
+              return [(
+                <div key={type} className="toll-saved-item toll-saved-item--stacked">
+                  <span className="toll-saved-name">{type} (not uploaded)</span>
+                </div>
+              )];
+            }
+            return matches.map((sample) => (
+              <div key={sample.id} className="toll-saved-item toll-saved-item--stacked">
+                <span className="toll-saved-name" title={sample.originalName || type}>
+                  {sample.originalName || type}
+                </span>
+                <div className="toll-saved-actions">
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => downloadSample(selectedSampleId)}
-                    disabled={!selectedSampleId || sampleDownloading || sampleUploading || Boolean(deletingSampleId)}
+                    onClick={() => downloadSample(sample.id)}
+                    disabled={sampleDownloading || sampleUploading || Boolean(deletingSampleId)}
                   >
                     {sampleDownloading ? 'Downloading...' : 'Download ↓'}
                   </button>
-                  <button
-                    type="button"
-                    className="btn danger"
-                    onClick={() => {
-                      const sample = uploadedSamples.find((entry) => entry.id === selectedSampleId);
-                      if (sample) deleteSample(sample);
-                    }}
-                    disabled={!selectedSampleId || Boolean(deletingSampleId) || sampleUploading || sampleDownloading}
-                  >
-                    {Boolean(deletingSampleId) ? 'Deleting...' : 'Delete'}
-                  </button>
-                </>
-              )}
-            </div>
-          </form>
-        ) : (
-          <p className="verification-empty">No custom sample Excel files have been uploaded.</p>
-        )}
-        {user?.role === 'super_admin' && (
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      className="btn danger"
+                      onClick={() => deleteSample(sample)}
+                      disabled={Boolean(deletingSampleId) || sampleUploading || sampleDownloading}
+                    >
+                      {deletingSampleId && deletingSampleId === sample.id ? 'Deleting...' : 'Delete'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ));
+          })}
+          </div>
+        </div>
+          {isSuperAdmin && (
           <form onSubmit={uploadSample} className="verification-card verification-card--wide">
             <label htmlFor="verification-sample-file" className="verification-card-title">Upload sample Excel</label>
-            <label htmlFor="verification-sample-type" className="verification-card-title">Type</label>
-            <select
-              id="verification-sample-type"
-              value={sampleType}
-              onChange={(event) => setSampleType(event.target.value)}
-            >
-              <option value="">Select</option>
-              {sampleTypeOptions.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
             <input
               id="verification-sample-file"
               type="file"
@@ -412,22 +379,46 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
               className="verification-file-input"
               accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(event) => {
-                setSampleFiles(Array.from(event.target.files || []));
+                setSampleUploads(Array.from(event.target.files || []).map((file) => ({ file, type: '' })));
                 setSampleMessage('');
                 setSampleError('');
               }}
             />
+            {sampleUploads.map((entry, index) => (
+              <div key={`${entry.file.name}-${index}`} className="sample-upload-row">
+                <span className="toll-saved-name" title={entry.file.name}>{entry.file.name}</span>
+                <select
+                  id={`verification-sample-type-${index}`}
+                  aria-label={`Type for ${entry.file.name}`}
+                  value={entry.type}
+                  onChange={(event) => {
+                    const { value } = event.target;
+                    setSampleUploads((current) => current.map((item, itemIndex) => (
+                      itemIndex === index ? { ...item, type: value } : item
+                    )));
+                  }}
+                >
+                  <option value="">Select</option>
+                  {sampleTypeOptions.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
             <div className="verification-card-actions">
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={sampleFiles.length === 0 || sampleUploading || sampleDownloading}
+                disabled={sampleUploads.length === 0 || sampleUploads.some((entry) => !entry.type) || sampleUploading || sampleDownloading}
               >
                 {sampleUploading ? 'Uploading...' : 'Upload sample'}
               </button>
             </div>
           </form>
         )}
+        <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
+        <RateKmTable user={user} customerId={tripCustomerId} />
+        </div>
         <form onSubmit={uploadTripStatement} className="verification-card">
           <label htmlFor="trip-statement-upload" className="verification-card-title">Trip create Statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
@@ -523,8 +514,6 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
             </div>
           )}
         </form>
-        <RateManagement user={user} customerId={tripCustomerId} onApplied={onRateApplied} />
-        <RateKmTable user={user} customerId={tripCustomerId} />
       </div>
       {sampleError && <p className="error-text" role="alert">{sampleError}</p>}
       {sampleMessage && <p role="status" style={{ color: '#257044' }}>{sampleMessage}</p>}

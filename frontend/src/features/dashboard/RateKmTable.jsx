@@ -1,23 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 
-// Rate KM table for one customer: upload Excel sheets (several allowed), then download or delete each one.
-// The uploads are parsed and must be valid; their combined rows drive that customer's trip dropdowns and income.
+// Rate KM table for one customer, managed like Rate Management: upload an Excel sheet (pending), then press
+// "Update KM Table" to apply it from the chosen month onwards. Each trip uses the sheet in force for its month;
+// earlier sheets are archived and stay downloadable. A pending upload does not change trip dropdowns or income.
 export default function RateKmTable({ user, customerId }) {
-  const [sheets, setSheets] = useState([]);
+  const [state, setState] = useState({ pending: null, current: null, archive: [] });
   const [file, setFile] = useState(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState([]);
   const [notice, setNotice] = useState('');
+  const [showArchive, setShowArchive] = useState(false);
+  const [downloadingId, setDownloadingId] = useState('');
+  const [effectiveMonth, setEffectiveMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const canManage = ['super_admin', 'customer_admin'].includes(user?.role);
 
   useEffect(() => {
     if (!canManage || !customerId) return undefined;
     let active = true;
-    setSheets([]);
+    setState({ pending: null, current: null, archive: [] });
     api.getRateKmTable(customerId)
-      .then((res) => { if (active) setSheets(res.data.sheets || []); })
+      .then((res) => { if (active) setState(res.data); })
       .catch((err) => { if (active) setError(err.response?.data?.error || 'Failed to load the KM Table'); });
     return () => { active = false; };
   }, [canManage, customerId]);
@@ -26,36 +34,62 @@ export default function RateKmTable({ user, customerId }) {
 
   function resetMessages() {
     setError('');
+    setErrors([]);
     setNotice('');
   }
 
-  async function uploadSheet(event) {
-    event.preventDefault();
-    if (!file) return;
+  async function run(action, successText) {
     resetMessages();
     setBusy(true);
     try {
-      const res = await api.uploadRateKmTable(file, customerId);
-      setSheets(res.data.sheets || []);
-      setFile(null);
-      setFileInputKey((key) => key + 1);
-      setNotice('KM Table uploaded.');
+      const res = await action();
+      setState(res.data);
+      if (successText) setNotice(successText);
+      return res.data;
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to upload the KM Table');
+      setError(err.response?.data?.error || 'KM Table request failed');
+      setErrors(err.response?.data?.errors || []);
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
-  async function downloadSheet(sheet) {
+  async function uploadSheet(event) {
+    event.preventDefault();
+    if (!file) return;
+    const result = await run(() => api.uploadRateKmTable(file, customerId), 'KM Table uploaded. Press Update KM Table to apply it.');
+    if (result) {
+      setFile(null);
+      setFileInputKey((key) => key + 1);
+    }
+  }
+
+  function updateKmTable() {
+    const pending = state.pending;
+    if (!pending) return;
+    const month = effectiveMonth || null;
+    run(
+      () => api.applyRateKmTable(pending.id, month, customerId),
+      `KM Table updated from ${pending.fileName}. It applies from ${month || 'the current month'} onwards.`,
+    );
+  }
+
+  function deleteUpload() {
+    const pending = state.pending;
+    if (!pending) return;
+    run(() => api.deleteRateKmTable(pending.id, customerId), 'Uploaded KM Table discarded. Existing KM is unchanged.');
+  }
+
+  async function downloadSheet(item) {
     resetMessages();
-    setBusy(true);
+    setDownloadingId(item.id);
     try {
-      const response = await api.downloadRateKmTable(sheet.id, customerId);
+      const response = await api.downloadRateKmTable(item.id, customerId);
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.download = sheet.fileName;
+      link.download = item.fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -63,24 +97,16 @@ export default function RateKmTable({ user, customerId }) {
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to download the KM Table');
     } finally {
-      setBusy(false);
+      setDownloadingId('');
     }
   }
 
-  async function deleteSheet(sheet) {
-    if (!window.confirm(`Delete ${sheet.fileName}? Its KM rows will no longer be used for trips.`)) return;
-    resetMessages();
-    setBusy(true);
-    try {
-      const res = await api.deleteRateKmTable(sheet.id, customerId);
-      setSheets(res.data.sheets || []);
-      setNotice('KM Table deleted.');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Failed to delete the KM Table');
-    } finally {
-      setBusy(false);
-    }
+  function deleteArchived(item) {
+    if (!window.confirm(`Delete ${item.fileName} from the archive? Trips from ${item.effectiveMonth} onwards use the sheet before it, if any.`)) return;
+    run(() => api.deleteRateKmTable(item.id, customerId), `${item.fileName} deleted from the archive.`);
   }
+
+  const { pending, current, archive = [] } = state;
 
   if (!customerId) {
     return (
@@ -92,9 +118,9 @@ export default function RateKmTable({ user, customerId }) {
   }
 
   return (
-    <div className={`verification-card${sheets.length ? ' verification-card--success' : ''}`}>
-      <form onSubmit={uploadSheet}>
-        <label htmlFor="rate-km-table-upload" className="verification-card-title">KM Table</label>
+    <form onSubmit={uploadSheet} className={`verification-card${current ? ' verification-card--success' : ''}`}>
+      <label htmlFor="rate-km-table-upload" className="verification-card-title">KM Table</label>
+      <div className="verification-upload-row">
         <input
           key={fileInputKey}
           id="rate-km-table-upload"
@@ -111,28 +137,73 @@ export default function RateKmTable({ user, customerId }) {
             {busy && file ? 'Uploading...' : 'Upload'}
           </button>
         </div>
-      </form>
-      {sheets.length === 0 && (
-        <p className="verification-empty">No KM Table has been uploaded for this customer yet.</p>
-      )}
-      {sheets.map((sheet) => (
-        <div key={sheet.id} className="verification-list-block">
-          <span>
-            Uploaded file: <strong>{sheet.fileName}</strong>
-            {sheet.uploadedAt && <> on {new Date(sheet.uploadedAt).toLocaleDateString('en-IN')}</>}
+      </div>
+      {pending && (
+        <div className="verification-pending">
+          <span className="verification-status-success">
+            Pending: <strong>{pending.fileName}</strong>
           </span>
           <div className="verification-card-actions">
-            <button type="button" className="btn btn-primary" onClick={() => downloadSheet(sheet)} disabled={busy}>
-              Download ↓
+            <label htmlFor="rate-km-effective-month">Apply from</label>
+            <input
+              id="rate-km-effective-month"
+              type="month"
+              value={effectiveMonth}
+              onChange={(event) => setEffectiveMonth(event.target.value)}
+              disabled={busy}
+            />
+            <button type="button" className="btn btn-primary" onClick={updateKmTable} disabled={busy}>
+              {busy ? 'Working...' : 'Update KM Table'}
             </button>
-            <button type="button" className="btn danger" onClick={() => deleteSheet(sheet)} disabled={busy}>
+            <button type="button" className="btn btn-secondary" onClick={deleteUpload} disabled={busy}>
               Delete
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => downloadSheet(pending)} disabled={busy || Boolean(downloadingId)}>
+              {downloadingId === pending.id ? 'Downloading...' : 'Download ↓'}
             </button>
           </div>
         </div>
-      ))}
+      )}
+
+      {current ? (
+        <div className="verification-list-block">
+          <button
+            type="button"
+            className="archive-link"
+            aria-expanded={showArchive}
+            onClick={() => setShowArchive((open) => !open)}
+          >
+            {showArchive ? 'Hide archive' : `View archive (${archive.length})`}
+          </button>
+          {showArchive && (
+            <ul className="archive-list">
+              {archive.map((item) => (
+                <li key={item.id} className="archive-item">
+                  <span>
+                    {item.fileName} (effective from {item.effectiveMonth}, applied {item.appliedAt ? new Date(item.appliedAt).toLocaleDateString('en-IN') : '-'})
+                  </span>
+                  <div className="archive-actions">
+                    <button type="button" className="btn btn-secondary archive-download" onClick={() => downloadSheet(item)} disabled={Boolean(downloadingId)}>
+                      {downloadingId === item.id ? 'Downloading...' : 'Download'}
+                    </button>
+                    <button type="button" className="btn danger archive-delete" onClick={() => deleteArchived(item)} disabled={busy}>
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
       {notice && <p role="status" className="verification-status-success">{notice}</p>}
       {error && <p role="alert" className="error-text">{error}</p>}
-    </div>
+      {errors.length > 0 && (
+        <ul className="verification-error-list">
+          {errors.map((message) => <li key={message}>{message}</li>)}
+        </ul>
+      )}
+    </form>
   );
 }

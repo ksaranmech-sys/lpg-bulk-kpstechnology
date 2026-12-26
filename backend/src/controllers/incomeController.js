@@ -25,7 +25,7 @@ async function loadCustomerMonthlyIncome(customerId, month) {
   const [customer, trips, customerRouteKm] = await Promise.all([
     Customer.findById(customerId).lean(),
     loadTripsForMonth(customerId, month),
-    loadCustomerRouteKmRows(customerId),
+    loadCustomerRouteKmRows(customerId, `${month}-01`),
   ]);
   if (!customer) return null;
   const vehicleIds = [...new Set(trips.filter((trip) => trip.turnDate).map((trip) => String(trip.vehicle?._id || '')))]

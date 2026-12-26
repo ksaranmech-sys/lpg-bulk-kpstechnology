@@ -514,10 +514,13 @@ tbody tr:hover { background: #f7fbfa; }
 .verification-uploads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 24px;
   margin-bottom: 20px;
 }
+.verification-uploads .verification-card { min-height: 0; gap: 10px; padding: 16px 20px; }
 .verification-uploads > * { min-width: 0; }
+.verification-uploads-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .verification-card--wide { grid-column: 1 / -1; }
 /* Toll statement and Toll route upload cards sit side by side at equal size; stacked on narrow screens. */
 .toll-upload-pair {
@@ -537,6 +540,15 @@ tbody tr:hover { background: #f7fbfa; }
 .toll-saved-list { list-style: none; margin: 0; padding: 0; }
 .toll-saved-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e3ecee; }
 .toll-saved-item--end { justify-content: flex-end; }
+.toll-saved-item--stacked { flex-direction: column; align-items: flex-start; gap: 8px; }
+.sample-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sample-tiles > .toll-saved-item { border: 1px solid #d5e0e7; border-radius: 8px; padding: 8px; margin: 0; font-size: 12px; }
+.sample-tiles > .toll-saved-item .btn { padding: 4px 8px; font-size: 11px; }
+@media (max-width: 700px) {
+  .sample-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.sample-tiles .toll-saved-actions { flex-wrap: wrap; }
+.sample-upload-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .toll-saved-item:last-child { border-bottom: none; }
 .toll-saved-name { min-width: 0; overflow-wrap: anywhere; }
 .toll-saved-actions { display: flex; gap: 8px; flex-shrink: 0; }
@@ -651,12 +663,15 @@ tbody tr:hover { background: #f7fbfa; }
 .verification-card--success { color: #257044; }
 .verification-card-title { margin: 0; font-weight: 700; color: var(--ink); }
 .verification-file-input { width: 100%; box-sizing: border-box; }
+.verification-upload-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.verification-upload-row .verification-file-input { flex: 1 1 auto; min-width: 0; }
+.verification-upload-row .verification-card-actions { flex-shrink: 0; }
 .verification-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .verification-field-flush { margin-bottom: 0; }
 .verification-pending { display: flex; flex-direction: column; gap: 8px; color: #257044; }
 .verification-status-success { color: #257044; }
 .verification-empty { margin: 0; color: var(--muted); }
-.verification-list-block { display: flex; flex-direction: column; gap: 8px; color: #257044; }
+.verification-list-block { display: flex; flex-direction: column; gap: 6px; color: #257044; }
 .verification-error-list { margin: 0; padding-left: 18px; color: var(--danger); max-height: 160px; overflow-y: auto; }
 
 .archive-link {

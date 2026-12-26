@@ -73,8 +73,8 @@ test('offers sample download and super admins can upload an Excel sample', async
   api.getMeta.mockResolvedValue({
     data: {
       verificationSamples: [
-        { id: 'sample-1', originalName: 'Driver-Diesel-sample.xlsx' },
-        { id: 'sample-2', originalName: 'Advance-sample.xlsx' },
+        { id: 'sample-1', originalName: 'Trip-sample.xlsx', sampleType: 'Trip Create Sample' },
+        { id: 'sample-2', originalName: 'Advance-sample.xlsx', sampleType: 'Advance statement sample' },
       ],
     },
   });
@@ -99,11 +99,19 @@ test('offers sample download and super admins can upload an Excel sample', async
     expect(container.textContent).toContain('Uploaded trip statements');
     expect(container.textContent).toContain('KPSTechnology-trips.xlsx');
     expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'Delete')).toBe(true);
-    expect(container.querySelector('#uploaded-sample-file')).not.toBeNull();
-    const uploadedSampleOptions = Array.from(container.querySelector('#uploaded-sample-file').options)
-      .map((option) => option.textContent);
-    expect(uploadedSampleOptions).toContain('Driver-Diesel-sample.xlsx');
-    expect(uploadedSampleOptions).toContain('Advance-sample.xlsx');
+    expect(container.querySelector('#uploaded-sample-file')).toBeNull();
+    const sampleRows = Array.from(container.querySelectorAll('.sample-tiles .toll-saved-item'));
+    expect(sampleRows.map((row) => row.querySelector('.toll-saved-name').textContent)).toEqual([
+      'Trip-sample.xlsx',
+      'Rate Management sample (not uploaded)',
+      'KM Table sample (not uploaded)',
+    ]);
+    const rowDownloads = sampleRows.map((row) => row.querySelector('button'));
+    expect(rowDownloads[0].disabled).toBe(false);
+    expect(rowDownloads[1]).toBeNull();
+    expect(rowDownloads[2]).toBeNull();
+    await act(async () => rowDownloads[0].click());
+    expect(api.downloadVerificationSample).toHaveBeenCalledWith('sample-1');
 
     expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'Download sample')).toBe(false);
 
@@ -123,11 +131,17 @@ test('offers sample download and super admins can upload an Excel sample', async
     }));
     Object.defineProperty(fileInput, 'files', { configurable: true, value: [file1, file2] });
     await act(async () => fileInput.dispatchEvent(new Event('change', { bubbles: true })));
+    const typeSelect1 = container.querySelector('#verification-sample-type-0');
+    typeSelect1.value = 'Trip Create Sample';
+    await act(async () => typeSelect1.dispatchEvent(new Event('change', { bubbles: true })));
+    const typeSelect2 = container.querySelector('#verification-sample-type-1');
+    typeSelect2.value = 'KM Table sample';
+    await act(async () => typeSelect2.dispatchEvent(new Event('change', { bubbles: true })));
     const sampleForm = fileInput.closest('form');
     await act(async () => sampleForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
-    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file1, '');
-    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file2, '');
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file1, 'Trip Create Sample');
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file2, 'KM Table sample');
     expect(container.textContent).toContain('2 sample Excel files uploaded successfully.');
 
     api.getMeta.mockResolvedValue({
@@ -146,6 +160,21 @@ test('offers sample download and super admins can upload an Excel sample', async
     window.setTimeout = timeout;
     delete window.IS_REACT_ACT_ENVIRONMENT;
   }
+});
+
+test('hides the sample upload form from non-super-admin users', async () => {
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  api.getMeta.mockResolvedValue({ data: { verificationSamples: [] } });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => root.render(
+    <SampleRateTripManagement customers={[]} user={{ role: 'customer_admin' }} />
+  ));
+  expect(container.querySelector('#verification-sample-file')).toBeNull();
+  expect(container.textContent).not.toContain('Upload sample Excel');
+  act(() => root.unmount());
 });
 
 test('uploads a trip statement without parsing it', async () => {

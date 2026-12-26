@@ -134,7 +134,7 @@ async function setLoadingDetails(req, res) {
   if (loadingLocation != null) {
     const value = String(loadingLocation).trim();
     if (!value) return res.status(400).json({ error: 'loadingLocation cannot be empty' });
-    const tableError = kmTableValueError(trip.customer, { loadingLocation: value });
+    const tableError = kmTableValueError(trip.customer, { loadingLocation: value, date: trip.date });
     if (tableError) return res.status(400).json({ error: tableError });
     trip.loadingLocation = value;
   }
@@ -319,7 +319,8 @@ async function setUnloading(req, res) {
   const tableError = kmTableValueError(trip.customer, {
     unloadingLocation: String(unloadingLocation || '').trim() || undefined,
     corporation: typeof unloadingCorporation === 'string' ? unloadingCorporation.trim() || undefined : undefined,
-  }) || (divertTarget ? kmTableValueError(trip.customer, { unloadingLocation: divertTarget }) : null);
+    date: trip.date,
+  }) || (divertTarget ? kmTableValueError(trip.customer, { unloadingLocation: divertTarget, date: trip.date }) : null);
   if (tableError) return res.status(400).json({ error: tableError });
   if (unloadingLocation) trip.unloadingLocation = unloadingLocation;
   if (unloadingCorporation !== undefined) {
@@ -456,6 +457,7 @@ async function setTurnDetails(req, res) {
 
   const fillingError = kmTableValueError(trip.customer, {
     loadingLocation: String(fillingOrderLocation || '').trim() || undefined,
+    date: trip.date,
   });
   if (fillingError) return res.status(400).json({ error: fillingError.replace('Loading location', 'Filling order location') });
 

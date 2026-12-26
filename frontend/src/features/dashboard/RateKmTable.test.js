@@ -6,6 +6,7 @@ import RateKmTable from './RateKmTable';
 jest.mock('../../api/api', () => ({
   getRateKmTable: jest.fn(),
   uploadRateKmTable: jest.fn(),
+  applyRateKmTable: jest.fn(),
   downloadRateKmTable: jest.fn(),
   deleteRateKmTable: jest.fn(),
 }));
@@ -31,14 +32,13 @@ afterEach(() => {
   delete window.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test('the upload form stays visible and each uploaded file gets Download and Delete', async () => {
-  api.getRateKmTable.mockResolvedValue({ data: { sheets: [{ id: 's1', fileName: 'old.xlsx', uploadedAt: null }] } });
-  api.uploadRateKmTable.mockResolvedValue({ data: { sheets: [
-    { id: 's1', fileName: 'old.xlsx', uploadedAt: null },
-    { id: 's2', fileName: 'km.xlsx', uploadedAt: '2026-12-01T00:00:00Z' },
-  ] } });
+test('an uploaded KM Table stays pending until Update KM Table applies it from the chosen month', async () => {
+  const pending = { id: 'p1', fileName: 'km.xlsx', uploadedAt: '2026-12-01T00:00:00Z', effectiveMonth: null, appliedAt: null };
+  const applied = { ...pending, id: 'p1', effectiveMonth: '2026-06', appliedAt: '2026-06-02T00:00:00Z' };
+  api.getRateKmTable.mockResolvedValue({ data: { pending: null, current: null, archive: [] } });
+  api.uploadRateKmTable.mockResolvedValue({ data: { pending, current: null, archive: [] } });
+  api.applyRateKmTable.mockResolvedValue({ data: { pending: null, current: applied, archive: [applied] } });
   const { container, root } = await mount();
-  expect(container.querySelector('input[type="file"]')).not.toBeNull();
 
   const file = new File(['x'], 'km.xlsx');
   const input = container.querySelector('input[type="file"]');
@@ -47,27 +47,31 @@ test('the upload form stays visible and each uploaded file gets Download and Del
   await act(async () => { container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
   expect(api.uploadRateKmTable).toHaveBeenCalledWith(file, 'c1');
-  expect(container.querySelector('input[type="file"]')).not.toBeNull();
-  expect(container.textContent).toContain('old.xlsx');
+  expect(container.textContent).toContain('Pending: km.xlsx');
+  expect(container.querySelector('#rate-km-effective-month')).not.toBeNull();
+
+  await act(async () => { buttonByText(container, 'Update KM Table').click(); });
+
+  expect(api.applyRateKmTable).toHaveBeenCalledWith('p1', expect.stringMatching(/^\d{4}-\d{2}$/), 'c1');
   expect(container.textContent).toContain('km.xlsx');
-  expect(buttonByText(container, 'Download ↓')).toBeDefined();
-  expect(container.querySelectorAll('button.danger')).toHaveLength(2);
+  expect(container.textContent).not.toContain('Pending:');
   await act(async () => root.unmount());
 });
 
-test('deleting one uploaded file removes only that file', async () => {
-  api.getRateKmTable.mockResolvedValue({ data: { sheets: [
-    { id: 's1', fileName: 'a.xlsx', uploadedAt: null },
-    { id: 's2', fileName: 'b.xlsx', uploadedAt: null },
-  ] } });
-  api.deleteRateKmTable.mockResolvedValue({ data: { sheets: [{ id: 's2', fileName: 'b.xlsx', uploadedAt: null }] } });
+test('deleting an archived KM Table removes only that sheet from the archive', async () => {
+  const current = { id: 's2', fileName: 'new.xlsx', effectiveMonth: '2026-06', appliedAt: '2026-06-02T00:00:00Z' };
+  const archived = { id: 's1', fileName: 'old.xlsx', effectiveMonth: '2026-01', appliedAt: '2026-01-02T00:00:00Z' };
+  api.getRateKmTable.mockResolvedValue({ data: { pending: null, current, archive: [current, archived] } });
+  api.deleteRateKmTable.mockResolvedValue({ data: { pending: null, current, archive: [current] } });
   window.confirm = jest.fn(() => true);
   const { container, root } = await mount();
 
-  await act(async () => { container.querySelectorAll('button.danger')[0].click(); });
+  await act(async () => { buttonByText(container, 'View archive (2)').click(); });
+  await act(async () => { container.querySelectorAll('.archive-delete')[1].click(); });
 
   expect(api.deleteRateKmTable).toHaveBeenCalledWith('s1', 'c1');
-  expect(container.textContent).not.toContain('a.xlsx');
-  expect(container.textContent).toContain('b.xlsx');
+  expect(container.textContent).toContain('old.xlsx deleted from the archive.');
+  expect(container.textContent).toContain('new.xlsx');
   await act(async () => root.unmount());
 });
+

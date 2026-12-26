@@ -9,7 +9,8 @@ const rateRevisions = require('../utils/rateRevisions');
 const RateKmSheet = require('../models/RateKmSheet');
 const metaRoutes = require('./metaRoutes');
 const { getSpreadsheetFormat, loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
-const { refreshCustomerRouteKm } = require('../utils/customerRouteKm');
+const { refreshCustomerRouteKm, sheetForMonth, sortApplied } = require('../utils/customerRouteKm');
+const dieselPrices = require('../utils/dieselPrices');
 
 // Rate files belong to one customer: a customer admin manages their own, a super admin names the
 // customer (query or body `customerId`).
@@ -66,13 +67,33 @@ router.post('/upload', rateSheetUpload.single('file'), async (req, res) => {
   }
 });
 
-// Rate KM table: Excel files stored per customer (not parsed for display). Several can be uploaded; each can be
-// downloaded or deleted. Their parsed rows are combined into the customer's KM table.
-// These routes sit before the /:id routes so "km-table" is not read as a revision id.
-async function kmTableState(customerId) {
-  const sheets = await RateKmSheet.find({ customer: customerId }).sort({ createdAt: 1 }).select('fileName createdAt').lean();
+// Rate KM table: one Excel sheet per customer. An upload is pending until "Update KM Table" applies it from a
+// chosen month; the sheet in force for each month is used for trips in that month, and earlier sheets are archived
+// (downloadable, and used again only for months before the sheet that replaced them). These routes sit before the
+// /:id routes so "km-table" is not read as a revision id.
+function summarizeKmSheet(sheet) {
   return {
-    sheets: sheets.map((sheet) => ({ id: String(sheet._id), fileName: sheet.fileName, uploadedAt: sheet.createdAt })),
+    id: String(sheet._id),
+    fileName: sheet.fileName,
+    uploadedAt: sheet.createdAt,
+    effectiveMonth: sheet.effectiveMonth || null,
+    appliedAt: sheet.appliedAt || null,
+  };
+}
+
+async function kmTableState(customerId) {
+  const scope = { customer: customerId };
+  const select = 'fileName createdAt status effectiveMonth appliedAt';
+  const [pending, applied] = await Promise.all([
+    RateKmSheet.findOne({ ...scope, status: 'pending' }).select(select).lean(),
+    RateKmSheet.find({ ...scope, status: { $ne: 'pending' } }).select(select).lean(),
+  ]);
+  const inForce = sheetForMonth(sortApplied(applied), dieselPrices.currentMonthKey());
+  const archive = [...applied].sort((a, b) => new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0));
+  return {
+    pending: pending ? summarizeKmSheet(pending) : null,
+    current: inForce ? summarizeKmSheet(inForce) : null,
+    archive: archive.map(summarizeKmSheet),
   };
 }
 
@@ -97,17 +118,42 @@ router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res)
     }
     if (!rows.length) return res.status(400).json({ error: 'No route rows found in the file. Nothing was uploaded.' });
 
+    await RateKmSheet.deleteMany({ customer: customerId, status: 'pending' });
     await RateKmSheet.create({
       customer: customerId,
       fileName: req.file.originalname,
       file: req.file.buffer,
       rows,
+      status: 'pending',
       uploadedBy: req.user.id,
     });
-    await refreshCustomerRouteKm(customerId);
     res.json(await kmTableState(customerId));
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Failed to upload the Rate KM table' });
+  }
+});
+
+// "Update KM Table": applies the pending sheet from the given month (default: current month) onwards.
+router.post('/km-table/:sheetId/apply', async (req, res) => {
+  try {
+    const customerId = customerIdFor(req);
+    const effectiveMonth = req.body?.effectiveMonth || dieselPrices.currentMonthKey();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)) {
+      return res.status(400).json({ error: 'Apply-from month must be in YYYY-MM format.' });
+    }
+    const notFound = { status: 404, error: 'The uploaded KM table was not found. Upload it again.' };
+    const sheet = mongoose.isValidObjectId(req.params.sheetId)
+      ? await RateKmSheet.findOne({ _id: req.params.sheetId, customer: customerId, status: 'pending' })
+      : null;
+    if (!sheet) return res.status(notFound.status).json({ error: notFound.error });
+    sheet.status = 'applied';
+    sheet.effectiveMonth = effectiveMonth;
+    sheet.appliedAt = new Date();
+    await sheet.save();
+    await refreshCustomerRouteKm(customerId);
+    res.json(await kmTableState(customerId));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to update the Rate KM table' });
   }
 });
 
@@ -123,6 +169,7 @@ router.get('/km-table/:sheetId/download', async (req, res) => {
   }
 });
 
+// Deletes a pending sheet, or an archived one (its months then fall back to the sheet before it).
 router.delete('/km-table/:sheetId', async (req, res) => {
   try {
     const customerId = customerIdFor(req);
