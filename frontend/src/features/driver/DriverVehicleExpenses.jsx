@@ -71,6 +71,24 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
   const yearTotal = expenses
     .filter((expense) => new Date(expense.date).getFullYear() === Number(year))
     .reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
+  // Month dropdown lists the selected year's months that have expenses, plus the current month.
+  const monthOptions = useMemo(() => {
+    const keys = new Set([thisMonth, ...expenses.map((expense) => monthKey(expense.date))]);
+    if (showArchived && archiveKey) keys.add(archiveKey);
+    return Array.from(keys).filter((key) => key && key.startsWith(`${year}-`)).sort().reverse();
+  }, [expenses, thisMonth, year, showArchived, archiveKey]);
+  const headerMonth = showArchived && archiveKey ? archiveKey : thisMonth;
+
+  function chooseMonth(key) {
+    if (key === thisMonth) {
+      setShowArchived(false);
+    } else {
+      setArchiveMonth(key);
+      setShowArchived(true);
+    }
+    setSelected([]);
+    cancelEdit();
+  }
 
   async function addExpense(event) {
     event.preventDefault();
@@ -292,9 +310,12 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
     <div className="card" style={{ marginTop: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <h3 className="section-title" style={{ marginTop: 0 }}>
-          Vehicle Expenses {vehicle.vehicleNumber} ({formatMonthLabel(showArchived && archiveKey ? archiveKey : thisMonth)})
+          Vehicle Expenses {vehicle.vehicleNumber} ({formatMonthLabel(headerMonth)})
         </h3>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <select value={headerMonth} onChange={(e) => chooseMonth(e.target.value)} style={{ width: 'auto' }} aria-label="Expense month">
+            {monthOptions.map((key) => <option key={key} value={key}>{formatMonthLabel(key)}</option>)}
+          </select>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: 'auto' }} aria-label="Expense year">
             {years.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
@@ -407,14 +428,6 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
         >
           {showArchived ? 'Back to current month' : `View archived expenses (${archivedEntries.length})`}
         </button>
-        {showArchived && archivedMonths.length > 0 && (
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="driver-vehicle-expense-month">Archived Month</label>
-            <select id="driver-vehicle-expense-month" value={archiveKey} onChange={(e) => setArchiveMonth(e.target.value)}>
-              {archivedMonths.map((key) => <option key={key} value={key}>{formatMonthLabel(key)}</option>)}
-            </select>
-          </div>
-        )}
       </div>
     </div>
   );
