@@ -254,8 +254,18 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
             type="file"
             accept="image/*"
             multiple
-            onChange={(e) => setState({ ...state, photos: Array.from(e.target.files || []), removePhoto: false })}
+            onChange={(e) => {
+              const added = Array.from(e.target.files || []);
+              e.target.value = '';
+              if (added.length) setState({ ...state, photos: [...state.photos, ...added], removePhoto: false });
+            }}
           />
+          {state.photos.length > 0 && (
+            <div style={{ fontSize: 13, marginTop: 6, display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span>{state.photos.length} photo{state.photos.length > 1 ? 's' : ''} selected</span>
+              <button type="button" className="salary-archive-link" onClick={() => setState({ ...state, photos: [] })}>Clear</button>
+            </div>
+          )}
           {existingPhotoUrls.length > 0 && state.photos.length === 0 && (
             <div style={{ fontSize: 13, marginTop: 6, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {state.removePhoto ? (
