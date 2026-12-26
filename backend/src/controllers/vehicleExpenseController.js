@@ -27,6 +27,10 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Must match the `note` maxlength in models/VehicleExpense.js; checked here so users get a clear 400.
+const NOTE_MAX_LENGTH = 500;
+const NOTE_TOO_LONG = `Note must be ${NOTE_MAX_LENGTH} characters or less`;
+
 // Multer's array() gives one entry per receipt file; each is stored and kept as { url }.
 function saveReceiptPhotos(files = []) {
   return Promise.all(files.map(async (file) => ({ url: await saveUploadedFile(file) })));
@@ -82,6 +86,8 @@ async function createVehicleExpense(req, res) {
   if (parsedAmount == null) return res.status(400).json({ error: 'amount must be a non-negative number' });
   const parsedDate = parseDate(date);
   if (!parsedDate) return res.status(400).json({ error: 'date must be a valid date' });
+  const cleanNote = note ? String(note).trim() : undefined;
+  if (cleanNote && cleanNote.length > NOTE_MAX_LENGTH) return res.status(400).json({ error: NOTE_TOO_LONG });
 
   const { vehicle, error } = await resolveVehicleForUser(user, vehicleId);
   if (error) return res.status(error.status).json({ error: error.message });
@@ -98,7 +104,7 @@ async function createVehicleExpense(req, res) {
     tyreNumber2: requiresTyreDetails(cleanCategory) ? cleanTyreNumber2 : undefined,
     amount: parsedAmount,
     date: parsedDate,
-    note: note ? String(note).trim() : undefined,
+    note: cleanNote,
     photos: photos.length ? photos : undefined,
     createdBy: user.id,
   });
@@ -148,7 +154,11 @@ async function updateVehicleExpense(req, res) {
     if (!parsedDate) return res.status(400).json({ error: 'date must be a valid date' });
     expense.date = parsedDate;
   }
-  if (note !== undefined) expense.note = note ? String(note).trim() : undefined;
+  if (note !== undefined) {
+    const cleanNote = note ? String(note).trim() : undefined;
+    if (cleanNote && cleanNote.length > NOTE_MAX_LENGTH) return res.status(400).json({ error: NOTE_TOO_LONG });
+    expense.note = cleanNote;
+  }
   if (req.files?.length) {
     expense.photos = await saveReceiptPhotos(req.files);
     expense.photo = undefined;
