@@ -15,6 +15,15 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   const [sampleError, setSampleError] = useState('');
   const [uploadedSamples, setUploadedSamples] = useState([]);
   const [selectedSampleId, setSelectedSampleId] = useState('');
+  const [sampleType, setSampleType] = useState('');
+  const sampleTypeOptions = [
+    'Advance statement sample',
+    'Diesel Statement Sample',
+    'Trip Create Sample',
+    'Rate Management sample',
+    'KM Table sample',
+    'Toll route Sample',
+  ];
   const [tripUploadFile, setTripUploadFile] = useState(null);
   const [uploadedTripStatements, setUploadedTripStatements] = useState([]);
   const [tripStatementListError, setTripStatementListError] = useState('');
@@ -160,7 +169,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
     try {
       const uploaded = [];
       for (const file of sampleFiles) {
-        const response = await api.uploadVerificationSample(file);
+        const response = await api.uploadVerificationSample(file, sampleType);
         uploaded.push({
           id: response.data?.id,
           originalName: response.data?.originalName || file.name,
@@ -327,36 +336,10 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   return (
     <DashboardDisclosure title="Sample / Rate & Trip Management" className="card verification-tab" testId="sample-rate-trip-card" iconSrc="/dashboard-icons/sample_rate_trip_management.png">
       <div className="verification-uploads">
-        {user?.role === 'super_admin' && (
-          <form onSubmit={uploadSample} className="verification-card verification-card--wide">
-            <label htmlFor="verification-sample-file" className="verification-card-title">Upload sample Excel</label>
-            <input
-              id="verification-sample-file"
-              type="file"
-              multiple
-              className="verification-file-input"
-              accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={(event) => {
-                setSampleFiles(Array.from(event.target.files || []));
-                setSampleMessage('');
-                setSampleError('');
-              }}
-            />
-            <div className="verification-card-actions">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={sampleFiles.length === 0 || sampleUploading || sampleDownloading}
-              >
-                {sampleUploading ? 'Uploading...' : 'Upload sample'}
-              </button>
-            </div>
-          </form>
-        )}
         {uploadedSamples.length > 0 ? (
           <form onSubmit={(event) => event.preventDefault()} className="verification-card verification-card--success">
             <div className="field verification-field-flush">
-              <label htmlFor="uploaded-sample-file" className="verification-card-title">Uploaded sample file</label>
+              <label htmlFor="uploaded-sample-file" className="verification-card-title">Sample</label>
               <select
                 id="uploaded-sample-file"
                 value={selectedSampleId}
@@ -408,8 +391,45 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
         ) : (
           <p className="verification-empty">No custom sample Excel files have been uploaded.</p>
         )}
+        {user?.role === 'super_admin' && (
+          <form onSubmit={uploadSample} className="verification-card verification-card--wide">
+            <label htmlFor="verification-sample-file" className="verification-card-title">Upload sample Excel</label>
+            <label htmlFor="verification-sample-type" className="verification-card-title">Type</label>
+            <select
+              id="verification-sample-type"
+              value={sampleType}
+              onChange={(event) => setSampleType(event.target.value)}
+            >
+              <option value="">Select</option>
+              {sampleTypeOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+            <input
+              id="verification-sample-file"
+              type="file"
+              multiple
+              className="verification-file-input"
+              accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(event) => {
+                setSampleFiles(Array.from(event.target.files || []));
+                setSampleMessage('');
+                setSampleError('');
+              }}
+            />
+            <div className="verification-card-actions">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={sampleFiles.length === 0 || sampleUploading || sampleDownloading}
+              >
+                {sampleUploading ? 'Uploading...' : 'Upload sample'}
+              </button>
+            </div>
+          </form>
+        )}
         <form onSubmit={uploadTripStatement} className="verification-card">
-          <label htmlFor="trip-statement-upload" className="verification-card-title">Trip statement</label>
+          <label htmlFor="trip-statement-upload" className="verification-card-title">Trip create Statement</label>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
             {isSuperAdmin && (
               <div className="field" style={{ minWidth: 220, marginBottom: 0 }}>

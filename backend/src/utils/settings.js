@@ -149,24 +149,33 @@ async function saveShortageRates(rates) {
   return normalized;
 }
 
-function getVerificationSampleExcel() {
-  const value = cache[KEYS.VERIFICATION_SAMPLE_EXCEL];
+function normalizeVerificationSamples(value) {
   const samples = Array.isArray(value) ? value : (value && typeof value === 'object' ? [value] : []);
   return samples.map((sample, index) => sample?.id
     ? sample
     : { ...sample, id: `legacy-${index}-${sample.originalName || 'sample'}` });
 }
 
+function getVerificationSampleExcel() {
+  return normalizeVerificationSamples(cache[KEYS.VERIFICATION_SAMPLE_EXCEL]);
+}
+
+// Reads the stored list rather than the in-memory cache, so a save or delete never drops samples the
+// cache is missing.
+async function loadStoredVerificationSamples() {
+  const doc = await Setting.findOne({ key: KEYS.VERIFICATION_SAMPLE_EXCEL }).lean();
+  return normalizeVerificationSamples(doc?.value);
+}
+
 async function saveVerificationSampleExcel(sample) {
-  const current = getVerificationSampleExcel();
-  const samples = [...current, sample];
+  const samples = [...await loadStoredVerificationSamples(), sample];
   cache[KEYS.VERIFICATION_SAMPLE_EXCEL] = samples;
   await Setting.updateOne({ key: KEYS.VERIFICATION_SAMPLE_EXCEL }, { value: samples }, { upsert: true });
   return samples;
 }
 
 async function deleteVerificationSampleExcel(sampleId) {
-  const samples = getVerificationSampleExcel().filter((sample) => sample.id !== sampleId);
+  const samples = (await loadStoredVerificationSamples()).filter((sample) => sample.id !== sampleId);
   cache[KEYS.VERIFICATION_SAMPLE_EXCEL] = samples;
   await Setting.updateOne({ key: KEYS.VERIFICATION_SAMPLE_EXCEL }, { value: samples }, { upsert: true });
   return samples;

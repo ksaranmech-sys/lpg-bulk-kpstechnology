@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 
+export const TOLL_ROUTE_SAMPLE_TYPE = 'Toll route Sample';
 const errorFallback = 'Failed to load toll route files.';
 
 function errorMessage(error, fallback = 'Failed to update toll route files.') {
@@ -19,6 +20,19 @@ export default function TollRouteUpload({ customerId }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [tollRouteSample, setTollRouteSample] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getMeta()
+      .then((response) => {
+        const samples = (response.data.verificationSamples || [])
+          .filter((sample) => sample.sampleType === TOLL_ROUTE_SAMPLE_TYPE);
+        if (active) setTollRouteSample(samples[samples.length - 1] || null);
+      })
+      .catch(() => { if (active) setTollRouteSample(null); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!customerId) return undefined;
@@ -101,9 +115,64 @@ export default function TollRouteUpload({ customerId }) {
     );
   }
 
+  async function downloadTollRouteSample() {
+    resetMessages();
+    setBusy(true);
+    try {
+      const response = await api.downloadVerificationSample(tollRouteSample.id);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = tollRouteSample.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Failed to download the toll route sample.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={`verification-card${files.length ? ' verification-card--success' : ''}`}>
-      <form onSubmit={uploadFile}>
+      <div className="toll-saved-box" style={{ borderTop: 'none', paddingTop: 0, paddingBottom: 16, borderBottom: '1px solid #e3ecee' }}>
+        <h5 className="section-title" style={{ margin: 0 }}>Toll route files</h5>
+      {tollRouteSample && (
+        <div className="toll-saved-item">
+          <span className="toll-saved-name">
+            Sample: <strong>{tollRouteSample.originalName}</strong>
+          </span>
+          <span className="toll-saved-actions">
+            <button type="button" className="btn btn-primary" onClick={downloadTollRouteSample} disabled={busy}>
+              Download ↓
+            </button>
+          </span>
+        </div>
+      )}
+      {loading && <p>Loading toll route files...</p>}
+      {!loading && files.length === 0 && (
+        <p className="verification-empty">No toll route file has been uploaded for this customer yet.</p>
+      )}
+      {files.map((item) => (
+        <div key={item._id} className="toll-saved-item">
+          <span className="toll-saved-name">
+            Uploaded file: <strong>{item.originalName}</strong>
+            {item.createdAt && <> on {new Date(item.createdAt).toLocaleDateString('en-IN')}</>}
+          </span>
+          <span className="toll-saved-actions">
+            <button type="button" className="btn btn-primary" onClick={() => downloadFile(item)} disabled={busy}>
+              Download ↓
+            </button>
+            <button type="button" className="btn danger" onClick={() => deleteFile(item)} disabled={busy}>
+              Delete
+            </button>
+          </span>
+        </div>
+      ))}
+      </div>
+      <form onSubmit={uploadFile} className="toll-upload-form">
         <label htmlFor="toll-route-upload">Toll route</label>
         <div className="toll-upload-row">
           <input
@@ -122,26 +191,6 @@ export default function TollRouteUpload({ customerId }) {
           </button>
         </div>
       </form>
-      {loading && <p>Loading toll route files...</p>}
-      {!loading && files.length === 0 && (
-        <p className="verification-empty">No toll route file has been uploaded for this customer yet.</p>
-      )}
-      {files.map((item) => (
-        <div key={item._id} className="verification-list-block">
-          <span>
-            Uploaded file: <strong>{item.originalName}</strong>
-            {item.createdAt && <> on {new Date(item.createdAt).toLocaleDateString('en-IN')}</>}
-          </span>
-          <div className="verification-card-actions">
-            <button type="button" className="btn btn-primary" onClick={() => downloadFile(item)} disabled={busy}>
-              Download ↓
-            </button>
-            <button type="button" className="btn danger" onClick={() => deleteFile(item)} disabled={busy}>
-              Delete
-            </button>
-          </div>
-        </div>
-      ))}
       {notice && <p role="status" className="verification-status-success">{notice}</p>}
       {error && <p role="alert" className="error-text">{error}</p>}
     </div>

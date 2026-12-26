@@ -240,8 +240,11 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
         sideUpload={<TollRouteUpload customerId={customerId} />}
       />
 
-      <div className="verification-archive-list" style={{ marginTop: 18 }}>
-        <h4 className="section-title" style={{ margin: '0 0 8px' }}>Archived monthly PDF reports</h4>
+      <DashboardDisclosure
+        title="Archived monthly PDF reports"
+        headingLevel={4}
+        style={{ marginTop: 18 }}
+      >
         {archivesLoading ? <p>Loading archived reports...</p> : archives.length === 0 ? (
           <p style={{ color: '#666' }}>Months with saved verification statements are archived automatically. Save a PDF to archive the selected month now.</p>
         ) : (
@@ -267,7 +270,7 @@ export default function VerificationCombinedSection({ vehicles, loading }) {
             ))}
           </ul>
         )}
-      </div>
+      </DashboardDisclosure>
     </DashboardDisclosure>
   );
 }

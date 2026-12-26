@@ -10,6 +10,7 @@ import { getUploadsKey, readCalculationState, saveUploadCalculationState } from 
 
 const cellStyle = { padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const REFRESH_INTERVAL_MS = 30_000;
+const ADVANCE_SAMPLE_TYPE = 'Advance statement sample';
 
 function currentMonth() {
   const date = new Date();
@@ -52,7 +53,41 @@ export default function AdvanceVerificationSection({
   const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [advanceSample, setAdvanceSample] = useState(null);
+  const [downloadingSample, setDownloadingSample] = useState(false);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getMeta()
+      .then((response) => {
+        const samples = (response.data.verificationSamples || [])
+          .filter((sample) => sample.sampleType === ADVANCE_SAMPLE_TYPE);
+        if (active) setAdvanceSample(samples[samples.length - 1] || null);
+      })
+      .catch(() => { if (active) setAdvanceSample(null); });
+    return () => { active = false; };
+  }, []);
+
+  async function downloadAdvanceSample() {
+    setDownloadingSample(true);
+    setError('');
+    try {
+      const response = await api.downloadVerificationSample(advanceSample.id);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = advanceSample.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(errorMessage(downloadError, 'Failed to download the advance statement sample'));
+    } finally {
+      setDownloadingSample(false);
+    }
+  }
 
   function clearSelectedFile() {
     setFile(null);
@@ -384,6 +419,18 @@ export default function AdvanceVerificationSection({
           <h5 className="section-title" style={{ margin: 0 }}>
             Saved advance statements — {month}
           </h5>
+          {advanceSample && (
+            <div className="toll-saved-item toll-saved-item--end">
+              <span className="toll-saved-name">
+                Sample: <strong>{advanceSample.originalName}</strong>
+              </span>
+              <span className="toll-saved-actions">
+                <button type="button" className="btn btn-primary" onClick={downloadAdvanceSample} disabled={downloadingSample}>
+                  {downloadingSample ? 'Downloading...' : 'Download ↓'}
+                </button>
+              </span>
+            </div>
+          )}
           {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
             <p style={{ color: '#666', margin: '8px 0 0' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
           ) : (

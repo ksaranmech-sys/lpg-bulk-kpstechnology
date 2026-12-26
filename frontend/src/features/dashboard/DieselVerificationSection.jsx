@@ -14,6 +14,7 @@ import { getUploadsKey, readCalculationState, saveUploadCalculationState } from 
 
 const cellStyle = { padding: '8px 10px', textAlign: 'left', borderBottom: '1px solid var(--border)' };
 const REFRESH_INTERVAL_MS = 30_000;
+const DIESEL_SAMPLE_TYPE = 'Diesel Statement Sample';
 
 function currentMonth() {
   const date = new Date();
@@ -56,7 +57,41 @@ export default function DieselVerificationSection({
   const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [dieselSample, setDieselSample] = useState(null);
+  const [downloadingSample, setDownloadingSample] = useState(false);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getMeta()
+      .then((response) => {
+        const samples = (response.data.verificationSamples || [])
+          .filter((sample) => sample.sampleType === DIESEL_SAMPLE_TYPE);
+        if (active) setDieselSample(samples[samples.length - 1] || null);
+      })
+      .catch(() => { if (active) setDieselSample(null); });
+    return () => { active = false; };
+  }, []);
+
+  async function downloadDieselSample() {
+    setDownloadingSample(true);
+    setError('');
+    try {
+      const response = await api.downloadVerificationSample(dieselSample.id);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = dieselSample.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(errorMessage(downloadError, 'Failed to download the diesel statement sample'));
+    } finally {
+      setDownloadingSample(false);
+    }
+  }
 
   function clearSelectedFile() {
     setFile(null);
@@ -343,6 +378,18 @@ export default function DieselVerificationSection({
           <h5 className="section-title" style={{ margin: 0 }}>
             Saved diesel statements — {month}
           </h5>
+          {dieselSample && (
+            <div className="toll-saved-item toll-saved-item--end">
+              <span className="toll-saved-name">
+                Sample: <strong>{dieselSample.originalName}</strong>
+              </span>
+              <span className="toll-saved-actions">
+                <button type="button" className="btn btn-primary" onClick={downloadDieselSample} disabled={downloadingSample}>
+                  {downloadingSample ? 'Downloading...' : 'Download ↓'}
+                </button>
+              </span>
+            </div>
+          )}
           {dataLoading ? <p>Loading saved statements...</p> : uploads.length === 0 ? (
             <p style={{ color: '#666', margin: '8px 0 0' }}>No statements uploaded for {selectedVehicle?.vehicleNumber} in this month.</p>
           ) : (

@@ -9,7 +9,13 @@ jest.mock('../../api/api', () => ({
   createDieselVerification: jest.fn(),
   downloadDieselVerificationFile: jest.fn(),
   deleteDieselVerification: jest.fn(),
+  getMeta: jest.fn(),
+  downloadVerificationSample: jest.fn(),
 }));
+
+beforeEach(() => {
+  api.getMeta.mockResolvedValue({ data: { verificationSamples: [] } });
+});
 
 function mockUploadsForMonth(mock, month, response) {
   mock.mockImplementation(({ month: requestedMonth }) => Promise.resolve(

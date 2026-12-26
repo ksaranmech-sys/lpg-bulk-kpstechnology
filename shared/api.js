@@ -104,8 +104,8 @@ export function createEndpoints(api) {
     updateShortageRates: (shortageRates) => api.put('/meta/shortage-rates', { shortageRates }),
     downloadVerificationSample: (sampleId) =>
       api.get(sampleId ? `/meta/verification-sample/${sampleId}` : '/meta/verification-sample', { responseType: 'blob' }),
-    uploadVerificationSample: (file) =>
-      api.post('/meta/verification-sample', buildFormData({}, file, 'file'), multipart),
+    uploadVerificationSample: (file, sampleType = '') =>
+      api.post('/meta/verification-sample', buildFormData({ sampleType }, file, 'file'), multipart),
     deleteVerificationSample: (sampleId) =>
       api.delete(`/meta/verification-sample/${sampleId}`),
     detectTripStatement: (file) =>

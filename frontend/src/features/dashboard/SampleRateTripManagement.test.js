@@ -126,8 +126,8 @@ test('offers sample download and super admins can upload an Excel sample', async
     const sampleForm = fileInput.closest('form');
     await act(async () => sampleForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
-    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file1);
-    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file2);
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file1, '');
+    expect(api.uploadVerificationSample).toHaveBeenCalledWith(file2, '');
     expect(container.textContent).toContain('2 sample Excel files uploaded successfully.');
 
     api.getMeta.mockResolvedValue({

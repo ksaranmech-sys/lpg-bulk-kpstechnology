@@ -827,6 +827,7 @@ router.get('/', (req, res) => {
     verificationSamples: verificationSamples.map((sample) => ({
       id: sample.id,
       originalName: sample.originalName,
+      sampleType: sample.sampleType || '',
     })),
   });
 });
@@ -867,6 +868,7 @@ router.post('/verification-sample', requireRole(ROLES.SUPER_ADMIN), sampleUpload
   const sample = {
     id,
     originalName,
+    sampleType: String(req.body?.sampleType || '').trim().slice(0, 100),
     contentType: format === 'xls' ? XLS_CONTENT_TYPE : XLSX_CONTENT_TYPE,
     data: req.file.buffer.toString('base64'),
   };
