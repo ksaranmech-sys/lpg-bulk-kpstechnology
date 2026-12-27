@@ -50,6 +50,20 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
 
   const isProvisional = Object.values(driverSalaries).some((salary) => salary?.isProvisional);
 
+  // Same server-generated salary PDF as the driver page; opened in a new tab so the viewer's
+  // Save uses the Content-Disposition filename.
+  async function downloadSalaryPdf(driverId) {
+    const printWindow = window.open('', '_blank');
+    try {
+      const url = await api.getDriverMonthlySummaryUrl(user.customer, driverId, salaryMonth, 'regular');
+      if (printWindow) printWindow.location.href = url;
+      else window.location.href = url;
+    } catch (err) {
+      printWindow?.close();
+      window.alert(err.response?.data?.error || 'Failed to generate salary PDF');
+    }
+  }
+
   return (
     <DashboardDisclosure
       title={`Salary Details (${formatMonthLabel(salaryMonth)}) - Trip Calculation as per trip closed of that month${isProvisional ? ' - Rough estimate' : ''}`}
@@ -111,7 +125,20 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                       <Link to={`/drivers/${user.customer}/${driverId}`}>{driver.displayName || driver.name || 'Unnamed driver'}</Link>
                     </div>
                     <div><strong>Vehicle Number:</strong> {vehicleNumber}</div>
-                    <div><strong>Driver Mobile Number:</strong> {driver.mobileNumber || 'No phone'}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span><strong>Driver Mobile Number:</strong> {driver.mobileNumber || 'No phone'}</span>
+                      <button
+                        type="button"
+                        className="salary-pdf-download"
+                        onClick={() => downloadSalaryPdf(driverId)}
+                        disabled={!salary}
+                        aria-label={`Download salary PDF for ${driver.displayName || driver.name || 'driver'}`}
+                        title="Download salary PDF"
+                        style={{ border: 'none', background: 'none', cursor: salary ? 'pointer' : 'default', fontSize: 16, padding: 0 }}
+                      >
+                        📄⬇
+                      </button>
+                    </div>
                   </div>
                   <table className="salary-summary" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>

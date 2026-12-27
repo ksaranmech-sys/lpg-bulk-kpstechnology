@@ -7,7 +7,46 @@ import * as api from '../../api/api';
 
 jest.mock('../../api/api', () => ({
   getDriverMonthlySalary: jest.fn(),
+  getDriverMonthlySummaryUrl: jest.fn(),
 }));
+
+test('salary PDF icon sits beside the driver mobile number and opens the regular salary PDF', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: false } });
+  api.getDriverMonthlySummaryUrl.mockResolvedValue('https://example.test/salary.pdf');
+  const popup = { location: { href: '' }, close: jest.fn() };
+  const openSpy = jest.spyOn(window, 'open').mockReturnValue(popup);
+  const salaryMonth = currentMonth();
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <SalarySection
+          user={{ role: 'customer_admin', customer: 'customer-1' }}
+          customerData={{ customer: { companyName: 'KPS Transports' }, vehicles: [] }}
+          allDriverUsers={[{ id: 'active-driver', name: 'Active driver', mobileNumber: '9751058486', joiningDate: `${salaryMonth}-01` }]}
+          leaves={[]}
+          leavesLoading={false}
+        />
+      </MemoryRouter>
+    );
+  });
+  await act(async () => {});
+
+  const mobileLine = Array.from(container.querySelectorAll('span')).find((el) => el.textContent.includes('9751058486'));
+  const pdfButton = mobileLine.parentElement.querySelector('button');
+  expect(pdfButton.getAttribute('aria-label')).toContain('Active driver');
+  await act(async () => { pdfButton.click(); });
+
+  expect(api.getDriverMonthlySummaryUrl).toHaveBeenCalledWith('customer-1', 'active-driver', salaryMonth, 'regular');
+  expect(popup.location.href).toBe('https://example.test/salary.pdf');
+
+  openSpy.mockRestore();
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
 
 test('shows only drivers whose active dates overlap the selected salary month', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;

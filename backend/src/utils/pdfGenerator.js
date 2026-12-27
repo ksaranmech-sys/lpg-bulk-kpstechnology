@@ -303,7 +303,7 @@ function buildSalaryCalculationRows(summary, basicSalaryLabel) {
   const subTotal = Number(summary.basicSalary || 0) + Number(summary.kmBeta || 0) + specialTripCharges + Number(summary.totalExpense || 0);
   const salaryRows = [
     [basicSalaryLabel, `Rs ${fmtMoney(summary.basicSalary)}`],
-    [`KM Beta (Total Driver KM ${fmtMoney(summary.corporationKm)} x Rs ${fmtMoney(summary.kmCharges)})`, `Rs ${fmtMoney(summary.kmBeta)}`],
+    [`KM Beta (Total Driver KM ${fmtMoney(Math.round(Number(summary.corporationKm || 0)))} x Rs ${fmtMoney(summary.kmCharges)})`, `Rs ${fmtMoney(summary.kmBeta)}`],
     ['Total Expenses', `Rs ${fmtMoney(summary.totalExpense)}`],
     ['Sub Total', `Rs ${fmtMoney(subTotal)}`],
     ['Total Advance', `Rs ${fmtMoney(summary.totalAdvance)}`],
