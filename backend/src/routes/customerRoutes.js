@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const ctrl = require('../controllers/customerController');
+const managerCtrl = require('../controllers/maintenanceManagerController');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { rules } = require('../middleware/validate');
 const { ROLES } = require('../config/constants');
@@ -72,5 +73,9 @@ router.delete(
   ownCustomerOnly,
   ctrl.deleteVehicleUser
 );
+
+router.get('/:customerId/maintenance-managers', requireRole(ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, managerCtrl.listMaintenanceManagers);
+router.post('/:customerId/maintenance-managers', requireRole(ROLES.CUSTOMER_ADMIN), rules.createMaintenanceManager, ownCustomerOnly, managerCtrl.createMaintenanceManager);
+router.delete('/:customerId/maintenance-managers/:userId', requireRole(ROLES.CUSTOMER_ADMIN), ownCustomerOnly, managerCtrl.deleteMaintenanceManager);
 
 module.exports = router;

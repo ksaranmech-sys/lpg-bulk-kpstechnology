@@ -181,6 +181,13 @@ const rules = {
     optionalNumber('kmCharges'),
     optionalNumber('minKmCharges'),
   ]),
+  createMaintenanceManager: validate([
+    objectId('customerId'),
+    driverName('name'),
+    password(),
+    body('vehicleIds').isArray({ min: 1 }).withMessage('Select at least one vehicle'),
+    body('vehicleIds.*').isMongoId().withMessage('vehicleIds must contain valid ids'),
+  ]),
   updateVehicleUser: validate([
     objectId('customerId'),
     objectId('userId'),

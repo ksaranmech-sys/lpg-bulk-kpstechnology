@@ -133,6 +133,9 @@ async function listVehicles(req, res) {
     filter.customer = user.customer;
   } else if (user.role === ROLES.VEHICLE_USER) {
     filter._id = user.vehicle;
+  } else if (user.role === ROLES.MAINTENANCE_MANAGER) {
+    const manager = await User.findById(user.id).select('assignedVehicles').lean();
+    filter._id = { $in: manager?.assignedVehicles || [] };
   } else if (user.role === ROLES.SUPER_ADMIN && req.query.customerId) {
     filter.customer = req.query.customerId;
   }

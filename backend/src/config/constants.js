@@ -25,6 +25,7 @@ const ROLES = {
   SUPER_ADMIN: 'super_admin', // KPS Technology staff
   CUSTOMER_ADMIN: 'customer_admin', // full access to all vehicles under their customer/subgroup
   VEHICLE_USER: 'vehicle_user', // access limited to a single assigned vehicle
+  MAINTENANCE_MANAGER: 'maintenance_manager', // Vehicle Reminders & Maintenance only, for assignedVehicles
 };
 
 const TRIP_STATUS = {

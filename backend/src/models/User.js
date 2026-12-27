@@ -46,6 +46,8 @@ const userSchema = new mongoose.Schema(
     } },
     // Only set (and only meaningful) when role === 'vehicle_user'
     vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
+    // Only meaningful for role === 'maintenance_manager': the vehicles whose reminders/maintenance they manage.
+    assignedVehicles: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle' }],
     isActive: { type: Boolean, default: true },
     lastLoginAt: { type: Date },
     // Bumped to invalidate every outstanding refresh token (logout everywhere, password reset).
@@ -112,6 +114,7 @@ userSchema.methods.toSafeJSON = function () {
     role: this.role,
     customer: customerId,
     vehicle: vehicleId,
+    assignedVehicles: (this.assignedVehicles || []).map((id) => String(id)),
     isActive: this.isActive,
     recoveryEmail: this.recoveryEmail || null,
     recoveryMobile: this.recoveryMobile || null,

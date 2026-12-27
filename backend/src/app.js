@@ -6,7 +6,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 
-const { requireAuth } = require('./middleware/auth');
+const { requireAuth, guardMaintenanceManagerRoutes } = require('./middleware/auth');
 const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/authRoutes');
 const customerRoutes = require('./routes/customerRoutes');
@@ -56,6 +56,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date().toISO
 // All routes are versioned under /api/v1 so the mobile app can pin to a
 // version and the web app can move to v2 later without breaking the app.
 app.use('/api/', apiLimiter);
+app.use('/api/', guardMaintenanceManagerRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/customers', customerRoutes);
 app.use('/api/v1/vehicles', vehicleRoutes);

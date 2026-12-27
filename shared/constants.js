@@ -2,6 +2,7 @@ export const ROLES = {
   SUPER_ADMIN: 'super_admin',
   CUSTOMER_ADMIN: 'customer_admin',
   VEHICLE_USER: 'vehicle_user',
+  MAINTENANCE_MANAGER: 'maintenance_manager',
 };
 
 export const ADMIN_ROLES = [ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN];

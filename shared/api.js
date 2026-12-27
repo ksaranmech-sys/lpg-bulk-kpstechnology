@@ -242,6 +242,8 @@ export function createEndpoints(api) {
     createVehicleUser: (customerId, data) => api.post(`/customers/${customerId}/users`, data),
     updateVehicleUser: (customerId, userId, data) => api.patch(`/customers/${customerId}/users/${userId}`, data),
     deleteVehicleUser: (customerId, userId) => api.delete(`/customers/${customerId}/users/${userId}`),
+    createMaintenanceManager: (customerId, data) => api.post(`/customers/${customerId}/maintenance-managers`, data),
+    deleteMaintenanceManager: (customerId, userId) => api.delete(`/customers/${customerId}/maintenance-managers/${userId}`),
     bulkUpdateVehicleUsers: (customerId, updates) => api.patch(`/customers/${customerId}/users/bulk`, { updates }),
     bulkDeleteVehicleUsers: (customerId, userIds) => api.delete(`/customers/${customerId}/users/bulk`, { data: { userIds } }),
 

@@ -51,7 +51,7 @@ export default function Dashboard() {
   const { latestTripKmByVehicle, latestOdometerByVehicle } = useLatestVehicleUsageByVehicle(vehicles);
   const reminders = getVehicleReminderItems(vehicles, {
     includeExpiryReminders: ['vehicle_user', 'customer_admin'].includes(user?.role),
-    includeMaintenanceReminders: ['super_admin', 'customer_admin', 'vehicle_user'].includes(user?.role),
+    includeMaintenanceReminders: ['super_admin', 'customer_admin', 'vehicle_user', 'maintenance_manager'].includes(user?.role),
     latestTripKmByVehicle,
     latestOdometerByVehicle,
   });
@@ -271,6 +271,19 @@ export default function Dashboard() {
       )}
       {user?.role === 'vehicle_user' && vehicles[0] && (
         <ClosedTripHistory selectedVehicleId={selectedVehicleId} />
+      )}
+      {user?.role === 'maintenance_manager' && (
+        <div className="customer-admin-section" style={{ order: 0 }}>
+          <VehicleReminderMaintenanceSection
+            vehicles={vehicles}
+            loading={loading}
+            setVehicles={setVehicles}
+            latestTripKmByVehicle={latestTripKmByVehicle}
+            onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
+              vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
+            )))}
+          />
+        </div>
       )}
       {user?.role === 'super_admin' && (
         <div style={{ order: 0 }}>

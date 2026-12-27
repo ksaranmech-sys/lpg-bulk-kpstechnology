@@ -1,5 +1,6 @@
 const { ROLES } = require('../config/constants');
 const Customer = require('../models/Customer');
+const User = require('../models/User');
 const { refreshCustomerRouteKm } = require('../utils/customerRouteKm');
 const { PDF_TOKEN_SCOPE, verifyAccessToken, signPdfToken } = require('../utils/tokens');
 
@@ -51,12 +52,38 @@ function requireRole(...allowedRoles) {
   };
 }
 
+function denyMaintenanceManager(req, res, next) {
+  if (req.user?.role === ROLES.MAINTENANCE_MANAGER) {
+    return res.status(403).json({ error: 'Not allowed for maintenance managers' });
+  }
+  next();
+}
+
+// Maintenance managers may only reach login/meta and the vehicle routes (which apply their own
+// per-vehicle and per-action checks). Everything else under /api/v1 is denied for them.
+const MAINTENANCE_MANAGER_ALLOWED_PREFIXES = ['/api/v1/auth', '/api/v1/meta', '/api/v1/vehicles'];
+function guardMaintenanceManagerRoutes(req, res, next) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return next();
+  let payload;
+  try {
+    payload = verifyAccessToken(header.slice(7));
+  } catch (err) {
+    return next(); // invalid token - requireAuth on the target route returns 401
+  }
+  if (payload.role !== ROLES.MAINTENANCE_MANAGER) return next();
+  const allowed = MAINTENANCE_MANAGER_ALLOWED_PREFIXES.some((p) => req.originalUrl.split('?')[0].startsWith(p));
+  if (!allowed) return res.status(403).json({ error: 'Not allowed for maintenance managers' });
+  next();
+}
+
 /**
  * Ensures the authenticated user is allowed to touch the vehicle referenced
  * by req.params.vehicleId (or a vehicleId resolved earlier onto req.vehicleId).
  * - super_admin: always allowed
  * - customer_admin: allowed for any vehicle under their own customer
  * - vehicle_user: allowed only for their single assigned vehicle
+ * - maintenance_manager: allowed only for vehicles in their assignedVehicles
  *
  * Route handlers still filter DB queries by customer/vehicle scope - this is
  * a defense-in-depth check, not the only check.
@@ -76,6 +103,17 @@ function scopeToVehicle(getVehicleCustomerAndId) {
         return next();
       }
 
+      if (req.user.role === ROLES.MAINTENANCE_MANAGER) {
+        // Read from the database so reassignments take effect without re-login.
+        const manager = await User.findOne({ _id: req.user.id, role: ROLES.MAINTENANCE_MANAGER, isActive: true })
+          .select('assignedVehicles').lean();
+        const assigned = (manager?.assignedVehicles || []).some((id) => String(id) === String(vehicleId));
+        if (!assigned) {
+          return res.status(403).json({ error: 'Access restricted to your assigned vehicles' });
+        }
+        return next();
+      }
+
       // customer_admin: vehicle must belong to their customer
       const { customerId } = await getVehicleCustomerAndId(vehicleId);
       if (String(customerId) !== String(req.user.customer)) {
@@ -88,4 +126,4 @@ function scopeToVehicle(getVehicleCustomerAndId) {
   };
 }
 
-module.exports = { requireAuth, requireRole, scopeToVehicle, signPdfToken };
+module.exports = { requireAuth, requireRole, denyMaintenanceManager, guardMaintenanceManagerRoutes, scopeToVehicle, signPdfToken };
