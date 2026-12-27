@@ -166,14 +166,13 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                       <span><strong>Driver Mobile Number:</strong> {driver.mobileNumber || 'No phone'}</span>
                       <button
                         type="button"
-                        className="salary-pdf-download"
+                        className="toll-pdf-button salary-pdf-download"
                         onClick={() => downloadSalaryPdf(driverId)}
                         disabled={!salary}
                         aria-label={`Download salary PDF for ${driver.displayName || driver.name || 'driver'}`}
                         title="Download salary PDF"
-                        style={{ border: 'none', background: 'none', cursor: salary ? 'pointer' : 'default', fontSize: 16, padding: 0 }}
                       >
-                        📄⬇
+                        PDF ↓
                       </button>
                     </div>
                   </div>
