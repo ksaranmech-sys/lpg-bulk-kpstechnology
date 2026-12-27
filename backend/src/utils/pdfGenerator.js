@@ -330,7 +330,7 @@ function buildSalaryTripRows(trips) {
     trip.isDiverted ? trip.divertUnloadingLocation || '-' : '-',
     trip.isDiverted ? fmtDate(trip.divertDate) : '-',
     trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
-    trip.incomeKm != null && Number(trip.dieselLitres) > 0 ? `${fmtMoney(trip.incomeKm / trip.dieselLitres)} km/L` : '-',
+    trip.settlement?.totalDieselLitres != null ? `${fmtMoney(trip.settlement.totalDieselLitres)} L` : '-',
     trip.incomeKm != null ? `${fmtMoney(trip.incomeKm)} km` : '-',
     `${fmtMoney(trip.dieselLitres || 0)} L`,
     Boolean(trip.dieselEntries?.some((entry) => entry.loadingPointTankFill)),
@@ -354,7 +354,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
   const rowHeight = Math.min(22, (remainingHeight - headerHeight) / (tableRows.length + 1));
   renderSalaryTripsTable(
     doc,
-    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Odometer KM', 'Diesel Trip', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
+    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Odometer KM', 'Diesel(Trip)', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
     tableRows,
     {},
     { rowHeight, headerHeight, fontSize: Math.min(8, Math.max(5.5, rowHeight * 0.36)) }
@@ -454,7 +454,7 @@ function compactStyledSectionHeader(doc, text) {
 function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const columnRatios = [0.04, 0.145, 0.07, 0.075, 0.055, 0.07, 0.07, 0.075, 0.065, 0.04, 0.09, 0.07, 0.07, 0.065];
+  const columnRatios = [0.04, 0.125, 0.07, 0.075, 0.055, 0.07, 0.09, 0.075, 0.065, 0.04, 0.09, 0.07, 0.07, 0.065];
   const numericTrailingCount = 9;
   const rowHeight = options.rowHeight || 22;
   const headerHeight = options.headerHeight || 28;
@@ -511,7 +511,7 @@ function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
   // not just the last one, so the report totals every figure the reader can see per trip.
   let numericColumnX = x + labelWidth;
   for (let index = labelColumnCount; index < headers.length; index += 1) {
-    if (headers[index] === 'Tank Fill' || headers[index] === 'Diesel Trip') {
+    if (headers[index] === 'Tank Fill') {
       continue;
     }
     const columnTotal = rows.reduce((sum, row) => sum + (Number(String(row[index]).replace(/[^0-9.-]/g, '')) || 0), 0);
@@ -520,7 +520,7 @@ function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
     const displayValue = isLastColumn && total.totalValue != null
       ? total.totalValue
       : /km$/i.test(headers[index]) ? `${fmtMoney(columnTotal)} km`
-      : /diesel\s*l/i.test(headers[index]) || /litre/i.test(headers[index]) ? `${fmtMoney(columnTotal)} L`
+      : /diesel\s*l$/i.test(headers[index]) || /diesel\(trip\)/i.test(headers[index]) || /litre/i.test(headers[index]) ? `${fmtMoney(columnTotal)} L`
       : `Rs ${fmtMoney(columnTotal)}`;
     doc.text(displayValue, numericColumnX + 4, totalY + Math.max(2, (rowHeight - fontSize) / 2), { width: columnWidth - 8, align: 'right', lineBreak: false });
     numericColumnX += columnWidth;
