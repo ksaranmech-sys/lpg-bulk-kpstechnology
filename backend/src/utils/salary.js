@@ -7,6 +7,7 @@ const { formatMonth } = require('./pdfGenerator');
 const { findRouteKm, getCorporationKmDetails, getTripCorporationKm } = require('./corporationKm');
 const { routeKmTableForTrip } = require('./customerRouteKm');
 const { computeTripIncome } = require('./tripIncome');
+const { calculateDieselForTripLitres } = require('./tripCalculations');
 const settings = require('./settings');
 const { isDriverAssignedOn } = require('./driverAssignment');
 const { getTripClosedDate, getTripSalaryDate } = require('./tripSalaryDate');
@@ -484,6 +485,24 @@ function calculateTemporaryDriverSegment(month, temporaryDriver, monthTrips, rou
   };
 }
 
+// The trip that follows each trip on the same vehicle (same rule as refreshTripSettlement). It is
+// looked up regardless of month, so the next month's first fill still counts toward this trip.
+async function loadNextTripsByTripId(vehicleId, trips) {
+  const nextTripsByTripId = new Map();
+  if (!trips.length) return nextTripsByTripId;
+  const earliestCreatedAt = Math.min(...trips.map((trip) => new Date(trip.createdAt).getTime()));
+  const laterTrips = await Trip.find({ vehicle: vehicleId, createdAt: { $gt: new Date(earliestCreatedAt) } })
+    .select('createdAt dieselEntries')
+    .sort({ createdAt: 1 });
+  trips.forEach((trip) => {
+    const nextTrip = laterTrips.find((candidate) => (
+      candidate.createdAt > trip.createdAt && String(candidate._id) !== String(trip._id)
+    ));
+    nextTripsByTripId.set(String(trip._id), nextTrip || null);
+  });
+  return nextTripsByTripId;
+}
+
 async function calculateDriverMonthlySalary(customerId, userId, month) {
   const today = new Date();
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
@@ -549,6 +568,7 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
     }
   });
 
+  const nextTripsByTripId = await loadNextTripsByTripId(driver.vehicle, monthTrips);
   const tempDriverInfo = driver.temporaryDriver?.required && driver.temporaryDriver?.joiningDate
     ? driver.temporaryDriver
     : null;
@@ -570,6 +590,8 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
       : assignedTrip;
     const row = buildTripRow(rowTrip, routeKmTable);
     row.previousTripTurnDate = previousTripTurnDates.get(String(trip._id)) || null;
+    row.tripDieselLitres = calculateDieselForTripLitres(trip, nextTripsByTripId.get(String(trip._id)))
+      ?? trip.settlement?.totalDieselLitres ?? null;
     const driverShare = driverShareOf(trip);
     row.corporationKm = round2(row.corporationKm * driverShare);
     if (driverShare <= 0) row.corpKm = null;

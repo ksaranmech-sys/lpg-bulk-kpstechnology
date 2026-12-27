@@ -13,6 +13,7 @@ const Leave = require('../src/models/Leave');
 const metaRoutes = require('../src/routes/metaRoutes');
 const settings = require('../src/utils/settings');
 const {
+  calculateDieselForTripLitres,
   calculateTripKm,
   computeTripSettlement,
 } = require('../src/utils/tripCalculations');
@@ -148,6 +149,14 @@ test('trip close requires loading and unloading location and date', () => {
     loadingDate: new Date('2026-08-01'),
     unloadingLocation: 'Trichy',
   }), ['loading location', 'unloading date']);
+});
+
+test('trip diesel litres use the next trip first fill even when it is in another month', () => {
+  const trip = { dieselEntries: [{ volumeLitres: 100 }, { volumeLitres: 25 }] };
+  const nextTrip = { dieselEntries: [{ volumeLitres: 35 }, { volumeLitres: 500 }] };
+  assert.equal(calculateDieselForTripLitres(trip, nextTrip), 60);
+  assert.equal(calculateDieselForTripLitres(trip, null), null);
+  assert.equal(calculateDieselForTripLitres({ dieselEntries: [] }, nextTrip), null);
 });
 
 test('single-trip settlement diesel includes this trip fills and the next-trip boundary fill', () => {
@@ -729,15 +738,16 @@ test('monthly salary includes a pending-close trip and calculates KM Beta from i
   t.mock.method(User, 'findOne', () => ({ select: async () => driver }));
   t.mock.method(Leave, 'find', () => ({ select: async () => [] }));
   t.mock.method(Trip, 'find', (filter) => {
+    const isLaterTripLookup = Boolean(filter.createdAt);
     const results = filter.nextTrip
       ? [
         { nextTrip: trip._id, loadingDate: new Date('2026-07-20T00:00:00.000Z'), turnDate: new Date('2026-07-22T00:00:00.000Z'), createdAt: new Date('2026-07-21T00:00:00.000Z') },
         { nextTrip: trip._id, loadingDate: new Date('2026-07-28T00:00:00.000Z'), turnDate: new Date('2026-07-30T00:00:00.000Z'), createdAt: new Date('2026-07-29T00:00:00.000Z') },
       ]
-      : [trip];
+      : isLaterTripLookup ? [] : [trip];
     return {
       select(fields) {
-        if (!filter.nextTrip) assert.match(fields, /dieselEntries\.loadingPointTankFill/);
+        if (!filter.nextTrip && !isLaterTripLookup) assert.match(fields, /dieselEntries\.loadingPointTankFill/);
         return this;
       },
       sort(order) {

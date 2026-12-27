@@ -111,6 +111,15 @@ function calculateTripKm(currentTrip, nextTrip) {
  *   stay null until they're entered.
  * @returns {{ ready: boolean, reason?: string, settlement?: object }}
  */
+// Litres charged to this trip: its fills after the first, plus the next trip's first fills.
+// Null until both this trip's first fill and the next trip's first fill exist.
+function calculateDieselForTripLitres(trip, nextTrip) {
+  const dieselEntries = trip?.dieselEntries || [];
+  const nextTripFirstFills = getNextTripFirstFills(nextTrip);
+  if (!dieselEntries[0] || !nextTripFirstFills[0]) return null;
+  return sum(dieselEntries.slice(1), (e) => e.volumeLitres) + sum(nextTripFirstFills, (e) => e.volumeLitres);
+}
+
 function computeTripSettlement(trip, nextTrip) {
   const dieselEntries = trip.dieselEntries || [];
 
@@ -143,9 +152,7 @@ function computeTripSettlement(trip, nextTrip) {
   // fills recorded - if either is missing (closed via a turn/unloading instead), they stay
   // null and get filled in later once the diesel entries exist (refreshRelatedSettlements
   // recomputes this trip's settlement whenever diesel entries change).
-  const dieselForTripLitres = (firstFill && nextTripFirstFill)
-    ? sum(remainingFills, (e) => e.volumeLitres) + sum(nextTripFirstFills, (e) => e.volumeLitres)
-    : null;
+  const dieselForTripLitres = calculateDieselForTripLitres(trip, nextTrip);
 
   // Cost of diesel is informational (not subtracted from advance per spec),
   // but useful for the printable report.
@@ -184,4 +191,4 @@ function round2(n) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
-module.exports = { computeTripSettlement, calculateTripKm };
+module.exports = { computeTripSettlement, calculateTripKm, calculateDieselForTripLitres };
