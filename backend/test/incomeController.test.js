@@ -228,3 +228,33 @@ test('monthly income edits reject a divert adjustment for a non-diverted trip', 
   assert.equal(response.statusCode, 400);
   assert.equal(response.body.error, 'Divert income adjustments require a diverted trip');
 });
+
+test('vehicle income KM returns contiguous months with zero KM when there are no trips', async () => {
+  const Vehicle = require('../src/models/Vehicle');
+  const { getVehicleMonthlyIncomeKm } = require('../src/controllers/incomeController');
+  const originalVehicleFindById = Vehicle.findById;
+  const originalTripFind = Trip.find;
+  const originalSheetFind = RateKmSheet.find;
+  Vehicle.findById = () => ({ select() { return this; }, lean: async () => ({ _id: 'vehicle-1', customer: 'customer-1' }) });
+  Trip.find = () => ({ populate() { return this; }, lean: async () => [] });
+  RateKmSheet.find = () => ({ select() { return this; }, lean: async () => [] });
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; },
+  };
+
+  try {
+    await getVehicleMonthlyIncomeKm({ params: { vehicleId: 'vehicle-1' } }, response);
+  } finally {
+    Vehicle.findById = originalVehicleFindById;
+    Trip.find = originalTripFind;
+    RateKmSheet.find = originalSheetFind;
+  }
+  const { months } = response.body;
+  assert.equal(months.length >= 1, true);
+  assert.deepEqual(months[months.length - 1].km, 0);
+  assert.equal(months[months.length - 1].tripCount, 0);
+  months.forEach((month) => assert.match(month.monthKey, /^\d{4}-\d{2}$/));
+});
+

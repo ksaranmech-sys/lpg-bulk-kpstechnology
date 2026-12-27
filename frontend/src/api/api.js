@@ -68,7 +68,7 @@ export const {
   getRateRevisions, uploadRateSheet, applyRateRevision, deleteRateRevision, deleteAppliedRateRevision, downloadRateRevision,
   getRateKmTable, uploadRateKmTable, applyRateKmTable, downloadRateKmTable, deleteRateKmTable,
   listVehicles, getVehicle, updateVehicle, updateVehicleTyres, updateVehicleMaintenance, updateVehicleWarranties, deleteVehicle, updateVehicleReminderDates, listVehicleHistory, sendVehicleReminder,
-  listTripsForVehicle, createTrip, getTrip, deleteTrip,
+  listTripsForVehicle, getVehicleIncomeKm, createTrip, getTrip, deleteTrip,
   addAdvance, updateAdvance, deleteAdvance,
   setLoadingDetails, deleteLoadingExpense, setStartOdometer,
   setUnloading, setTurnDetails, setUnloadingTurnDetails, deleteUnloadingTurnDetails,

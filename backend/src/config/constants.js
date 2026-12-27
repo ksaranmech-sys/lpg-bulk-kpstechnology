@@ -211,7 +211,6 @@ const VEHICLE_TYRE_POSITIONS = [
 // Monthly Income cut-off per vehicle corporation: a month's income includes unloadings up to this
 // day of the NEXT month (BPC: 1-5 Oct still count in September). Corporations not listed (IOC,
 // HPC, ...) use the calendar month.
-// Also exported from shared/constants.js for the frontend; keep both in sync.
 const MONTHLY_INCOME_CUTOFF_DAY = { BPC: 5 };
 // Vehicle corporations whose month is billed in two halves: 1st-15th and 16th-month end.
 const MONTHLY_INCOME_HALF_MONTH_CORPORATIONS = ['IOC', 'HPC'];

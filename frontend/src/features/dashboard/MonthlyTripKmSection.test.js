@@ -6,7 +6,7 @@ import * as api from '../../api/api';
 import { downloadSectionReportExcel, printSectionReport } from './SectionReport';
 
 jest.mock('../../api/api', () => ({
-  listTripsForVehicle: jest.fn(),
+  getVehicleIncomeKm: jest.fn(),
 }));
 
 jest.mock('./SectionReport', () => ({
@@ -36,11 +36,11 @@ test('selecting a vehicle shows its last-12-months table under the chart', async
   thirteenMonthsAgo.setDate(1);
   thirteenMonthsAgo.setMonth(thirteenMonthsAgo.getMonth() - 13);
   const oldMonthKey = `${thirteenMonthsAgo.getFullYear()}-${String(thirteenMonthsAgo.getMonth() + 1).padStart(2, '0')}`;
-  api.listTripsForVehicle.mockResolvedValue({
+  api.getVehicleIncomeKm.mockResolvedValue({
     data: {
-      trips: [
-        { status: 'closed', turnDate: `${previousMonthKey}-10`, driverKm: 120 },
-        { status: 'closed', turnDate: `${oldMonthKey}-10`, driverKm: 999 },
+      months: [
+        { monthKey: previousMonthKey, tripCount: 1, km: 120 },
+        { monthKey: oldMonthKey, tripCount: 1, km: 999 },
       ],
     },
   });
@@ -70,7 +70,7 @@ test('selecting a vehicle shows its last-12-months table under the chart', async
 
 test('defaults to All vehicles with a monthly chart and no month selector', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  api.getVehicleIncomeKm.mockResolvedValue({ data: { months: [] } });
   const container = document.createElement('div');
   const root = createRoot(container);
 
@@ -82,8 +82,8 @@ test('defaults to All vehicles with a monthly chart and no month selector', asyn
   expect(container.querySelector('.section-period-month')).toBeNull();
   expect(container.textContent).toContain('Monthly KM - All vehicles');
   expect(container.textContent).toContain('Chart months 12');
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-1');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-2');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
@@ -96,23 +96,23 @@ test('Download PDF loads trips for every vehicle when All vehicles is selected',
     callback(0);
     return 0;
   });
-  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  api.getVehicleIncomeKm.mockResolvedValue({ data: { months: [] } });
   const container = document.createElement('div');
   const root = createRoot(container);
 
   await act(async () => {
     root.render(<MonthlyTripKmSection vehicles={vehicles} loading={false} />);
   });
-  api.listTripsForVehicle.mockClear();
+  api.getVehicleIncomeKm.mockClear();
 
   await act(async () => {
     buttonByText(container, 'Download PDF').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  expect(api.listTripsForVehicle).toHaveBeenCalledTimes(2);
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledTimes(2);
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-1');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-2');
   expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
 
   frameSpy.mockRestore();
@@ -126,8 +126,8 @@ test('Download Excel is limited to the selected vehicle', async () => {
     callback(0);
     return 0;
   });
-  api.listTripsForVehicle.mockClear();
-  api.listTripsForVehicle.mockResolvedValue({ data: { trips: [] } });
+  api.getVehicleIncomeKm.mockClear();
+  api.getVehicleIncomeKm.mockResolvedValue({ data: { months: [] } });
   const container = document.createElement('div');
   const root = createRoot(container);
 
@@ -141,15 +141,15 @@ test('Download Excel is limited to the selected vehicle', async () => {
     vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
   expect(container.querySelector('#monthly-trip-km-vehicle').value).toBe('vehicle-2');
-  api.listTripsForVehicle.mockClear();
+  api.getVehicleIncomeKm.mockClear();
 
   await act(async () => {
     buttonByText(container, 'Download Excel').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  expect(api.listTripsForVehicle).toHaveBeenCalledTimes(1);
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-2');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledTimes(1);
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-2');
   expect(downloadSectionReportExcel).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
 
   frameSpy.mockRestore();

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('../controllers/vehicleController');
 const tripCtrl = require('../controllers/tripController');
+const incomeCtrl = require('../controllers/incomeController');
 const { requireAuth, scopeToVehicle } = require('../middleware/auth');
 const { upload } = require('../middleware/upload');
 const { rules } = require('../middleware/validate');
@@ -29,5 +30,6 @@ router.post('/:vehicleId/reminders/send', vehicleScope, ctrl.sendVehicleReminder
 // Trips nested under vehicle
 router.post('/:vehicleId/trips', vehicleScope, rules.createTrip, tripCtrl.createTrip);
 router.get('/:vehicleId/trips', vehicleScope, tripCtrl.listTripsForVehicle);
+router.get('/:vehicleId/income-km', vehicleScope, incomeCtrl.getVehicleMonthlyIncomeKm);
 
 module.exports = router;

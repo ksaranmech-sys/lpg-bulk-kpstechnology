@@ -37,8 +37,6 @@ export function dieselEntryError(volumeLitres, totalValue) {
 
 // Oil / gas company a vehicle is contracted to (keep in sync with backend VEHICLE_CORPORATIONS).
 export const VEHICLE_CORPORATIONS = Object.freeze(['IOC', 'BPC', 'HPC', 'Total Gas', 'Super Gas']);
-// Keep in sync with backend/src/config/constants.js MONTHLY_INCOME_CUTOFF_DAY.
-export const MONTHLY_INCOME_CUTOFF_DAY = Object.freeze({ BPC: 5 });
 
 export const MOBILE_NUMBER_PATTERN = /^\d{10}$/;
 export const VEHICLE_NUMBER_PATTERN = /^[A-Za-z]{2}/;

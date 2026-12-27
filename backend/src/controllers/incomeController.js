@@ -2,8 +2,10 @@
 // grouped by corporation. Admin-only (super_admin or the customer's own admin).
 const Trip = require('../models/Trip');
 const Customer = require('../models/Customer');
+const Vehicle = require('../models/Vehicle');
 const { loadCustomerRouteKmRows } = require('../utils/customerRouteKm');
 const settings = require('../utils/settings');
+const dieselPrices = require('../utils/dieselPrices');
 const { CLOSED_TRIP_EDIT_ERROR, isClosedTripEditable } = require('../utils/tripEditPolicy');
 const { loadTollChargeUploadsForCustomerMonths } = require('./tollChargeCalculationController');
 const {
@@ -11,6 +13,7 @@ const {
   defaultIncomeMonth,
   buildMonthlyIncome,
   loadTripsForMonth,
+  previousMonthKey,
 } = require('../utils/monthlyIncome');
 const {
   getTollStatementMonths,
@@ -144,4 +147,59 @@ async function updateCustomerMonthlyIncomeRow(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getCustomerMonthlyIncome, downloadCustomerMonthlyIncomePdf, downloadCustomerMonthlyIncomeXlsx, updateCustomerMonthlyIncomeRow };
+function monthKeysBetween(from, to) {
+  const keys = [];
+  let [year, month] = from.split('-').map(Number);
+  const [lastYear, lastMonth] = to.split('-').map(Number);
+  while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+    keys.push(`${year}-${String(month).padStart(2, '0')}`);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return keys;
+}
+
+// GET /api/v1/vehicles/:vehicleId/income-km
+// Monthly KM for one vehicle, from the same income calculation as the Monthly Income report (billing month,
+// cut-off, divert legs and the Rate KM table of each month). Returns contiguous months from the first trip month
+// (one month earlier, to cover cut-off shifts) through the current month.
+async function getVehicleMonthlyIncomeKm(req, res) {
+  const vehicle = await Vehicle.findById(req.params.vehicleId).select('customer').lean();
+  if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
+  const trips = await Trip.find({
+    customer: vehicle.customer,
+    vehicle: vehicle._id,
+    $or: [{ unloadingDate: { $ne: null } }, { divertDate: { $ne: null } }],
+  })
+    .populate('vehicle', 'vehicleNumber corporation')
+    .lean();
+
+  const currentMonth = dieselPrices.currentMonthKey();
+  const legDates = trips.flatMap((trip) => [trip.unloadingDate, trip.divertDate])
+    .filter(Boolean)
+    .map((date) => new Date(date).getTime());
+  const firstMonth = legDates.length
+    ? previousMonthKey(dieselPrices.istDayKey(new Date(Math.min(...legDates))).slice(0, 7))
+    : currentMonth;
+
+  const months = await Promise.all(monthKeysBetween(firstMonth, currentMonth).map(async (monthKey) => {
+    const routeKmRows = await loadCustomerRouteKmRows(vehicle.customer, `${monthKey}-01`);
+    const income = buildMonthlyIncome(trips, monthKey, routeKmRows || []);
+    const rows = income.groups.flatMap((group) => group.periods.flatMap((period) => period.states.flatMap((state) => state.rows)));
+    const km = rows.reduce((sum, row) => sum + (Number.isFinite(row.incomeKm) ? row.incomeKm : 0), 0);
+    const tripCount = new Set(rows.map((row) => row.tripId)).size;
+    return { monthKey, km, tripCount };
+  }));
+  res.json({ months });
+}
+
+module.exports = {
+  getCustomerMonthlyIncome,
+  downloadCustomerMonthlyIncomePdf,
+  downloadCustomerMonthlyIncomeXlsx,
+  updateCustomerMonthlyIncomeRow,
+  getVehicleMonthlyIncomeKm,
+};

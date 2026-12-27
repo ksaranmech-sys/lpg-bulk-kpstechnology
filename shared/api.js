@@ -170,6 +170,7 @@ export function createEndpoints(api) {
     // ---- Trips ----
     listTripsForVehicle: (vehicleId, status) =>
       api.get(`/vehicles/${vehicleId}/trips`, { params: status ? { status } : {} }),
+    getVehicleIncomeKm: (vehicleId) => api.get(`/vehicles/${vehicleId}/income-km`),
     createTrip: (vehicleId, data) => api.post(`/vehicles/${vehicleId}/trips`, data),
     getTrip: (tripId) => api.get(`/trips/${tripId}`),
     deleteTrip: (tripId) => api.delete(`/trips/${tripId}`),
