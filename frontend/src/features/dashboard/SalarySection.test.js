@@ -48,6 +48,49 @@ test('salary PDF icon sits beside the driver mobile number and opens the regular
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+test('download all PDFs saves each listed driver salary PDF as a file', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: false } });
+  api.getDriverMonthlySummaryUrl.mockResolvedValue('https://example.test/salary.pdf');
+  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, blob: async () => new Blob(['pdf']) });
+  global.URL.createObjectURL = jest.fn(() => 'blob:salary');
+  global.URL.revokeObjectURL = jest.fn();
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <SalarySection
+          user={{ role: 'customer_admin', customer: 'customer-1' }}
+          customerData={{ customer: { companyName: 'KPS Transports' }, vehicles: [] }}
+          allDriverUsers={[
+            { id: 'driver-a', name: 'Driver A', joiningDate: `${currentMonth()}-01` },
+            { id: 'driver-b', name: 'Driver B', joiningDate: `${currentMonth()}-01` },
+          ]}
+          leaves={[]}
+          leavesLoading={false}
+        />
+      </MemoryRouter>
+    );
+  });
+
+  const downloadAll = container.querySelector('.salary-pdf-download-all');
+  await act(async () => {
+    downloadAll.click();
+  });
+
+  expect(api.getDriverMonthlySummaryUrl).toHaveBeenCalledTimes(2);
+  expect(fetchSpy).toHaveBeenCalledTimes(2);
+  expect(clickSpy).toHaveBeenCalledTimes(2);
+
+  fetchSpy.mockRestore();
+  clickSpy.mockRestore();
+  await act(async () => root.unmount());
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 test('shows only drivers whose active dates overlap the selected salary month', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: true } });

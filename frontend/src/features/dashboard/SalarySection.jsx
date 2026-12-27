@@ -11,6 +11,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   const [salaryMonth, setSalaryMonth] = useState(currentMonth);
   const [showArchivedSalary, setShowArchivedSalary] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [allPdfsDownloading, setAllPdfsDownloading] = useState(false);
   const salaryVehicles = customerData?.vehicles || [];
 
   const monthStart = new Date(`${salaryMonth}-01T00:00:00`);
@@ -64,6 +65,44 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     }
   }
 
+  // Fetches each listed driver's PDF and saves it as a file. Saving via blob avoids the popup
+  // blocker that would stop a batch of new tabs after the first.
+  async function downloadAllSalaryPdfs() {
+    const failed = [];
+    setAllPdfsDownloading(true);
+    try {
+      for (const driver of visibleSalaryDrivers) {
+        const driverId = driver.id || driver._id;
+        const driverName = driver.displayName || driver.name || 'driver';
+        if (!driverSalaries[driverId]) {
+          failed.push(driverName);
+          continue;
+        }
+        try {
+          const url = await api.getDriverMonthlySummaryUrl(user.customer, driverId, salaryMonth, 'regular', true);
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const blob = await res.blob();
+          const vehicleNumber = customerData?.vehicles?.find((vehicle) => String(vehicle._id) === String(driver.vehicle))?.vehicleNumber || 'Unassigned';
+          const fileName = `Salary-${vehicleNumber}-${driverName}-${salaryMonth}.pdf`.replace(/[^\w.-]+/g, '_');
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch {
+          failed.push(driverName);
+        }
+      }
+    } finally {
+      setAllPdfsDownloading(false);
+    }
+    if (failed.length) window.alert(`Failed to download salary PDF for: ${failed.join(', ')}`);
+  }
+
   return (
     <DashboardDisclosure
       title={`Salary Details (${formatMonthLabel(salaryMonth)}) - Trip Calculation as per trip closed of that month${isProvisional ? ' - Rough estimate' : ''}`}
@@ -78,17 +117,30 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
           ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
           : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
       </p>
-      {salaryVehicles.length > 0 && (
-        <div className="field" style={{ maxWidth: 420 }}>
-          <label htmlFor="salary-vehicle-filter">Select Vehicle</label>
-          <SearchableVehicleSelect
-            id="salary-vehicle-filter"
-            vehicles={salaryVehicles}
-            value={selectedVehicleId}
-            onChange={setSelectedVehicleId}
-            allOptionLabel="All vehicles"
-          />
-        </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+        {salaryVehicles.length > 0 && (
+          <div className="field" style={{ maxWidth: 420, flex: '1 1 260px' }}>
+            <label htmlFor="salary-vehicle-filter">Select Vehicle</label>
+            <SearchableVehicleSelect
+              id="salary-vehicle-filter"
+              vehicles={salaryVehicles}
+              value={selectedVehicleId}
+              onChange={setSelectedVehicleId}
+              allOptionLabel="All vehicles"
+            />
+          </div>
+        )}
+        <button
+          type="button"
+          className="salary-pdf-download-all"
+          onClick={downloadAllSalaryPdfs}
+          disabled={allPdfsDownloading || !visibleSalaryDrivers.some((driver) => driverSalaries[driver.id || driver._id])}
+          title="Download the salary PDF of every driver listed below"
+          style={{ marginBottom: 8 }}
+        >
+          {allPdfsDownloading ? 'Downloading...' : '📄⬇ Download all PDFs'}
+        </button>
+      </div>
       )}
       {salaryDrivers.length === 0 ? (
         <p>No drivers active during this month.</p>
