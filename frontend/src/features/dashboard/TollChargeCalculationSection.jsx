@@ -64,14 +64,14 @@ function sameNames(first, second) {
 }
 
 // Names left over after pairing each name with an equal first word in the other list.
-function unmatchedTollNames(names, otherNames) {
+function unmatchedTollNames(items, otherNames, nameOf = (name) => name) {
   const counts = new Map();
   otherNames.forEach((name) => {
     const key = tollFirstName(name);
     counts.set(key, (counts.get(key) || 0) + 1);
   });
-  return names.filter((name) => {
-    const key = tollFirstName(name);
+  return items.filter((item) => {
+    const key = tollFirstName(nameOf(item));
     const count = counts.get(key) || 0;
     if (count > 0) {
       counts.set(key, count - 1);
@@ -90,14 +90,23 @@ function tollStatusForRow(row, tollRoutes) {
   const tripNames = sortedTollNames(row.tollNames);
   const namesMatch = matchingRoutes.some((route) => sameNames(tripNames, sortedTollNames(route.tollNames)));
   if (namesMatch) return TOLL_STATUS.green;
-  const statementNames = (row.tollNames || []).filter(Boolean);
-  const statementOnlyNames = unmatchedTollNames(statementNames, matchingRoutes[0].tollNames || []);
-  if (!statementOnlyNames.length) return TOLL_STATUS.green;
-  const routeOnlyNames = unmatchedTollNames(matchingRoutes[0].tollNames || [], statementNames);
+  const statementEntries = (row.tollEntries || []).filter((entry) => entry.name);
+  const statementOnlyEntries = unmatchedTollNames(
+    statementEntries,
+    matchingRoutes[0].tollNames || [],
+    (entry) => entry.name
+  );
+  if (!statementOnlyEntries.length) return TOLL_STATUS.green;
+  const routeOnlyNames = unmatchedTollNames(matchingRoutes[0].tollNames || [], row.tollNames || []);
+  const statementOnlyTotalCents = statementOnlyEntries.reduce(
+    (sum, entry) => sum + Math.round(Number(entry.amount) * 100),
+    0
+  );
   return {
     ...TOLL_STATUS.red,
     routeOnlyNames,
-    statementOnlyNames,
+    statementOnlyEntries,
+    statementOnlyTotal: statementOnlyTotalCents / 100,
   };
 }
 
@@ -543,9 +552,15 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                                 <span className="toll-status-tooltip" role="tooltip">
                                   <strong>Statement toll names</strong>
                                   <span className="toll-tooltip-statement">
-                                    {status.statementOnlyNames.map((name) => (
-                                      <span key={name}>{name}</span>
+                                    {status.statementOnlyEntries.map((entry, entryIndex) => (
+                                      <span key={`${entry.name}-${entryIndex}`} className="toll-tooltip-entry">
+                                        <span>{entry.name}</span>
+                                        <span>{tollAmountFormatter.format(entry.amount)}</span>
+                                      </span>
                                     ))}
+                                  </span>
+                                  <span className="toll-tooltip-total">
+                                    Total: {tollAmountFormatter.format(status.statementOnlyTotal)}
                                   </span>
                                 </span>
                               </span>
@@ -628,8 +643,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                     <td>
                       {status.key === 'red' ? (
                         <>
-                          {status.statementOnlyNames.map((name) => (
-                            <div key={name} data-excel-line>{name}</div>
+                          {status.statementOnlyEntries.map((entry, entryIndex) => (
+                            <div key={`${entry.name}-${entryIndex}`} data-excel-line>{entry.name}</div>
                           ))}
                         </>
                       ) : status.label}

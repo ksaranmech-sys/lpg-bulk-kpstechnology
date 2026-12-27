@@ -381,7 +381,8 @@ test('marks a trip green when its route and toll names match, and red when names
 
   const red = await renderStatus([{ route, tollNames: ['Chennai Toll Plaza'] }]);
   expect(red.querySelector('.toll-status-red')).not.toBeNull();
-  expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('ATHUR TOLL PLAZA');
+  expect(red.querySelector('.toll-tooltip-statement').textContent).toBe('ATHUR TOLL PLAZA₹50.00');
+  expect(red.querySelector('.toll-tooltip-total').textContent).toContain('₹50.00');
   expect(red.querySelector('.toll-tooltip-route')).toBeNull();
   expect(red.querySelector('.toll-tooltip-columns')).toBeNull();
   expect(red.querySelector('.toll-pdf-button')).not.toBeNull();

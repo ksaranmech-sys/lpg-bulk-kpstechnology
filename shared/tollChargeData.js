@@ -104,6 +104,13 @@ export function buildTollVerificationRows(
         return Number.isFinite(amount) ? sum + Math.round(amount * 100) : sum;
       }, 0);
 
+      const tollEntries = matchingRecords
+        .map(({ record }) => ({
+          name: record.tollPlazaName || record.tollRouteName || '',
+          amount: Math.round(Number(record.amount) * 100) / 100 || 0,
+        }))
+        .filter((entry) => entry.name);
+
       return {
         id: trip._id,
         loading: trip.loadingLocation || '',
@@ -112,9 +119,8 @@ export function buildTollVerificationRows(
         fillingOrderLocation: trip.fillingOrderLocation || '',
         loadTurnDate: trip.turnDate || null,
         tollFromDocument: interval ? amountCents / 100 : null,
-        tollNames: matchingRecords
-          .map(({ record }) => record.tollPlazaName || record.tollRouteName || '')
-          .filter(Boolean),
+        tollEntries,
+        tollNames: tollEntries.map((entry) => entry.name),
       };
     });
 }

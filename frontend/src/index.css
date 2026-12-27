@@ -629,6 +629,20 @@ tbody tr:hover { background: #f7fbfa; }
   color: #c62828;
   font-weight: 600;
 }
+.toll-tooltip-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.toll-tooltip-total {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f1b0b7;
+  color: #c62828;
+  font-weight: 700;
+  text-align: right;
+}
 .toll-calculation-table th:nth-child(1),
 .toll-calculation-table td:nth-child(1) { width: 5%; }
 .toll-calculation-table th:nth-child(2),
