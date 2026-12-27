@@ -36,6 +36,11 @@ function sumIncomeRows(rows) {
   return totals;
 }
 
+function sumIncomeKm(rows) {
+  const kmRows = rows.filter((row) => Number.isFinite(row.incomeKm));
+  return kmRows.length ? round2(kmRows.reduce((sum, row) => sum + row.incomeKm, 0)) : null;
+}
+
 // Plant (unloading location) names are compared ignoring case and surrounding spaces.
 const plantKey = (value) => String(value || '').trim().toUpperCase();
 // Vehicle numbers are matched ignoring spaces and case, so "tn 88" finds "TN88L9439".
@@ -220,6 +225,7 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
   const plantList = plantOptionsFor(group.rows);
   const rows = plant ? group.rows.filter((row) => plantKey(row.unloadingLocation) === plant) : group.rows;
   const totals = plant ? sumIncomeRows(rows) : group.totals;
+  const incomeKmTotal = sumIncomeKm(rows);
   // The dropdown sits inside <summary>; stopping the click keeps it from opening or closing the state block.
   const keepOpen = (event) => {
     event.preventDefault();
@@ -338,12 +344,17 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
               />
             ))}
             <tr>
-              <td style={{ ...right, fontWeight: 700 }} colSpan={9}>
+              <td style={{ ...right, fontWeight: 700 }} colSpan={7}>
                 ₹Total {routeCorporation}
                 {totals.pricedTrips < totals.trips && (
                   <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>{totals.trips - totals.pricedTrips} unloading(s) without income not included</div>
                 )}
               </td>
+              <td className="num" style={{ ...right, fontWeight: 700 }}>
+                {incomeKmTotal == null ? '-' : formatMoneyNumber(incomeKmTotal)}
+              </td>
+              <td className="num" style={{ ...right, fontWeight: 700 }} />
+
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.tripIncome)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.shortage)}</td>
               <td className="num" style={{ ...right, fontWeight: 700 }}>{formatTotal(totals.recoveryExtra ?? 0)}</td>

@@ -194,7 +194,7 @@ test('shows the current month by default, split by vehicle corporation then rout
     '1', 'KA01AA0001', 'AEGIS, Mangalore', 'Belgaum', '05/09/2026', '18 t', '07/09/2026',
     '76.00', '3.25', '10,000.00', '100.00', '0.00', '200.00', '3,920.00', '5,780.00', '1,875.00',
   ]);
-  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '10,001', '100', '0', '201', '3,921', '5,780', '1,875.00']);
+  expect(kaRows[1]).toEqual(['₹Total IOC-KA', '76.00', '', '10,001', '100', '0', '201', '3,921', '5,780', '1,875.00']);
   expect(kaRows[1].slice(1).join('')).not.toContain('₹');
   expect(ka.querySelector('tbody tr td a').getAttribute('href')).toBe('/trips/t1');
   expect(ka.querySelector('tbody tr td:nth-child(2)').textContent).not.toContain('IOC');
