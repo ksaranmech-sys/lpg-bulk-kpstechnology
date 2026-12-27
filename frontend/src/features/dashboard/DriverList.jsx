@@ -413,19 +413,21 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
         />
       )}
       {footer}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-        <button type="button" className="btn secondary" onClick={() => setShowMaintenanceManagerForm((current) => !current)}>
-          Maintenance Manager
-        </button>
+      <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+          <button type="button" className="btn secondary" onClick={() => setShowMaintenanceManagerForm((current) => !current)}>
+            Maintenance Manager
+          </button>
+        </div>
+        <MaintenanceManagerSection
+          customerId={user?.customer}
+          users={customerData?.users}
+          vehicles={customerData?.vehicles}
+          setUsers={(update) => setCustomerData((current) => (current ? { ...current, users: update(current.users || []) } : current))}
+          showForm={showMaintenanceManagerForm}
+          onCloseForm={() => setShowMaintenanceManagerForm(false)}
+        />
       </div>
-      <MaintenanceManagerSection
-        customerId={user?.customer}
-        users={customerData?.users}
-        vehicles={customerData?.vehicles}
-        setUsers={(update) => setCustomerData((current) => (current ? { ...current, users: update(current.users || []) } : current))}
-        showForm={showMaintenanceManagerForm}
-        onCloseForm={() => setShowMaintenanceManagerForm(false)}
-      />
     </DashboardDisclosure>
   );
 }

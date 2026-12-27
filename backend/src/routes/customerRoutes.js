@@ -76,6 +76,8 @@ router.delete(
 
 router.get('/:customerId/maintenance-managers', requireRole(ROLES.CUSTOMER_ADMIN), rules.customerId, ownCustomerOnly, managerCtrl.listMaintenanceManagers);
 router.post('/:customerId/maintenance-managers', requireRole(ROLES.CUSTOMER_ADMIN), rules.createMaintenanceManager, ownCustomerOnly, managerCtrl.createMaintenanceManager);
+router.put('/:customerId/maintenance-managers/:userId', requireRole(ROLES.CUSTOMER_ADMIN), rules.updateMaintenanceManager, ownCustomerOnly,
+managerCtrl.updateMaintenanceManager);
 router.delete('/:customerId/maintenance-managers/:userId', requireRole(ROLES.CUSTOMER_ADMIN), ownCustomerOnly, managerCtrl.deleteMaintenanceManager);
 
 module.exports = router;

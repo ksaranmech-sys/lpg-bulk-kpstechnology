@@ -188,6 +188,13 @@ const rules = {
     body('vehicleIds').isArray({ min: 1 }).withMessage('Select at least one vehicle'),
     body('vehicleIds.*').isMongoId().withMessage('vehicleIds must contain valid ids'),
   ]),
+  updateMaintenanceManager: validate([
+    objectId('customerId'),
+    objectId('userId'),
+    body('vehicleIds').isArray({ min: 1 }).withMessage('Select at least one vehicle'),
+    body('vehicleIds.*').isMongoId().withMessage('vehicleIds must contain valid ids'),
+    body('password').optional({ values: 'falsy' }).isString().isLength({ min: 6, max: 128 }).withMessage('password must be 6-128 characters'),
+  ]),
   updateVehicleUser: validate([
     objectId('customerId'),
     objectId('userId'),

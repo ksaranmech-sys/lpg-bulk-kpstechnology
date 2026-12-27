@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { driverNameInput } from '@kps/shared';
 import * as api from '../../api/api';
 
@@ -6,11 +6,26 @@ const EMPTY_MANAGER_FORM = { name: '', password: '', vehicleIds: [] };
 
 export default function MaintenanceManagerSection({ customerId, users, vehicles, setUsers, showForm, onCloseForm }) {
   const [form, setForm] = useState(EMPTY_MANAGER_FORM);
+  const [editingId, setEditingId] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Opening the add form from the button always starts blank, even after an edit was cancelled mid-way.
+  useEffect(() => {
+    if (showForm) {
+      setEditingId('');
+      setForm(EMPTY_MANAGER_FORM);
+      setError('');
+    }
+  }, [showForm]);
+
   const managers = (users || []).filter((item) => item.role === 'maintenance_manager');
-  const vehiclesWithManager = new Set(managers.flatMap((manager) => (manager.assignedVehicles || []).map(String)));
+  const vehiclesWithManager = new Set(
+    managers
+      .filter((manager) => String(manager.id || manager._id) !== editingId)
+      .flatMap((manager) => (manager.assignedVehicles || []).map(String))
+  );
+  const formOpen = showForm || Boolean(editingId);
 
   function toggleVehicle(vehicleId) {
     setForm((current) => ({
@@ -22,22 +37,42 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
   }
 
   function closeForm() {
+    setEditingId('');
     setForm(EMPTY_MANAGER_FORM);
     setError('');
     onCloseForm();
   }
 
-  async function addManager(e) {
+  function startEdit(manager) {
+    setEditingId(String(manager.id || manager._id));
+    setForm({
+      name: manager.name,
+      password: '',
+      vehicleIds: (manager.assignedVehicles || []).map(String),
+    });
+    setError('');
+  }
+
+  async function saveManager(e) {
     e.preventDefault();
     setError('');
     setSaving(true);
     try {
-      const res = await api.createMaintenanceManager(customerId, form);
-      setUsers((current) => [...current, res.data.user].sort((a, b) => a.username.localeCompare(b.username)));
-      setForm(EMPTY_MANAGER_FORM);
-      onCloseForm();
+      if (editingId) {
+        const res = await api.updateMaintenanceManager(customerId, editingId, {
+          vehicleIds: form.vehicleIds,
+          ...(form.password ? { password: form.password } : {}),
+        });
+        setUsers((current) => current.map((entry) => (
+          String(entry.id || entry._id) === editingId ? res.data.user : entry
+        )));
+      } else {
+        const res = await api.createMaintenanceManager(customerId, form);
+        setUsers((current) => [...current, res.data.user].sort((a, b) => a.username.localeCompare(b.username)));
+      }
+      closeForm();
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to add maintenance manager');
+      setError(err.response?.data?.error || (editingId ? 'Failed to update maintenance manager' : 'Failed to add maintenance manager'));
     } finally {
       setSaving(false);
     }
@@ -65,14 +100,17 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
               <span>
                 {manager.name} ({(manager.assignedVehicles || []).length} vehicle{(manager.assignedVehicles || []).length === 1 ? '' : 's'})
               </span>
-              <button type="button" className="btn danger" onClick={() => removeManager(manager)}>Remove</button>
+              <span style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn secondary" onClick={() => startEdit(manager)}>Edit</button>
+                <button type="button" className="btn danger" onClick={() => removeManager(manager)}>Remove</button>
+              </span>
             </div>
           ))}
         </div>
       )}
-      {error && !showForm && <div className="error-text">{error}</div>}
-      {showForm && (
-        <form onSubmit={addManager} autoComplete="off" className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
+      {error && !formOpen && <div className="error-text">{error}</div>}
+      {formOpen && (
+        <form onSubmit={saveManager} autoComplete="off" className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
           <div className="grid-2">
             <input
               value={form.name}
@@ -80,17 +118,18 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
               placeholder="Name"
               aria-label="Maintenance manager name"
               autoComplete="off"
+              disabled={Boolean(editingId)}
               required
             />
             <input
               type="password"
               value={form.password}
               onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-              placeholder="Password"
+              placeholder={editingId ? 'New password (leave blank to keep)' : 'Password'}
               aria-label="Maintenance manager password"
               autoComplete="new-password"
               minLength={6}
-              required
+              required={!editingId}
             />
           </div>
           <div>
@@ -118,7 +157,7 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" className="btn secondary" onClick={closeForm}>Cancel</button>
             <button type="submit" className="btn" disabled={saving || form.vehicleIds.length === 0}>
-              {saving ? 'Saving...' : 'Save manager'}
+              {saving ? 'Saving...' : editingId ? 'Update manager' : 'Save manager'}
             </button>
           </div>
         </form>
