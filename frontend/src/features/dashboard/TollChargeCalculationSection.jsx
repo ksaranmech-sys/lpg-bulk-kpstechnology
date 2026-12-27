@@ -240,7 +240,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     if (printFormat === 'excel') {
       downloadSectionReportExcel('toll-charge-comparison-report', title);
     } else {
-      printSectionReport('toll-charge-comparison-report', title);
+      printSectionReport('toll-charge-comparison-report', title, 'landscape');
     }
     setPrintRowId(null);
   }, [printRowId, printFormat, selectedVehicle?.vehicleNumber, month]);
@@ -478,7 +478,8 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
             style={{ flex: 'none' }}
             onClick={() => printSectionReport(
               'toll-charge-comparison-report',
-              `Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`
+              `Trip comparison - ${selectedVehicle?.vehicleNumber || ''} - ${month}`,
+              'landscape'
             )}
           >
             Download PDF

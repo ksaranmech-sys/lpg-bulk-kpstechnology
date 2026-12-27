@@ -8,8 +8,8 @@ export const PERIOD_MONTHS = Array.from({ length: 12 }, (_, index) => String(ind
 // Hidden on screen. Download PDF prints a copy of it inside a separate frame (see printSectionReport).
 const REPORT_CSS = `.kps-section-report { display: none; }`;
 
-const PRINT_CSS = `
-@page { size: A4; margin: 12mm; }
+const printCss = (orientation) => `
+@page { size: A4 ${orientation}; margin: 12mm; }
  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }
 h2 { margin: 0 0 12px; font-size: 18px; }
@@ -250,7 +250,7 @@ export function downloadSectionReportExcel(reportId, title) {
   downloadElementExcel(document.getElementById(reportId), title);
 }
 
-export function printSectionReport(reportId, title) {
+export function printSectionReport(reportId, title, orientation = 'portrait') {
   const report = document.getElementById(reportId);
   if (!report) return;
   const copy = report.cloneNode(true);
@@ -263,7 +263,7 @@ export function printSectionReport(reportId, title) {
   document.body.appendChild(frame);
   const doc = frame.contentDocument;
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style>${PRINT_CSS}</style></head><body>${copy.outerHTML}</body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style>${printCss(orientation)}</style></head><body>${copy.outerHTML}</body></html>`);
   doc.close();
   doc.title = title;
   frame.contentWindow.focus();
