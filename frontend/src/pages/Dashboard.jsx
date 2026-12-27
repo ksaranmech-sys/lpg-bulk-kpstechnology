@@ -50,7 +50,7 @@ export default function Dashboard() {
   const dashboardVehicleData = { vehicles };
   const { latestTripKmByVehicle, latestOdometerByVehicle } = useLatestVehicleUsageByVehicle(vehicles);
   const reminders = getVehicleReminderItems(vehicles, {
-    includeExpiryReminders: ['vehicle_user', 'customer_admin'].includes(user?.role),
+    includeExpiryReminders: ['vehicle_user', 'customer_admin', 'maintenance_manager'].includes(user?.role),
     includeMaintenanceReminders: ['super_admin', 'customer_admin', 'vehicle_user', 'maintenance_manager'].includes(user?.role),
     latestTripKmByVehicle,
     latestOdometerByVehicle,
