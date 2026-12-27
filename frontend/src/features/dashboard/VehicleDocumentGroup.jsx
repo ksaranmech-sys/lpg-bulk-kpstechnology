@@ -5,7 +5,7 @@ function formatExpiry(value) {
 }
 
 export default function VehicleDocumentGroup({ title, documents, busyId, onDownload, onDelete }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   return (
     <section
       className="vehicle-document-group"
