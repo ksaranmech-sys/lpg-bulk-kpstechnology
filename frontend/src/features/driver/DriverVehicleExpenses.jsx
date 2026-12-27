@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MAINTENANCE_EXPENSE_CATEGORIES, VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_OPTIONS, currentMonth, formatMonthLabel, isTyreExpenseCategory, monthKey, wholeNumberInput } from '@kps/shared';
+import { MAINTENANCE_EXPENSE_CATEGORIES, VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_OPTIONS, formatMonthLabel, isTyreExpenseCategory, monthKey, wholeNumberInput } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../../components/ComboBoxInput';
+import { WarrantyVehicleGroup } from './VehicleWarrantyDetails';
 
 const EMPTY_FORM = { category: '', tyreMaker: '', tyreModel: '', tyrePosition: '', tyreNumber: '', tyreNumber2: '', amount: '', date: '', note: '', photos: [], removePhoto: false };
-const cell = { padding: '8px 12px' };
+// Same single-line grid as the Warranty rows.
+const MAINTENANCE_ROW_STYLE = {
+  display: 'grid',
+  gridTemplateColumns: '0.9fr 1.2fr 1.6fr 0.9fr 1.3fr 0.8fr 150px',
+  gap: '8px 14px',
+  alignItems: 'center',
+};
 
 function formatRs(value) {
   return `Rs ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -20,14 +27,19 @@ function expensePhotoUrls(expense) {
   return expense.photo?.url ? [expense.photo.url] : [];
 }
 
+function expenseVehicleId(expense) {
+  return String(expense.vehicle?._id || expense.vehicle);
+}
+
 // Strips the client-only photo state from a form before sending it to the API.
 function expensePayload(state) {
   const { photos, removePhoto, ...fields } = state;
   return { ...fields, amount: Number(state.amount) };
 }
 
-// Add, edit, and delete running costs (kind="running") or maintenance expenses (kind="maintenance") for a vehicle.
-export default function DriverVehicleExpenses({ customerId, vehicle, setError, kind = 'running' }) {
+// Add, edit, and delete vehicle running costs (kind="running") or maintenance expenses (kind="maintenance").
+// Both kinds share one layout: a header with Vehicle/Year/Month filters and one collapsible card per vehicle.
+export default function DriverVehicleExpenses({ customerId, vehicles = [], vehicle, setError, kind = 'running', filters, onFiltersChange, onDownloadPdf, onDownloadExcel }) {
   const isMaintenance = kind === 'maintenance';
   const categoryOptions = isMaintenance ? MAINTENANCE_EXPENSE_CATEGORIES : VEHICLE_EXPENSE_CATEGORIES;
   const [expenses, setExpenses] = useState([]);
@@ -35,69 +47,51 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [selected, setSelected] = useState([]);
   const [editId, setEditId] = useState('');
   const [editForm, setEditForm] = useState(EMPTY_FORM);
   const [editSaving, setEditSaving] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
-  const [archiveMonth, setArchiveMonth] = useState('');
-  const [year, setYear] = useState(new Date().getFullYear());
+  // Filters are controlled by the parent when `filters` is passed, otherwise kept here.
+  const [internalFilters, setInternalFilters] = useState(() => ({ year: new Date().getFullYear(), vehicle: 'all', month: 'all' }));
+  const activeFilters = filters || internalFilters;
+  const { year, vehicle: vehicleFilter, month } = activeFilters;
+  // Filters default to every vehicle and every month: 'all' or a vehicle id, and 'all' or 'MM'.
+  function updateFilters(patch) {
+    if (onFiltersChange) onFiltersChange({ ...activeFilters, ...patch });
+    else setInternalFilters((current) => ({ ...current, ...patch }));
+  }
+  const setYear = (value) => updateFilters({ year: value });
+  const setVehicleFilter = (value) => updateFilters({ vehicle: value });
+  const setMonth = (value) => updateFilters({ month: value });
+  const [formVehicleId, setFormVehicleId] = useState('');
 
   useEffect(() => {
-    if (!customerId || !vehicle?._id) return;
+    if (!customerId) return;
     setLoading(true);
     api.listVehicleExpenses({ customerId, kind })
-      .then((res) => setExpenses((res.data.expenses || []).filter((expense) => (
-        String(expense.vehicle?._id || expense.vehicle) === String(vehicle._id)
-      ))))
+      .then((res) => setExpenses(res.data.expenses || []))
       .catch((err) => setError(err.response?.data?.error || 'Failed to load vehicle expenses'))
       .finally(() => setLoading(false));
-  }, [customerId, vehicle?._id, kind, setError]);
+  }, [customerId, kind, setError]);
 
-  const thisMonth = currentMonth();
-  // Current month stays on the main list; everything older is archived by month.
-  const currentEntries = expenses.filter((expense) => monthKey(expense.date) === thisMonth);
-  const archivedEntries = expenses.filter((expense) => monthKey(expense.date) !== thisMonth);
-  const archivedMonths = useMemo(() => (
-    Array.from(new Set(archivedEntries.map((expense) => monthKey(expense.date)).filter(Boolean))).sort().reverse()
-  ), [archivedEntries]);
-  const archiveKey = archiveMonth || archivedMonths[0] || '';
-  const visibleEntries = showArchived ? archivedEntries.filter((expense) => monthKey(expense.date) === archiveKey) : currentEntries;
-  const visibleTotal = visibleEntries.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
+  // Vehicle that new entries are saved to.
+  const addVehicleId = vehicleFilter === 'all' ? formVehicleId : vehicleFilter;
 
   const years = useMemo(() => {
     const set = new Set(expenses.map((expense) => new Date(expense.date).getFullYear()).filter(Number.isFinite));
     set.add(new Date().getFullYear());
     return Array.from(set).sort().reverse();
   }, [expenses]);
-  const yearTotal = expenses
-    .filter((expense) => new Date(expense.date).getFullYear() === Number(year))
-    .reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
-  // Month dropdown lists the selected year's months that have expenses, plus the current month.
-  const monthOptions = useMemo(() => {
-    const keys = new Set([thisMonth, ...expenses.map((expense) => monthKey(expense.date))]);
-    if (showArchived && archiveKey) keys.add(archiveKey);
-    return Array.from(keys).filter((key) => key && key.startsWith(`${year}-`)).sort().reverse();
-  }, [expenses, thisMonth, year, showArchived, archiveKey]);
-  const headerMonth = showArchived && archiveKey ? archiveKey : thisMonth;
-
-  function chooseMonth(key) {
-    if (key === thisMonth) {
-      setShowArchived(false);
-    } else {
-      setArchiveMonth(key);
-      setShowArchived(true);
-    }
-    setSelected([]);
-    cancelEdit();
-  }
 
   async function addExpense(event) {
     event.preventDefault();
     setError('');
+    if (!addVehicleId) {
+      setError('Select a vehicle');
+      return;
+    }
     setSaving(true);
     try {
-      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: vehicle._id, kind }, form.photos);
+      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: addVehicleId, kind }, form.photos);
       setExpenses((current) => [res.data.expense, ...current]);
       setForm(EMPTY_FORM);
       setShowAddForm(false);
@@ -108,9 +102,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
     }
   }
 
-  function editSelected() {
-    if (selected.length !== 1) return;
-    const expense = expenses.find((entry) => entry._id === selected[0]);
+  function startEdit(expense) {
     if (!expense) return;
     setEditId(expense._id);
     setEditForm({
@@ -145,7 +137,6 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
       const res = await api.updateVehicleExpense(editId, payload, editForm.photos);
       setExpenses((current) => current.map((expense) => (expense._id === editId ? res.data.expense : expense)));
       cancelEdit();
-      setSelected([]);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update vehicle expense');
     } finally {
@@ -153,23 +144,23 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
     }
   }
 
-  async function deleteSelected() {
-    if (selected.length !== 1) return;
+  async function removeExpense(expenseId) {
     if (!window.confirm('Delete this vehicle expense?')) return;
     setError('');
     try {
-      await api.deleteVehicleExpense(selected[0]);
-      setExpenses((current) => current.filter((expense) => expense._id !== selected[0]));
-      setSelected([]);
+      await api.deleteVehicleExpense(expenseId);
+      setExpenses((current) => current.filter((expense) => expense._id !== expenseId));
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to delete vehicle expense');
     }
   }
 
-  function previousTyreNumbers(position, excludeExpenseId = '') {
+  // Tyre numbers are reused only from earlier entries of the same vehicle.
+  function previousTyreNumbers(position, excludeExpenseId = '', scopeVehicleId = '') {
     const previousExpense = expenses
       .filter((expense) => (
         expense._id !== excludeExpenseId
+        && expenseVehicleId(expense) === String(scopeVehicleId)
         && isTyreExpenseCategory(expense.category)
         && expense.tyrePosition === position
       ))
@@ -180,7 +171,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
     };
   }
 
-  function renderFields(state, setState, existingPhotoUrls = [], expenseId = '') {
+  function renderFields(state, setState, existingPhotoUrls = [], expenseId = '', scopeVehicleId = '') {
     return (
       <>
         <div className="grid-2">
@@ -228,7 +219,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
                   value={state.tyrePosition}
                   onChange={(e) => {
                     const tyrePosition = e.target.value;
-                    const previousNumbers = previousTyreNumbers(tyrePosition, expenseId);
+                    const previousNumbers = previousTyreNumbers(tyrePosition, expenseId, scopeVehicleId);
                     setState((current) => ({
                       ...current,
                       tyrePosition,
@@ -308,77 +299,124 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
     );
   }
 
-  return (
-    <div className="card" style={{ marginTop: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 className="section-title" style={{ marginTop: 0 }}>
-          Vehicle Expenses {vehicle.vehicleNumber} ({formatMonthLabel(headerMonth)})
-        </h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <select value={headerMonth} onChange={(e) => chooseMonth(e.target.value)} style={{ width: 'auto' }} aria-label="Expense month">
-            {monthOptions.map((key) => <option key={key} value={key}>{formatMonthLabel(key)}</option>)}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: 'auto' }} aria-label="Expense year">
-            {years.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-          <span style={{ fontWeight: 700 }}>Total {year}: {formatRs(yearTotal)}</span>
+  function renderGroupedExpenses() {
+    const label = isMaintenance ? 'Maintenance' : 'Vehicle';
+    const vehicleOptions = vehicles.length ? vehicles : (vehicle ? [vehicle] : []);
+    const allVehicles = vehicleFilter === 'all';
+    const selectedVehicle = vehicleOptions.find((item) => String(item._id) === vehicleFilter) || vehicle;
+    const periodKey = month === 'all' ? '' : `${year}-${month}`;
+    const periodLabel = periodKey ? formatMonthLabel(periodKey) : String(year);
+    const yearEntries = expenses.filter((expense) => String(monthKey(expense.date) || '').startsWith(`${year}-`));
+    const periodEntries = yearEntries.filter((expense) => !periodKey || monthKey(expense.date) === periodKey);
+    const groups = allVehicles ? vehicleOptions : vehicleOptions.filter((item) => String(item._id) === vehicleFilter);
+    const sumOf = (entries) => entries.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
+    const groupVehicleIds = new Set(groups.map((item) => String(item._id)));
+    const shownPeriodTotal = sumOf(periodEntries.filter((expense) => groupVehicleIds.has(expenseVehicleId(expense))));
+    const shownYearTotal = sumOf(yearEntries.filter((expense) => groupVehicleIds.has(expenseVehicleId(expense))));
+    return (
+      <section className="card" style={{ marginTop: 24 }} aria-labelledby={`${kind}-expenses-title`}>
+        <div className="section-detail-header">
+          <h4 id={`${kind}-expenses-title`} className="section-title section-detail-title">
+            {label} Expenses - {allVehicles ? 'All Vehicles' : selectedVehicle?.vehicleNumber} - {periodLabel}
+          </h4>
+          <div className="section-detail-periods section-detail-periods-with-action">
+            <button type="button" className="btn" onClick={() => setShowAddForm((current) => !current)}>
+              {showAddForm ? 'Close Add' : 'Add'}
+            </button>
+            <div className="section-period-field section-period-vehicle">
+              <label htmlFor={`${kind}-vehicle-filter`}>Vehicle</label>
+              <select id={`${kind}-vehicle-filter`} value={vehicleFilter} onChange={(e) => { setVehicleFilter(e.target.value); cancelEdit(); }}>
+                <option value="all">All vehicles</option>
+                {vehicleOptions.map((item) => <option key={item._id} value={String(item._id)}>{item.vehicleNumber}</option>)}
+              </select>
+            </div>
+            <div className="section-period-field">
+              <label htmlFor={`${kind}-year-filter`}>Year</label>
+              <select id={`${kind}-year-filter`} value={year} onChange={(e) => { setYear(Number(e.target.value)); cancelEdit(); }}>
+                {years.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <div className="section-period-field">
+              <label htmlFor={`${kind}-month-filter`}>Month</label>
+              <select id={`${kind}-month-filter`} value={month} onChange={(e) => { setMonth(e.target.value); cancelEdit(); }}>
+                <option value="all">All months</option>
+                {Array.from({ length: 12 }, (_, index) => {
+                  const mm = String(index + 1).padStart(2, '0');
+                  return <option key={mm} value={mm}>{formatMonthLabel(`${year}-${mm}`)}</option>;
+                })}
+              </select>
+            </div>
+            {onDownloadPdf && (
+              <button type="button" className="btn" onClick={onDownloadPdf} disabled={loading || vehicles.length === 0}>
+                Download PDF
+              </button>
+            )}
+            {onDownloadExcel && (
+              <button type="button" className="btn" onClick={onDownloadExcel} disabled={loading || vehicles.length === 0}>
+                Download Excel
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-      {loading ? <p>Loading vehicle expenses...</p> : visibleEntries.length === 0 ? (
-        <p>{showArchived ? 'No archived vehicle expenses.' : 'No vehicle expenses this month.'}</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ width: 44, textAlign: 'center', ...cell }}>Select</th>
-                <th style={{ textAlign: 'left', ...cell }}>Date</th>
-                <th style={{ textAlign: 'left', ...cell }}>Expense Type</th>
-                <th style={{ textAlign: 'left', ...cell }}>Tyre Details</th>
-                <th style={{ textAlign: 'right', ...cell }}>Amount</th>
-                <th style={{ textAlign: 'left', ...cell }}>Note</th>
-                <th style={{ textAlign: 'left', ...cell }}>Photo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleEntries.map((expense) => (
-                <tr key={expense._id}>
-                  {editId === expense._id ? (
-                    <td colSpan={7} style={cell}>
-                      <form onSubmit={saveEdit}>
-                        {renderFields(editForm, setEditForm, expensePhotoUrls(expense), expense._id)}
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn" disabled={editSaving} type="submit">{editSaving ? 'Saving...' : 'Save'}</button>
-                          <button type="button" className="btn secondary" onClick={cancelEdit}>Cancel</button>
-                        </div>
-                      </form>
-                    </td>
+        {showAddForm && (
+          <form onSubmit={addExpense} style={{ marginBottom: 16 }}>
+            <h4 style={{ marginTop: 0 }}>Add {label} Expense</h4>
+            {allVehicles && (
+              <div className="field" style={{ maxWidth: 420 }}>
+                <label htmlFor={`${kind}-add-vehicle`}>Vehicle</label>
+                <select id={`${kind}-add-vehicle`} value={formVehicleId} onChange={(e) => setFormVehicleId(e.target.value)} required>
+                  <option value="">Select vehicle</option>
+                  {vehicleOptions.map((item) => <option key={item._id} value={String(item._id)}>{item.vehicleNumber}</option>)}
+                </select>
+              </div>
+            )}
+            {renderFields(form, setForm, [], '', addVehicleId)}
+            <button className="btn" disabled={saving} type="submit">{saving ? 'Saving...' : 'Add Expense'}</button>
+          </form>
+        )}
+        {loading ? <p>Loading {label.toLowerCase()} expenses...</p> : groups.map((item) => {
+          const itemId = String(item._id);
+          const itemPeriodEntries = periodEntries.filter((expense) => expenseVehicleId(expense) === itemId);
+          const itemYearTotal = sumOf(yearEntries.filter((expense) => expenseVehicleId(expense) === itemId));
+          return (
+          <WarrantyVehicleGroup key={itemId} title={item.vehicleNumber} defaultExpanded={false}>
+            {itemPeriodEntries.length === 0 ? (
+              <p>No {label.toLowerCase()} expenses for {periodLabel}.</p>
+            ) : (
+              <>
+                <div style={{ ...MAINTENANCE_ROW_STYLE, padding: '0 0 6px', borderBottom: '1px solid #ccc', fontSize: 13, fontWeight: 600, color: '#555' }}>
+                  <span>Date</span>
+                  <span>Expense Type</span>
+                  <span>Tyre Details</span>
+                  <span>Amount</span>
+                  <span>Note</span>
+                  <span>Photo</span>
+                  <span>Action</span>
+                </div>
+                {itemPeriodEntries.map((expense) => (
+                  editId === expense._id ? (
+                    <form key={expense._id} onSubmit={saveEdit} style={{ padding: '10px 0', borderBottom: '1px solid #eee' }}>
+                      {renderFields(editForm, setEditForm, expensePhotoUrls(expense), expense._id, itemId)}
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn" disabled={editSaving} type="submit">{editSaving ? 'Saving...' : 'Save'}</button>
+                        <button type="button" className="btn secondary" onClick={cancelEdit}>Cancel</button>
+                      </div>
+                    </form>
                   ) : (
-                    <>
-                      <td style={{ ...cell, textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(expense._id)}
-                          onChange={() => setSelected((current) => (
-                            current.includes(expense._id) ? current.filter((id) => id !== expense._id) : [...current, expense._id]
-                          ))}
-                          aria-label="Select vehicle expense"
-                          style={{ width: 'auto' }}
-                        />
-                      </td>
-                      <td style={cell}>{new Date(expense.date).toLocaleDateString('en-IN')}</td>
-                      <td style={cell}>{expense.category}</td>
-                      <td style={cell}>
+                    <div key={expense._id} className="warranty-row warranty-row-view" style={{ ...MAINTENANCE_ROW_STYLE, padding: '10px 0', borderBottom: '1px solid #eee' }}>
+                      <span>{new Date(expense.date).toLocaleDateString('en-IN')}</span>
+                      <span>{expense.category}</span>
+                      <span>
                         {[
                           [expense.tyreNumber, expense.tyreNumber2].filter(Boolean).join(', '),
                           expense.tyreMaker,
                           expense.tyreModel,
                           expense.tyrePosition,
                         ].filter(Boolean).join(' - ') || '-'}
-                      </td>
-                      <td style={{ ...cell, textAlign: 'right' }}>{formatRs(expense.amount)}</td>
-                      <td style={cell}>{expense.note || '-'}</td>
-                      <td style={cell}>
+                      </span>
+                      <span>{formatRs(expense.amount)}</span>
+                      <span>{expense.note || '-'}</span>
+                      <span>
                         {expensePhotoUrls(expense).length
                           ? expensePhotoUrls(expense).map((url, index, urls) => (
                             <span key={url}>
@@ -387,50 +425,32 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError, k
                             </span>
                           ))
                           : '-'}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={4} style={{ ...cell, textAlign: 'right', fontWeight: 700 }}>Month Total</td>
-                <td style={{ ...cell, textAlign: 'right', fontWeight: 700 }}>{formatRs(visibleTotal)}</td>
-                <td colSpan={2} />
-              </tr>
-              <tr>
-                <td colSpan={4} style={{ ...cell, textAlign: 'right', fontWeight: 700, borderTop: '1px solid var(--border)' }}>Yearly Total {year}</td>
-                <td style={{ ...cell, textAlign: 'right', fontWeight: 700, borderTop: '1px solid var(--border)' }}>{formatRs(yearTotal)}</td>
-                <td colSpan={2} style={{ borderTop: '1px solid var(--border)' }} />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-        <button type="button" className="btn" onClick={() => setShowAddForm((current) => !current)}>
-          {showAddForm ? 'Close Add' : 'Add'}
-        </button>
-        <button type="button" className="btn secondary" disabled={selected.length !== 1} onClick={editSelected}>Edit</button>
-        <button type="button" className="btn danger" disabled={selected.length !== 1} onClick={deleteSelected}>Delete</button>
-      </div>
-      {showAddForm && (
-        <form onSubmit={addExpense} style={{ marginTop: 20 }}>
-          <h4 style={{ marginTop: 0 }}>Add Vehicle Expense</h4>
-          {renderFields(form, setForm)}
-          <button className="btn" disabled={saving} type="submit">{saving ? 'Saving...' : 'Add Expense'}</button>
-        </form>
-      )}
-      <div className="salary-archive-footer">
-        <button
-          type="button"
-          className="salary-archive-link"
-          onClick={() => { setShowArchived((current) => !current); setSelected([]); cancelEdit(); }}
-        >
-          {showArchived ? 'Back to current month' : `View archived expenses (${archivedEntries.length})`}
-        </button>
-      </div>
-    </div>
-  );
+                      </span>
+                      <div className="warranty-row-actions">
+                        <button className="btn" type="button" onClick={() => startEdit(expense)}>Edit</button>
+                        <button className="btn danger" type="button" onClick={() => removeExpense(expense._id)}>Delete</button>
+                      </div>
+                    </div>
+                  )
+                ))}
+              </>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, flexWrap: 'wrap', padding: '10px 0 0', fontWeight: 700 }}>
+              <span>Total {periodLabel}: {formatRs(sumOf(itemPeriodEntries))}</span>
+              {periodKey && <span>Yearly Total {year}: {formatRs(itemYearTotal)}</span>}
+            </div>
+          </WarrantyVehicleGroup>
+          );
+        })}
+        {allVehicles && groups.length > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, flexWrap: 'wrap', padding: '10px 0 0', fontWeight: 700 }}>
+            <span>Total {periodLabel} (all vehicles): {formatRs(shownPeriodTotal)}</span>
+            {periodKey && <span>Yearly Total {year} (all vehicles): {formatRs(shownYearTotal)}</span>}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return renderGroupedExpenses();
 }

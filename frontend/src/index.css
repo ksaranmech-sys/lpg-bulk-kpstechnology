@@ -277,13 +277,26 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
   white-space: nowrap;
 }
 
-/* Let the controls take the remaining header width and wrap instead of overflowing the card. */
+/* Keep Vehicle, Year, Month and the download buttons on one line; the selects shrink to fit the card. */
 .section-detail-periods-with-action {
   flex: 1 1 auto;
   min-width: 0;
-  flex-wrap: wrap;
-  row-gap: 8px;
+  flex-wrap: nowrap;
 }
+
+.section-detail-periods-with-action .section-period-field {
+  min-width: 0;
+}
+
+.section-detail-periods-with-action .section-period-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.section-detail-periods-with-action .section-period-vehicle {
+  flex: 0 1 200px;
+}
+
 
 .warranty-row input,
 .warranty-row select {
@@ -402,6 +415,11 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
   .section-detail-periods {
     width: 100%;
     margin-left: 0;
+  }
+
+  .section-detail-periods-with-action {
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
 
   .section-detail-periods .section-period-form {

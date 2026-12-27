@@ -62,8 +62,8 @@ function rowGridStyle(editing) {
 }
 
 // Collapsible per-vehicle card, styled like the Vehicle Documents groups.
-function WarrantyVehicleGroup({ title, children }) {
-  const [expanded, setExpanded] = useState(true);
+export function WarrantyVehicleGroup({ title, children, defaultExpanded = true }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   return (
     <section style={{ border: '1px solid #d0d7de', borderRadius: 8, background: '#fff', padding: '12px 16px', marginBottom: 16 }}>
       <button

@@ -250,7 +250,7 @@ export function downloadSectionReportExcel(reportId, title) {
   downloadElementExcel(document.getElementById(reportId), title);
 }
 
-export function printSectionReport(reportId, title, orientation = 'portrait') {
+export function printSectionReport(reportId, title, orientation = 'portrait', extraCss = '') {
   const report = document.getElementById(reportId);
   if (!report) return;
   const copy = report.cloneNode(true);
@@ -263,7 +263,7 @@ export function printSectionReport(reportId, title, orientation = 'portrait') {
   document.body.appendChild(frame);
   const doc = frame.contentDocument;
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style>${printCss(orientation)}</style></head><body>${copy.outerHTML}</body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style>${printCss(orientation)}${extraCss}</style></head><body>${copy.outerHTML}</body></html>`);
   doc.close();
   doc.title = title;
   frame.contentWindow.focus();

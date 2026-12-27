@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
-import VehicleExpensesSection from './VehicleExpensesSection';
+import React, { useState } from 'react';
+import VehicleExpensesSection, { downloadVehicleExpensesExcel, printVehicleExpenses, vehicleExpensesPeriodLabel } from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
 import DashboardDisclosure from './DashboardDisclosure';
 
@@ -13,13 +12,9 @@ export default function VehicleExpensesCombinedSection({
   customerId,
   canManage = false,
 }) {
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
-
-  useEffect(() => {
-    setSelectedVehicleId((currentId) => (
-      vehicles.some((vehicle) => String(vehicle._id) === String(currentId)) ? currentId : ''
-    ));
-  }, [vehicles]);
+  // One set of filters, edited in the Manage header, drives the summary and PDF/Excel.
+  const [filters, setFilters] = useState(() => ({ vehicle: 'all', year: new Date().getFullYear(), month: 'all' }));
+  const periodLabel = vehicleExpensesPeriodLabel(filters.year, filters.month);
 
   if (loading) {
     return (
@@ -63,6 +58,9 @@ export default function VehicleExpensesCombinedSection({
         expenses={expenses}
         loading={false}
         error={error}
+        vehicleFilter={filters.vehicle}
+        year={filters.year}
+        month={filters.month}
         hideHeading
       />
 
@@ -74,26 +72,16 @@ export default function VehicleExpensesCombinedSection({
           defaultOpen
           style={{ marginTop: 24 }}
         >
-          <div className="field" style={{ maxWidth: 420 }}>
-            <label htmlFor="combined-expense-vehicle">Vehicle Number</label>
-            <SearchableVehicleSelect
-              id="combined-expense-vehicle"
-              vehicles={vehicles}
-              value={selectedVehicleId}
-              onChange={setSelectedVehicleId}
-              listMaxHeight="none"
-            />
-          </div>
-          {selectedVehicleId && (
-            <VehicleExpenseManagementSection
-              vehicles={vehicles}
-              customerId={customerId}
-              selectedVehicleId={selectedVehicleId}
-              onSelectedVehicleId={setSelectedVehicleId}
-              hideVehicleSelector
-              hideHeading
-            />
-          )}
+          <VehicleExpenseManagementSection
+            vehicles={vehicles}
+            customerId={customerId}
+            hideVehicleSelector
+            hideHeading
+            filters={filters}
+            onFiltersChange={setFilters}
+            onDownloadPdf={() => printVehicleExpenses(periodLabel)}
+            onDownloadExcel={() => downloadVehicleExpensesExcel(periodLabel)}
+          />
         </DashboardDisclosure>
       )}
     </DashboardDisclosure>

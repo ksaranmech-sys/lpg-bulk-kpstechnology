@@ -2,13 +2,19 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VehicleExpensesCombinedSection from './VehicleExpensesCombinedSection';
 
-jest.mock('./VehicleExpensesSection', () => () => <div>Expense summary</div>);
+jest.mock('./VehicleExpensesSection', () => ({
+  __esModule: true,
+  default: () => <div>Expense summary</div>,
+  vehicleExpensesPeriodLabel: () => '2026',
+  printVehicleExpenses: jest.fn(),
+  downloadVehicleExpensesExcel: jest.fn(),
+}));
 
-jest.mock('./VehicleExpenseManagementSection', () => ({ vehicles, selectedVehicleId }) => (
-  <div>Expense manager for {vehicles.find((vehicle) => vehicle._id === selectedVehicleId)?.vehicleNumber}</div>
+jest.mock('./VehicleExpenseManagementSection', () => ({ vehicles }) => (
+  <div>Expense manager for {vehicles.length} vehicles</div>
 ));
 
-test('uses one selector for the expense summary and expense manager', async () => {
+test('shows the expense summary and manager without a separate vehicle picker', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const vehicles = [
     { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234' },
@@ -41,25 +47,9 @@ test('uses one selector for the expense summary and expense manager', async () =
   });
   expect(expensesSection.open).toBe(true);
   expect(managementSection.open).toBe(true);
-  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(1);
+  expect(container.querySelector('#combined-expense-vehicle')).toBeNull();
   expect(container.textContent).toContain('Expense summary');
-  expect(container.querySelector('#combined-expense-vehicle').value).toBe('');
-  expect(container.textContent).not.toContain('Expense manager for');
-
-  const vehicleInput = container.querySelector('#combined-expense-vehicle');
-  await act(async () => vehicleInput.focus());
-  await act(async () => {
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    setValue.call(vehicleInput, 'KA02CD5678');
-    vehicleInput.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => {
-    Array.from(container.querySelectorAll('[role="option"]'))
-      .find((option) => option.textContent === 'KA02CD5678')
-      .click();
-  });
-
-  expect(container.textContent).toContain('Expense manager for KA02CD5678');
+  expect(container.textContent).toContain('Expense manager for 2 vehicles');
 
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;

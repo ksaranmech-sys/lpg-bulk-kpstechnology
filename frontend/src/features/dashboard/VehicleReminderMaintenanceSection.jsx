@@ -357,8 +357,6 @@ export default function VehicleReminderMaintenanceSection({
           <VehicleExpenseManagementSection
             vehicles={vehicles}
             customerId={customerId}
-            selectedVehicleId={selectedVehicleId}
-            onSelectedVehicleId={setSelectedVehicleId}
             hideVehicleSelector
             hideHeading
             kind="maintenance"

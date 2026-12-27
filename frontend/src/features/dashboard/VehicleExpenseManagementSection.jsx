@@ -9,6 +9,10 @@ export default function VehicleExpenseManagementSection({
   hideVehicleSelector = false,
   hideHeading = false,
   kind = 'running',
+  filters,
+  onFiltersChange,
+  onDownloadPdf,
+  onDownloadExcel,
 }) {
   const [internalVehicleId, setInternalVehicleId] = useState('');
   const [error, setError] = useState('');
@@ -18,6 +22,12 @@ export default function VehicleExpenseManagementSection({
     : String(vehicles[0]?._id || '');
   const vehicle = vehicles.find((entry) => String(entry._id) === vehicleId);
   const expenseCustomerId = vehicle?.customer?._id || vehicle?.customer || customerId;
+
+  function handleVehicleChange(id) {
+    if (onSelectedVehicleId) onSelectedVehicleId(id);
+    else setInternalVehicleId(id);
+    setError('');
+  }
 
   return (
     <section className={hideHeading ? '' : 'card'} aria-labelledby={hideHeading ? undefined : 'vehicle-expense-management-title'}>
@@ -36,11 +46,7 @@ export default function VehicleExpenseManagementSection({
               <select
                 id="manage-expense-vehicle"
                 value={vehicleId}
-                onChange={(event) => {
-                  if (onSelectedVehicleId) onSelectedVehicleId(event.target.value);
-                  else setInternalVehicleId(event.target.value);
-                  setError('');
-                }}
+                onChange={(event) => handleVehicleChange(event.target.value)}
               >
                 {vehicles.map((entry) => (
                   <option key={entry._id} value={String(entry._id)}>
@@ -53,11 +59,16 @@ export default function VehicleExpenseManagementSection({
           {error && <p className="error-text">{error}</p>}
           {vehicle && (
             <DriverVehicleExpenses
-              key={vehicle._id}
+              key={kind}
               customerId={expenseCustomerId}
               vehicle={vehicle}
+              vehicles={vehicles}
               setError={setError}
               kind={kind}
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+              onDownloadPdf={onDownloadPdf}
+              onDownloadExcel={onDownloadExcel}
             />
           )}
         </>
