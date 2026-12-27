@@ -644,8 +644,11 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
                       {status.key === 'red' ? (
                         <>
                           {status.statementOnlyEntries.map((entry, entryIndex) => (
-                            <div key={`${entry.name}-${entryIndex}`} data-excel-line>{entry.name}</div>
+                            <div key={`${entry.name}-${entryIndex}`} data-excel-line>
+                              <span>{entry.name}</span> <span>{tollAmountFormatter.format(entry.amount)}</span>
+                            </div>
                           ))}
+                          <div data-excel-line>Total: {tollAmountFormatter.format(status.statementOnlyTotal)}</div>
                         </>
                       ) : status.label}
                     </td>
