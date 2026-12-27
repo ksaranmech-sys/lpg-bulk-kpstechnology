@@ -6,6 +6,7 @@ const { ROLES } = require('../config/constants');
 const { formatMonth } = require('./pdfGenerator');
 const { findRouteKm, getCorporationKmDetails, getTripCorporationKm } = require('./corporationKm');
 const { routeKmTableForTrip } = require('./customerRouteKm');
+const { computeTripIncome } = require('./tripIncome');
 const settings = require('./settings');
 const { isDriverAssignedOn } = require('./driverAssignment');
 const { getTripClosedDate, getTripSalaryDate } = require('./tripSalaryDate');
@@ -59,6 +60,8 @@ function buildTripRow(trip, globalRouteKmTable) {
     corpKm: (trip.tripKmOverride || null) ?? findRouteKm(routeKmTable, trip.loadingLocation, trip.unloadingLocation),
     corporationKm: corporationKm || 0,
     corporationKmSource,
+    // Same per-trip KM the Monthly Income report shows for this trip.
+    incomeKm: computeTripIncome(trip, globalRouteKmTable).totalKm,
     advanceTotal: (trip.driverAdvances || []).reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
     dieselTotal: (trip.dieselEntries || []).reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
     dieselLitres: (trip.dieselEntries || []).reduce((sum, entry) => sum + Number(entry.volumeLitres || 0), 0),

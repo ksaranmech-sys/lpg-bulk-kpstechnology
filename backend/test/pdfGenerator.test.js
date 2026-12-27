@@ -85,7 +85,8 @@ test('renders salary calculation first, followed by a single-trip report for eve
     dieselEntries: [],
     rtoEntries: [],
     otherExpenses: [],
-    settlement: { totalKm: 952, totalDieselLitres: 339.89 },
+    settlement: { totalDieselLitres: 339.89 },
+    incomeKm: 952,
     status: 'closed',
   };
   const trips = Array.from({ length: 5 }, (_, index) => ({

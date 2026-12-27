@@ -330,7 +330,7 @@ function buildSalaryTripRows(trips) {
     trip.isDiverted ? trip.divertUnloadingLocation || '-' : '-',
     trip.isDiverted ? fmtDate(trip.divertDate) : '-',
     trip.corporationKm != null ? `${fmtMoney(trip.corporationKm)} km` : '-',
-    trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
+    trip.incomeKm != null ? `${fmtMoney(trip.incomeKm)} km` : '-',
     `${fmtMoney(trip.dieselLitres || 0)} L`,
     Boolean(trip.dieselEntries?.some((entry) => entry.loadingPointTankFill)),
     `Rs ${fmtMoney(trip.dieselTotal || 0)}`,
