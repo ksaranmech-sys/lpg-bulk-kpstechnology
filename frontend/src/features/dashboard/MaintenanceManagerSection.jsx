@@ -21,6 +21,12 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
     }));
   }
 
+  function closeForm() {
+    setForm(EMPTY_MANAGER_FORM);
+    setError('');
+    onCloseForm();
+  }
+
   async function addManager(e) {
     e.preventDefault();
     setError('');
@@ -66,13 +72,14 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
       )}
       {error && !showForm && <div className="error-text">{error}</div>}
       {showForm && (
-        <form onSubmit={addManager} className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
+        <form onSubmit={addManager} autoComplete="off" className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
           <div className="grid-2">
             <input
               value={form.name}
               onChange={(event) => setForm((current) => ({ ...current, name: driverNameInput(event.target.value) }))}
               placeholder="Name"
               aria-label="Maintenance manager name"
+              autoComplete="off"
               required
             />
             <input
@@ -81,6 +88,7 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
               onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
               placeholder="Password"
               aria-label="Maintenance manager password"
+              autoComplete="new-password"
               minLength={6}
               required
             />
@@ -108,7 +116,7 @@ export default function MaintenanceManagerSection({ customerId, users, vehicles,
           </div>
           {error && <div className="error-text">{error}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="btn secondary" onClick={onCloseForm}>Cancel</button>
+            <button type="button" className="btn secondary" onClick={closeForm}>Cancel</button>
             <button type="submit" className="btn" disabled={saving || form.vehicleIds.length === 0}>
               {saving ? 'Saving...' : 'Save manager'}
             </button>
