@@ -232,6 +232,9 @@ export function createEndpoints(api) {
       return `${api.defaults.baseURL}/customers/${customerId}/users/${driverId}/monthly-summary?${query}`;
     },
     updateCustomer: (customerId, data) => api.patch(`/customers/${customerId}`, data),
+    // One combined PDF with every listed driver's salary sheet (in the order given).
+    downloadMonthlySummariesPdf: (customerId, { userIds, month, firstPageOnly = false }) =>
+      api.post(`/customers/${customerId}/monthly-summaries/pdf`, { userIds, firstPageOnly }, { params: { month }, responseType: 'blob' }),
     updateCustomerReminderDays: (customerId, reminderDays) => api.patch(`/customers/${customerId}/reminder-days`, { reminderDays }),
     setCustomerStatus: (customerId, isActive) => api.patch(`/customers/${customerId}/status`, { isActive }),
     deleteCustomer: (customerId) => api.delete(`/customers/${customerId}`),

@@ -236,7 +236,7 @@ function renderTripPhotos(doc, photos) {
 // or 'temporary' (the substitute's sheet + their split). Each PDF only carries that person's
 // rows, so the two settlements can be handed out independently.
 // `firstPageOnly` stops after the salary calculation sheet (no per-trip pages).
-async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary, which = 'regular', firstPageOnly = false }) {
+async function prepareDriverMonthlySummary({ driver, vehicle, customer, summary, which = 'regular', firstPageOnly = false }) {
   const temporaryDriver = summary.temporaryDriver;
   const isTemporary = which === 'temporary' && temporaryDriver;
   const sheetSummary = isTemporary ? temporaryDriver : summary;
@@ -249,14 +249,11 @@ async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary
       photos: await loadTripPhotos(trip),
     });
   }
+  return { driver, vehicle, customer, summary, isTemporary, temporaryDriver, sheetSummary, trips, tripReports };
+}
 
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 24, size: 'A4', layout: 'landscape' });
-    const chunks = [];
-    doc.on('data', (chunk) => chunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-
+// Renders one driver's salary sheet and trip pages, starting on the current page of doc.
+function renderDriverMonthlySummary(doc, { driver, vehicle, customer, summary, isTemporary, temporaryDriver, sheetSummary, trips, tripReports }) {
     if (isTemporary) {
       const period = `${fmtDate(temporaryDriver.joiningDate)} - ${temporaryDriver.returningDate ? fmtDate(temporaryDriver.returningDate) : 'Ongoing'}`;
       renderSalarySheet(doc, {
@@ -291,9 +288,29 @@ async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary
       doc.addPage({ size: 'A4', layout: 'portrait', margin: 24 });
       renderTripSettlementSheet(doc, trip, photos, null, `Single Trip ${index + 1} of ${tripReports.length}`, sheetSummary.kmCharges);
     });
+}
 
+// One PDF holding each driver's salary sheet and trip pages, in order. Each driver after the first starts a new landscape page.
+async function buildDriverMonthlySummariesPdf(entries) {
+  const prepared = [];
+  for (const entry of entries) prepared.push(await prepareDriverMonthlySummary(entry));
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 24, size: 'A4', layout: 'landscape' });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    prepared.forEach((entry, index) => {
+      if (index > 0) doc.addPage({ size: 'A4', layout: 'landscape', margin: 24 });
+      renderDriverMonthlySummary(doc, entry);
+    });
     doc.end();
   });
+}
+
+function buildDriverMonthlySummaryPdf(entry) {
+  return buildDriverMonthlySummariesPdf([entry]);
 }
 
 // Salary Calculation rows (label, value) shared by the salary PDF and its CSV export.
@@ -717,6 +734,7 @@ function formatMonth(month) {
 module.exports = {
   buildTripSettlementPdf,
   buildDriverMonthlySummaryPdf,
+  buildDriverMonthlySummariesPdf,
   formatMonth,
   // Shared with the CSV exports so both formats show the same rows.
   buildSalaryCalculationRows,

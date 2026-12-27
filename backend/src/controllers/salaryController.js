@@ -1,7 +1,7 @@
 // Driver monthly salary endpoints: JSON summary, PDF token, PDF download.
 const Customer = require('../models/Customer');
 const Vehicle = require('../models/Vehicle');
-const { buildDriverMonthlySummaryPdf, formatMonth } = require('../utils/pdfGenerator');
+const { buildDriverMonthlySummaryPdf, buildDriverMonthlySummariesPdf, formatMonth } = require('../utils/pdfGenerator');
 const { signPdfToken } = require('../middleware/auth');
 const {
   getLatestCalculableSalaryMonth,
@@ -76,9 +76,6 @@ async function downloadDriverMonthlySummary(req, res) {
     which,
     firstPageOnly,
   });
-  const cleanFilenamePart = (value) => String(value || 'Unknown').trim()
-    .replace(/[\\/:*?"<>|]+/g, '-')
-    .replace(/\s+/g, '-');
   const personName = which === 'temporary'
     ? `${summary.temporaryDriver.name}-Temporary`
     : (summary.driver?.name || summary.driver?.username);
@@ -92,8 +89,52 @@ async function downloadDriverMonthlySummary(req, res) {
   res.send(pdfBuffer);
 }
 
+const cleanFilenamePart = (value) => String(value || 'Unknown').trim()
+  .replace(/[\\/:*?"<>|]+/g, '-')
+  .replace(/\s+/g, '-');
+
+// POST /api/v1/customers/:customerId/monthly-summaries/pdf?month=YYYY-MM
+// Body: { userIds: [...], firstPageOnly?: boolean }. Returns one PDF with every listed driver's sheet.
+async function downloadMonthlySummariesPdf(req, res) {
+  const { customerId } = req.params;
+  const month = req.query.month || getLatestCalculableSalaryMonth();
+  const monthError = validateSalaryMonth(month);
+  if (monthError) return res.status(400).json({ error: monthError });
+  const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(String) : [];
+  if (userIds.length === 0) return res.status(400).json({ error: 'userIds is required' });
+  if (userIds.length > 200) return res.status(400).json({ error: 'Too many drivers in one request' });
+  const firstPageOnly = req.body?.firstPageOnly === true;
+
+  const summaries = [];
+  for (const userId of userIds) {
+    const summary = await calculateDriverMonthlySalary(customerId, userId, month);
+    if (summary) summaries.push(summary);
+  }
+  if (summaries.length === 0) return res.status(404).json({ error: 'No drivers found' });
+
+  const customer = await Customer.findById(customerId).select('companyName');
+  const entries = await Promise.all(summaries.map(async (summary) => ({
+    driver: summary.driver,
+    vehicle: summary.driver.vehicle ? await Vehicle.findById(summary.driver.vehicle).select('vehicleNumber') : null,
+    customer,
+    summary,
+    which: 'regular',
+    firstPageOnly,
+  })));
+  const pdfBuffer = await buildDriverMonthlySummariesPdf(entries);
+  const filename = [
+    cleanFilenamePart(customer?.companyName),
+    'Salary',
+    cleanFilenamePart(formatMonth(month)),
+  ].join('-');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${filename}.pdf"`);
+  res.send(pdfBuffer);
+}
+
 module.exports = {
   getDriverMonthlySalary,
   createDriverMonthlySummaryToken,
   downloadDriverMonthlySummary,
+  downloadMonthlySummariesPdf,
 };

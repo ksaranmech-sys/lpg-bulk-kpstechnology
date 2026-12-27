@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { PDFParse } = require('pdf-parse');
 const {
   buildDriverMonthlySummaryPdf,
+  buildDriverMonthlySummariesPdf,
   buildTripSettlementPdf,
 } = require('../src/utils/pdfGenerator');
 
@@ -258,6 +259,40 @@ test('firstPageOnly returns only the salary calculation page', async () => {
     const result = await parser.getText();
     assert.equal(result.pages.length, 1);
     assert.match(result.pages[0].text, /Salary Calculation/);
+  } finally {
+    await parser.destroy();
+  }
+});
+
+test('combined PDF puts each driver salary sheet on its own page in one file', async () => {
+  const summary = {
+    month: '2026-10',
+    trips: [],
+    basicSalary: 15000,
+    corporationKm: 0,
+    kmCharges: 0,
+    kmBeta: 0,
+    totalExpense: 0,
+    totalAdvance: 0,
+    salaryBalance: 15000,
+    payableDays: 31,
+    unpaidLeaveDays: 0,
+    specialTripCharges: 0,
+  };
+  const entryFor = (name) => ({
+    driver: { name },
+    vehicle: { vehicleNumber: 'TN28BL6304' },
+    customer: { companyName: 'KPS Transports' },
+    summary,
+    firstPageOnly: true,
+  });
+  const pdf = await buildDriverMonthlySummariesPdf([entryFor('MANIKANDAN'), entryFor('RAVI')]);
+  const parser = new PDFParse({ data: pdf });
+  try {
+    const result = await parser.getText();
+    assert.equal(result.pages.length, 2);
+    assert.match(result.pages[0].text, /MANIKANDAN/);
+    assert.match(result.pages[1].text, /RAVI/);
   } finally {
     await parser.destroy();
   }

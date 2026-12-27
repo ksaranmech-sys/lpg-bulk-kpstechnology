@@ -65,42 +65,28 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     }
   }
 
-  // Fetches each listed driver's PDF and saves it as a file. Saving via blob avoids the popup
-  // blocker that would stop a batch of new tabs after the first.
+  // Downloads every listed driver's salary sheet as one combined PDF.
   async function downloadAllSalaryPdfs() {
-    const failed = [];
+    const userIds = visibleSalaryDrivers
+      .map((driver) => driver.id || driver._id)
+      .filter((driverId) => driverSalaries[driverId]);
+    if (userIds.length === 0) return;
     setAllPdfsDownloading(true);
     try {
-      for (const driver of visibleSalaryDrivers) {
-        const driverId = driver.id || driver._id;
-        const driverName = driver.displayName || driver.name || 'driver';
-        if (!driverSalaries[driverId]) {
-          failed.push(driverName);
-          continue;
-        }
-        try {
-          const url = await api.getDriverMonthlySummaryUrl(user.customer, driverId, salaryMonth, 'regular', true);
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const blob = await res.blob();
-          const vehicleNumber = customerData?.vehicles?.find((vehicle) => String(vehicle._id) === String(driver.vehicle))?.vehicleNumber || 'Unassigned';
-          const fileName = `Salary-${vehicleNumber}-${driverName}-${salaryMonth}.pdf`.replace(/[^\w.-]+/g, '_');
-          const objectUrl = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = objectUrl;
-          link.download = fileName;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        } catch {
-          failed.push(driverName);
-        }
-      }
+      const response = await api.downloadMonthlySummariesPdf(user.customer, { userIds, month: salaryMonth, firstPageOnly: true });
+      const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Salary-${salaryMonth}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'Failed to download salary PDFs');
     } finally {
       setAllPdfsDownloading(false);
     }
-    if (failed.length) window.alert(`Failed to download salary PDF for: ${failed.join(', ')}`);
   }
 
   return (
@@ -117,7 +103,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
           ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
           : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
       </p>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         {salaryVehicles.length > 0 && (
           <div className="field" style={{ maxWidth: 420, flex: '1 1 260px' }}>
             <label htmlFor="salary-vehicle-filter">Select Vehicle</label>
@@ -141,7 +127,6 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
           {allPdfsDownloading ? 'Downloading...' : '📄⬇ Download all PDFs'}
         </button>
       </div>
-      )}
       {salaryDrivers.length === 0 ? (
         <p>No drivers active during this month.</p>
       ) : driverSalariesLoading ? (

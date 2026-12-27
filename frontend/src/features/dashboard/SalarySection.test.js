@@ -8,6 +8,7 @@ import * as api from '../../api/api';
 jest.mock('../../api/api', () => ({
   getDriverMonthlySalary: jest.fn(),
   getDriverMonthlySummaryUrl: jest.fn(),
+  downloadMonthlySummariesPdf: jest.fn(),
 }));
 
 test('salary PDF icon sits beside the driver mobile number and opens the regular salary PDF', async () => {
@@ -48,11 +49,10 @@ test('salary PDF icon sits beside the driver mobile number and opens the regular
   global.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-test('download all PDFs saves each listed driver salary PDF as a file', async () => {
+test('download all PDFs saves every listed driver salary sheet as one combined file', async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: false } });
-  api.getDriverMonthlySummaryUrl.mockResolvedValue('https://example.test/salary.pdf');
-  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, blob: async () => new Blob(['pdf']) });
+  api.downloadMonthlySummariesPdf.mockResolvedValue({ data: new Blob(['pdf'], { type: 'application/pdf' }) });
   global.URL.createObjectURL = jest.fn(() => 'blob:salary');
   global.URL.revokeObjectURL = jest.fn();
   const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -81,11 +81,14 @@ test('download all PDFs saves each listed driver salary PDF as a file', async ()
     downloadAll.click();
   });
 
-  expect(api.getDriverMonthlySummaryUrl).toHaveBeenCalledTimes(2);
-  expect(fetchSpy).toHaveBeenCalledTimes(2);
-  expect(clickSpy).toHaveBeenCalledTimes(2);
+  expect(api.downloadMonthlySummariesPdf).toHaveBeenCalledTimes(1);
+  expect(api.downloadMonthlySummariesPdf).toHaveBeenCalledWith('customer-1', {
+    userIds: ['driver-a', 'driver-b'],
+    month: currentMonth(),
+    firstPageOnly: true,
+  });
+  expect(clickSpy).toHaveBeenCalledTimes(1);
 
-  fetchSpy.mockRestore();
   clickSpy.mockRestore();
   await act(async () => root.unmount());
   global.IS_REACT_ACT_ENVIRONMENT = false;
