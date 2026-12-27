@@ -343,8 +343,8 @@ function buildSalaryTripRows(trips) {
 
 function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, summary, trips, subtitle, basicSalaryLabel }) {
   const reportStartY = doc.page.margins.top - 10;
-  renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, trips, subtitle });
-  compactStyledSectionHeader(doc, 'Closed Trips & Amounts');
+  renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, subtitle });
+  compactStyledSectionHeader(doc, 'Closed Trips & Amounts', formatSalaryMileageHeader(trips));
   const salaryRows = buildSalaryCalculationRows(summary, basicSalaryLabel);
   const tableRows = buildSalaryTripRows(trips);
   const salaryTableHeight = 19 + salaryRows.length * 13 + 4;
@@ -364,7 +364,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
   renderSalarySheetFooter(doc, reportStartY);
 }
 
-function renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, trips, subtitle }) {
+function renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, month, subtitle }) {
   doc.x = doc.page.margins.left;
   doc.y = doc.page.margins.top;
   doc.fillColor('#102f52').fontSize(17).font('Helvetica-Bold').text(title, { align: 'center' });
@@ -394,7 +394,6 @@ function renderSalarySheetHeader(doc, { title, driverLabel, vehicle, customer, m
     doc.text(subtitle, { align: 'center' });
     doc.x = doc.page.margins.left;
   }
-  doc.text(`Closed trips: ${trips.length}`, { align: 'center' });
   doc.moveDown(0.2);
   doc.x = doc.page.margins.left;
 }
@@ -439,7 +438,7 @@ function styledSectionHeader(doc, text) {
   doc.y = y + 28;
 }
 
-function compactStyledSectionHeader(doc, text) {
+function compactStyledSectionHeader(doc, text, rightText = null) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const y = doc.y;
@@ -448,7 +447,19 @@ function compactStyledSectionHeader(doc, text) {
     width: width - 14,
     lineBreak: false,
   });
+  if (rightText) {
+    doc.text(rightText, x + 7, y + 4, { width: width - 14, align: 'right', lineBreak: false });
+  }
   doc.y = y + 19;
+}
+
+// Month-level mileage for the trip table: total Odometer KM and total Trip KM, each divided by total Diesel(Trip).
+function formatSalaryMileageHeader(trips) {
+  const totalOdometerKm = trips.reduce((sum, trip) => sum + (trip.settlement?.totalKm != null ? Number(trip.settlement.totalKm) : 0), 0);
+  const totalTripKm = trips.reduce((sum, trip) => sum + (trip.incomeKm != null ? Number(trip.incomeKm) : 0), 0);
+  const totalDieselTripLitres = trips.reduce((sum, trip) => sum + (trip.tripDieselLitres != null ? Number(trip.tripDieselLitres) : 0), 0);
+  const perLitre = (km) => (totalDieselTripLitres > 0 ? `${fmtMoney(km / totalDieselTripLitres)} km/L` : '-');
+  return `Odometer Mileage: ${perLitre(totalOdometerKm)}     Trip Mileage: ${perLitre(totalTripKm)}`;
 }
 
 function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {

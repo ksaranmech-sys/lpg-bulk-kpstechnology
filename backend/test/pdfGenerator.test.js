@@ -163,6 +163,9 @@ test('renders salary calculation first, followed by a single-trip report for eve
     assert.match(result.pages[0].text, /339\.89 L/);
     assert.match(result.pages[0].text, /4,000 km/);
     assert.match(result.pages[0].text, /DIESEL\(TRIP\)/);
+    assert.match(result.pages[0].text, /Odometer Mileage:/);
+    assert.match(result.pages[0].text, /Trip Mileage:/);
+    assert.doesNotMatch(result.pages[0].text, /Closed trips:/);
     assert.match(result.pages[0].text, /TRIP\s+KM/);
     assert.match(result.pages[0].text, /4,760 km/);
     assert.match(result.pages[0].text, /ADVANCE/);
