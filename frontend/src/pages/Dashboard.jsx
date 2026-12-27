@@ -275,6 +275,7 @@ export default function Dashboard() {
       {user?.role === 'maintenance_manager' && (
         <div className="customer-admin-section" style={{ order: 0 }}>
           <VehicleReminderMaintenanceSection
+            defaultOpen
             vehicles={vehicles}
             loading={loading}
             setVehicles={setVehicles}

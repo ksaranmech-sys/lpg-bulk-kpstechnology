@@ -28,6 +28,7 @@ export default function VehicleReminderMaintenanceSection({
   setVehicles,
   onVehicleUpdated,
   latestTripKmByVehicle = {},
+  defaultOpen = false,
 }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [periods, setPeriods] = useState({});
@@ -183,6 +184,7 @@ export default function VehicleReminderMaintenanceSection({
       className="card"
       dashboardSection="vehicle-reminders-maintenance"
       iconSrc="/dashboard-icons/vehicle_reminders_maintenance.png"
+      defaultOpen={defaultOpen}
       style={{ order: 9999 }}
       summaryActions={(
         <>
