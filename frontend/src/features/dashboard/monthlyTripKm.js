@@ -1,4 +1,19 @@
-import { tripHistoryMonthKey } from '@kps/shared';
+import { MONTHLY_INCOME_CUTOFF_DAY, monthKey, tripHistoryDate, tripHistoryMonthKey } from '@kps/shared';
+
+// Month a trip's KM belongs to. With a cut-off day (same rule as monthly income), unloadings on or
+// before that day count towards the previous month. Trips without an unloading date use trip history.
+export function tripKmMonthKey(trip, cutoffDay = 0) {
+  if (!cutoffDay) return tripHistoryMonthKey(trip);
+  const date = trip.unloadingDate ? new Date(trip.unloadingDate) : tripHistoryDate(trip);
+  if (!date || Number.isNaN(date.getTime())) return '';
+  if (date.getDate() > cutoffDay) return monthKey(date);
+  return monthKey(new Date(date.getFullYear(), date.getMonth(), 0));
+}
+
+// Cut-off day for a vehicle corporation (0 = calendar month).
+export function cutoffDayForCorporation(corporation) {
+  return MONTHLY_INCOME_CUTOFF_DAY[corporation] || 0;
+}
 
 // The 12 'YYYY-MM' keys ending with the current month, oldest first.
 export function lastTwelveMonthKeys(now = new Date()) {
@@ -10,12 +25,12 @@ export function lastTwelveMonthKeys(now = new Date()) {
 
 // Returns one row per calendar month from the first trip month through the current month, oldest first.
 // Months without trips are included with zero KM so the running total stays continuous.
-export function buildMonthlyTripKmRows(trips, now = new Date()) {
+export function buildMonthlyTripKmRows(trips, now = new Date(), cutoffDay = 0) {
   const totals = new Map();
   trips.forEach((trip) => {
     // Open trips are excluded until they are closed.
     if (trip.status !== 'closed') return;
-    const key = tripHistoryMonthKey(trip);
+    const key = tripKmMonthKey(trip, cutoffDay);
     if (!key) return;
     const current = totals.get(key) || { tripCount: 0, km: 0 };
     const km = Number(trip.driverKm);

@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
 import MonthlyTripKmChart from './MonthlyTripKmChart';
-import { buildMonthlyTripKmRows, lastTwelveMonthKeys } from './monthlyTripKm';
+import { buildMonthlyTripKmRows, cutoffDayForCorporation, lastTwelveMonthKeys } from './monthlyTripKm';
 import {
   SectionReport,
   downloadSectionReportExcel,
@@ -41,7 +41,10 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
   const [printTarget, setPrintTarget] = useState(null);
 
   const selectedVehicle = vehicles.find((vehicle) => String(vehicle._id) === String(combinedVehicleId)) || vehicles[0];
-  const scopeVehicles = combinedVehicleId === 'all' ? vehicles : [selectedVehicle].filter(Boolean);
+  const scopeVehicles = useMemo(
+    () => (combinedVehicleId === 'all' ? vehicles : [vehicles.find((vehicle) => String(vehicle._id) === String(combinedVehicleId)) || vehicles[0]].filter(Boolean)),
+    [vehicles, combinedVehicleId],
+  );
   const scopeKey = scopeVehicles.map((vehicle) => String(vehicle._id)).join(',');
 
   useEffect(() => {
@@ -66,8 +69,8 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     }
     let cancelled = false;
     setChartLoading(true);
-    Promise.all(scopeKey.split(',').map((vehicleId) => (
-      api.listTripsForVehicle(vehicleId).then((res) => buildMonthlyTripKmRows(res.data.trips || []))
+    Promise.all(scopeVehicles.map((vehicle) => (
+      api.listTripsForVehicle(vehicle._id).then((res) => buildMonthlyTripKmRows(res.data.trips || [], undefined, cutoffDayForCorporation(vehicle.corporation)))
     )))
       .then((rows) => {
         if (!cancelled) setChartRowsByVehicle(rows);
@@ -81,7 +84,7 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
     return () => {
       cancelled = true;
     };
-  }, [scopeKey, refreshVersion]);
+  }, [scopeKey, scopeVehicles, refreshVersion]);
 
   // Runs after the report has rendered with the freshly loaded trip rows.
   useEffect(() => {
@@ -117,7 +120,7 @@ export default function MonthlyTripKmSection({ vehicles, loading }) {
       const rows = await Promise.all(scopes.map((vehicle) => (
         api.listTripsForVehicle(vehicle._id).then((res) => ({
           vehicle,
-          rows: buildMonthlyTripKmRows(res.data.trips || []),
+          rows: buildMonthlyTripKmRows(res.data.trips || [], undefined, cutoffDayForCorporation(vehicle.corporation)),
         }))
       )));
       setTripRowsByVehicle(rows);

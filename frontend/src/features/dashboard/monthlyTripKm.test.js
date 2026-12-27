@@ -56,6 +56,24 @@ test('builds cumulative driver KM per month and includes months without trips', 
   ]);
 });
 
+test('applies the corporation cut-off so trips up to the cut-off day count towards the previous month', () => {
+  const trips = [
+    { status: 'closed', turnDate: '2026-10-02T10:00:00', unloadingDate: new Date(2026, 9, 3, 10).toISOString(), driverKm: 100 },
+    { status: 'closed', turnDate: '2026-10-07T10:00:00', unloadingDate: new Date(2026, 9, 6, 10).toISOString(), driverKm: 40 },
+  ];
+  expect(buildMonthlyTripKmRows(trips, new Date(2026, 9, 15), 5)).toEqual([
+    { monthKey: '2026-09', tripCount: 1, km: 100, cumulativeKm: 100 },
+    { monthKey: '2026-10', tripCount: 1, km: 40, cumulativeKm: 140 },
+  ]);
+});
+
+test('ignores the cut-off when the corporation uses calendar months', () => {
+  const trips = [{ status: 'closed', turnDate: '2026-10-02T10:00:00', unloadingDate: new Date(2026, 9, 3, 10).toISOString(), driverKm: 100 }];
+  expect(buildMonthlyTripKmRows(trips, new Date(2026, 9, 15), 0)).toEqual([
+    { monthKey: '2026-10', tripCount: 1, km: 100, cumulativeKm: 100 },
+  ]);
+});
+
 test('ignores open trips', () => {
   const rows = buildMonthlyTripKmRows([
     { status: 'closed', turnDate: '2026-01-10T10:00:00', driverKm: 100 },
