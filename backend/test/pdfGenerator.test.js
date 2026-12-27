@@ -85,7 +85,7 @@ test('renders salary calculation first, followed by a single-trip report for eve
     dieselEntries: [],
     rtoEntries: [],
     otherExpenses: [],
-    settlement: { totalDieselLitres: 339.89 },
+    settlement: { totalKm: 800, totalDieselLitres: 339.89 },
     incomeKm: 952,
     status: 'closed',
   };
@@ -157,11 +157,11 @@ test('renders salary calculation first, followed by a single-trip report for eve
     assert.equal(result.pages.length, 6);
     assert.match(result.pages[0].text, /Closed Trips/);
     assert.match(result.pages[0].text, /UNLOADING\s+DATE/);
-    assert.match(result.pages[0].text, /DRIVER KM/);
+    assert.match(result.pages[0].text, /ODOMETER\s+KM/);
     assert.match(result.pages[0].text, /DIESEL L/);
     assert.match(result.pages[0].text, /TANK\s+FILL/);
     assert.match(result.pages[0].text, /339\.89 L/);
-    assert.match(result.pages[0].text, /3,830 km/);
+    assert.match(result.pages[0].text, /4,000 km/);
     assert.match(result.pages[0].text, /DIESEL\s+TRIP/);
     assert.match(result.pages[0].text, /TRIP\s+KM/);
     assert.match(result.pages[0].text, /4,760 km/);

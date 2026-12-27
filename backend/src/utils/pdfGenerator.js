@@ -329,7 +329,7 @@ function buildSalaryTripRows(trips) {
     fmtDate(trip.unloadingDate),
     trip.isDiverted ? trip.divertUnloadingLocation || '-' : '-',
     trip.isDiverted ? fmtDate(trip.divertDate) : '-',
-    trip.corporationKm != null ? `${fmtMoney(trip.corporationKm)} km` : '-',
+    trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
     trip.incomeKm != null && Number(trip.dieselLitres) > 0 ? `${fmtMoney(trip.incomeKm / trip.dieselLitres)} km/L` : '-',
     trip.incomeKm != null ? `${fmtMoney(trip.incomeKm)} km` : '-',
     `${fmtMoney(trip.dieselLitres || 0)} L`,
@@ -354,7 +354,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
   const rowHeight = Math.min(22, (remainingHeight - headerHeight) / (tableRows.length + 1));
   renderSalaryTripsTable(
     doc,
-    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Driver KM', 'Diesel Trip', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
+    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Odometer KM', 'Diesel Trip', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
     tableRows,
     {},
     { rowHeight, headerHeight, fontSize: Math.min(8, Math.max(5.5, rowHeight * 0.36)) }

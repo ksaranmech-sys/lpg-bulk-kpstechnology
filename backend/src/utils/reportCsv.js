@@ -166,7 +166,7 @@ function buildDriverMonthlySummaryCsv({ driver, vehicle, customer, summary, whic
     },
     {
       title: 'Closed Trips & Amounts',
-      header: ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Driver KM', 'Diesel Trip', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
+      header: ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Odometer KM', 'Diesel Trip', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
       rows: buildSalaryTripRows(trips).map((row) => row.map((cell) => (cell === true ? 'Yes' : cell === false || cell == null ? (cell === false ? 'No' : '-') : cell))),
     },
     {
