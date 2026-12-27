@@ -4,6 +4,7 @@ import { driverNameInput, EMPTY_DRIVER_FORM, mobileNumberInput } from '@kps/shar
 import * as api from '../../api/api';
 import AddDriverModal from './AddDriverModal';
 import CustomerDriverEditForm from './CustomerDriverEditForm';
+import MaintenanceManagerSection from '../dashboard/MaintenanceManagerSection';
 
 export default function DriversTable({ customerId, data, setData }) {
   const [driverForm, setDriverForm] = useState(EMPTY_DRIVER_FORM);
@@ -19,54 +20,6 @@ export default function DriversTable({ customerId, data, setData }) {
   const [driverBulkSaving, setDriverBulkSaving] = useState(false);
   const [showAddDriverModal, setShowAddDriverModal] = useState(false);
   const [showMaintenanceManagerForm, setShowMaintenanceManagerForm] = useState(false);
-  const [maintenanceManagerForm, setMaintenanceManagerForm] = useState({ name: '', password: '', vehicleIds: [] });
-  const [maintenanceManagerError, setMaintenanceManagerError] = useState('');
-  const [maintenanceManagerSaving, setMaintenanceManagerSaving] = useState(false);
-
-  const maintenanceManagers = data?.users?.filter((item) => item.role === 'maintenance_manager') || [];
-  const vehiclesWithManager = new Set(maintenanceManagers.flatMap((manager) => (manager.assignedVehicles || []).map(String)));
-
-  function toggleMaintenanceManagerVehicle(vehicleId) {
-    setMaintenanceManagerForm((current) => ({
-      ...current,
-      vehicleIds: current.vehicleIds.includes(vehicleId)
-        ? current.vehicleIds.filter((id) => id !== vehicleId)
-        : [...current.vehicleIds, vehicleId],
-    }));
-  }
-
-  async function addMaintenanceManager(e) {
-    e.preventDefault();
-    setMaintenanceManagerError('');
-    setMaintenanceManagerSaving(true);
-    try {
-      const res = await api.createMaintenanceManager(customerId, maintenanceManagerForm);
-      setData((current) => ({
-        ...current,
-        users: [...current.users, res.data.user].sort((a, b) => a.username.localeCompare(b.username)),
-      }));
-      setMaintenanceManagerForm({ name: '', password: '', vehicleIds: [] });
-      setShowMaintenanceManagerForm(false);
-    } catch (err) {
-      setMaintenanceManagerError(err.response?.data?.error || 'Failed to add maintenance manager');
-    } finally {
-      setMaintenanceManagerSaving(false);
-    }
-  }
-
-  async function removeMaintenanceManager(manager) {
-    if (!window.confirm(`Remove maintenance manager ${manager.name}?`)) return;
-    setMaintenanceManagerError('');
-    try {
-      await api.deleteMaintenanceManager(customerId, manager.id || manager._id);
-      setData((current) => ({
-        ...current,
-        users: current.users.filter((entry) => String(entry.id || entry._id) !== String(manager.id || manager._id)),
-      }));
-    } catch (err) {
-      setMaintenanceManagerError(err.response?.data?.error || 'Failed to remove maintenance manager');
-    }
-  }
 
   async function addDriver(e) {
     e.preventDefault();
@@ -236,69 +189,14 @@ export default function DriversTable({ customerId, data, setData }) {
           {driverBulkSaving ? 'Saving...' : 'Save changes'}
         </button>
       </div>
-      {maintenanceManagers.length > 0 && (
-        <div style={{ margin: '0 0 14px' }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Maintenance Managers</div>
-          {maintenanceManagers.map((manager) => (
-            <div key={manager.id || manager._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '4px 0' }}>
-              <span>
-                {manager.name} ({(manager.assignedVehicles || []).length} vehicle{(manager.assignedVehicles || []).length === 1 ? '' : 's'})
-              </span>
-              <button type="button" className="btn danger" onClick={() => removeMaintenanceManager(manager)}>Remove</button>
-            </div>
-          ))}
-        </div>
-      )}
-      {showMaintenanceManagerForm && (
-        <form onSubmit={addMaintenanceManager} className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
-          <div className="grid-2">
-            <input
-              value={maintenanceManagerForm.name}
-              onChange={(event) => setMaintenanceManagerForm((current) => ({ ...current, name: driverNameInput(event.target.value) }))}
-              placeholder="Name"
-              aria-label="Maintenance manager name"
-              required
-            />
-            <input
-              type="password"
-              value={maintenanceManagerForm.password}
-              onChange={(event) => setMaintenanceManagerForm((current) => ({ ...current, password: event.target.value }))}
-              placeholder="Password"
-              aria-label="Maintenance manager password"
-              minLength={6}
-              required
-            />
-          </div>
-          <div>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>Assign vehicles</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              {(data?.vehicles || []).map((vehicle) => {
-                const vehicleId = String(vehicle._id);
-                const taken = vehiclesWithManager.has(vehicleId);
-                return (
-                  <label key={vehicleId} style={{ display: 'flex', alignItems: 'center', gap: 4, opacity: taken ? 0.5 : 1 }}>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto' }}
-                      checked={maintenanceManagerForm.vehicleIds.includes(vehicleId)}
-                      disabled={taken}
-                      onChange={() => toggleMaintenanceManagerVehicle(vehicleId)}
-                    />
-                    {vehicle.vehicleNumber}{taken ? ' (assigned)' : ''}
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-          {maintenanceManagerError && <div className="error-text">{maintenanceManagerError}</div>}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="btn secondary" onClick={() => setShowMaintenanceManagerForm(false)}>Cancel</button>
-            <button type="submit" className="btn" disabled={maintenanceManagerSaving || maintenanceManagerForm.vehicleIds.length === 0}>
-              {maintenanceManagerSaving ? 'Saving...' : 'Save manager'}
-            </button>
-          </div>
-        </form>
-      )}
+      <MaintenanceManagerSection
+        customerId={customerId}
+        users={data?.users}
+        vehicles={data?.vehicles}
+        setUsers={(update) => setData((current) => ({ ...current, users: update(current.users || []) }))}
+        showForm={showMaintenanceManagerForm}
+        onCloseForm={() => setShowMaintenanceManagerForm(false)}
+      />
 
       <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
         {(() => {
@@ -383,8 +281,6 @@ export default function DriversTable({ customerId, data, setData }) {
           }}
         />
       )}
-
-      {maintenanceManagerError && !showMaintenanceManagerForm && <div className="error-text">{maintenanceManagerError}</div>}
 
       {showAddDriverModal && (
         <AddDriverModal
