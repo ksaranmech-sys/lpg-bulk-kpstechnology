@@ -64,7 +64,7 @@ export default function Dashboard() {
   const customerAdminTabs = user?.role === 'customer_admin' ? [
     {
       id: 'monthly-income',
-      label: 'Monthly Income (Corporation cutoff date IOC, HPC-Month end & BPC-5th)',
+      label: 'Monthly Income',
       icon: '/dashboard-icons/trip_income.png',
       children: (
         <div className="monthly-income-print-wrapper customer-admin-section" style={{ order: 0 }}>
@@ -76,7 +76,7 @@ export default function Dashboard() {
     },
     {
       id: 'salary-details',
-      label: 'Salary Details - Trip Calculation as per trip closed of that month',
+      label: 'Salary Details',
       icon: '/dashboard-icons/driver_salary.png',
       children: (
         <div className="customer-admin-section" style={{ order: 1 }}>
@@ -94,7 +94,7 @@ export default function Dashboard() {
     },
     {
       id: 'monthly-trip-km',
-      label: 'Monthly KM (Corporation cutoff date IOC, HPC-Month end & BPC-5th)',
+      label: 'Monthly trip KM and Cumulative KM',
       icon: '/dashboard-icons/trip_income.png',
       children: (
         <div className="customer-admin-section" style={{ order: 2 }}>
