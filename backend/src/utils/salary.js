@@ -7,7 +7,7 @@ const { formatMonth } = require('./pdfGenerator');
 const { findRouteKm, getCorporationKmDetails, getTripCorporationKm } = require('./corporationKm');
 const { routeKmTableForTrip } = require('./customerRouteKm');
 const { computeTripIncome } = require('./tripIncome');
-const { calculateDieselForTripLitres } = require('./tripCalculations');
+const { calculateDieselForTripLitres, computeTripSettlement } = require('./tripCalculations');
 const settings = require('./settings');
 const { isDriverAssignedOn } = require('./driverAssignment');
 const { getTripClosedDate, getTripSalaryDate } = require('./tripSalaryDate');
@@ -584,6 +584,11 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
   const driverShareOf = (trip) => assignmentKmShareOf(trip) - tempKmShareOf(trip);
   const tripsWithBalances = monthTrips.map((tripDoc) => {
     const trip = tripDoc.toObject();
+    // Odometer KM is recalculated from the current readings, so closed trips saved before a fix still show it.
+    const liveSettlement = computeTripSettlement(trip, nextTripsByTripId.get(String(trip._id)));
+    if (liveSettlement.ready) {
+      trip.settlement = { ...trip.settlement, totalKm: liveSettlement.settlement.totalKm };
+    }
     const assignedTrip = getTripEntriesForDriverAssignment(trip, driver);
     const rowTrip = tempDriverInfo
       ? splitTripEntriesByDate(assignedTrip, joiningDate, returningDate).driverTrip
