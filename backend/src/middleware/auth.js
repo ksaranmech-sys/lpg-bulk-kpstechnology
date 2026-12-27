@@ -61,9 +61,8 @@ function denyMaintenanceManager(req, res, next) {
 
 // Maintenance managers may only reach login/meta and the vehicle routes (which apply their own
 // per-vehicle and per-action checks). Everything else under /api/v1 is denied for them.
-// Vehicle expenses are read-only for them (GET; the controller limits results to assigned vehicles).
-const MAINTENANCE_MANAGER_ALLOWED_PREFIXES = ['/api/v1/auth', '/api/v1/meta', '/api/v1/vehicles'];
-const MAINTENANCE_MANAGER_READ_ONLY_PREFIXES = ['/api/v1/vehicle-expenses'];
+// Vehicle expenses are allowed too; the controller limits them to the manager's assigned vehicles.
+const MAINTENANCE_MANAGER_ALLOWED_PREFIXES = ['/api/v1/auth', '/api/v1/meta', '/api/v1/vehicles', '/api/v1/vehicle-expenses'];
 function guardMaintenanceManagerRoutes(req, res, next) {
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) return next();
@@ -75,8 +74,7 @@ function guardMaintenanceManagerRoutes(req, res, next) {
   }
   if (payload.role !== ROLES.MAINTENANCE_MANAGER) return next();
   const path = req.originalUrl.split('?')[0];
-  const allowed = MAINTENANCE_MANAGER_ALLOWED_PREFIXES.some((p) => path.startsWith(p))
-    || (req.method === 'GET' && MAINTENANCE_MANAGER_READ_ONLY_PREFIXES.some((p) => path.startsWith(p)));
+  const allowed = MAINTENANCE_MANAGER_ALLOWED_PREFIXES.some((p) => path.startsWith(p));
   if (!allowed) return res.status(403).json({ error: 'Not allowed for maintenance managers' });
   next();
 }

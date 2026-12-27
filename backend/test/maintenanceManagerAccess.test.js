@@ -57,7 +57,7 @@ test('maintenance manager is blocked from non-vehicle API routes such as trips',
   assert.equal(nextCalled, true);
 });
 
-test('maintenance manager can read vehicle expenses but not change them', () => {
+test('maintenance manager can use vehicle expenses; the controller limits them to assigned vehicles', () => {
   const token = signAccessToken({ _id: 'manager-1', role: ROLES.MAINTENANCE_MANAGER, customer: 'customer-1', vehicle: null });
   const headers = { authorization: `Bearer ${token}` };
 
@@ -65,11 +65,35 @@ test('maintenance manager can read vehicle expenses but not change them', () => 
   guardMaintenanceManagerRoutes({ headers, method: 'GET', originalUrl: '/api/v1/vehicle-expenses?year=2025' }, fakeRes(), () => { nextCalled = true; });
   assert.equal(nextCalled, true);
 
-  const blockedRes = fakeRes();
   nextCalled = false;
-  guardMaintenanceManagerRoutes({ headers, method: 'POST', originalUrl: '/api/v1/vehicle-expenses' }, blockedRes, () => { nextCalled = true; });
-  assert.equal(nextCalled, false);
-  assert.equal(blockedRes.statusCode, 403);
+  guardMaintenanceManagerRoutes({ headers, method: 'POST', originalUrl: '/api/v1/vehicle-expenses' }, fakeRes(), () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+});
+
+test('maintenance manager cannot delete an expense for a vehicle not assigned to them', async () => {
+  const VehicleExpense = require('../src/models/VehicleExpense');
+  const { deleteVehicleExpense } = require('../src/controllers/vehicleExpenseController');
+  const originalFindById = VehicleExpense.findById;
+  const originalFindOne = User.findOne;
+  let deleted = false;
+  VehicleExpense.findById = async () => ({
+    customer: 'customer-1',
+    vehicle: 'vehicle-2',
+    deleteOne: async () => { deleted = true; },
+  });
+  User.findOne = () => ({
+    select: () => ({ lean: async () => ({ assignedVehicles: ['vehicle-1'] }) }),
+  });
+  try {
+    const res = fakeRes();
+    const user = { id: 'manager-1', role: ROLES.MAINTENANCE_MANAGER, customer: 'customer-1' };
+    await deleteVehicleExpense({ params: { expenseId: 'expense-1' }, user }, res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(deleted, false);
+  } finally {
+    VehicleExpense.findById = originalFindById;
+    User.findOne = originalFindOne;
+  }
 });
 
 test('invalid tokens pass through so requireAuth can return 401', () => {

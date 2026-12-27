@@ -19,9 +19,9 @@ const vehicleScope = scopeToVehicle(async (vehicleId) => {
 router.get('/', ctrl.listVehicles);
 router.get('/:vehicleId', vehicleScope, ctrl.getVehicle);
 router.patch('/:vehicleId', denyMaintenanceManager, vehicleScope, ctrl.updateVehicle);
-router.patch('/:vehicleId/tyres', denyMaintenanceManager, vehicleScope, rules.updateVehicleTyres, ctrl.updateVehicleTyres);
+router.patch('/:vehicleId/tyres', vehicleScope, rules.updateVehicleTyres, ctrl.updateVehicleTyres);
 router.patch('/:vehicleId/maintenance', vehicleScope, rules.updateVehicleMaintenance, ctrl.updateVehicleMaintenance);
-router.patch('/:vehicleId/warranties', denyMaintenanceManager, vehicleScope, rules.updateVehicleWarranties, ctrl.updateVehicleWarranties);
+router.patch('/:vehicleId/warranties', vehicleScope, rules.updateVehicleWarranties, ctrl.updateVehicleWarranties);
 router.delete('/:vehicleId', denyMaintenanceManager, vehicleScope, ctrl.deleteVehicle);
 router.patch('/:vehicleId/document-reminders', vehicleScope, ctrl.updateVehicleReminderDates);
 router.get('/:vehicleId/history', denyMaintenanceManager, vehicleScope, ctrl.listVehicleHistory);

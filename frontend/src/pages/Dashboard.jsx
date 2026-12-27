@@ -296,6 +296,7 @@ export default function Dashboard() {
             maintenanceExpenses={maintenanceExpenses}
             maintenanceExpensesLoading={vehicleExpensesLoading}
             maintenanceExpenseError={vehicleExpenseError}
+            canManageMaintenance
             driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle

@@ -37,18 +37,35 @@ function saveReceiptPhotos(files = []) {
   return Promise.all(files.map(async (file) => ({ url: await saveUploadedFile(file) })));
 }
 
+async function managerAssignedVehicleIds(user) {
+  const manager = await User.findOne({ _id: user.id, role: ROLES.MAINTENANCE_MANAGER, isActive: true })
+    .select('assignedVehicles').lean();
+  return manager ? (manager.assignedVehicles || []).map(String) : [];
+}
+
 async function resolveVehicleForUser(user, vehicleId) {
   const vehicle = await Vehicle.findById(vehicleId).select('_id customer');
   if (!vehicle) return { error: { status: 404, message: 'Vehicle not found' } };
   if (user.role === ROLES.CUSTOMER_ADMIN && String(vehicle.customer) !== String(user.customer)) {
     return { error: { status: 403, message: 'Vehicle does not belong to your account' } };
   }
+  if (user.role === ROLES.MAINTENANCE_MANAGER) {
+    const assigned = await managerAssignedVehicleIds(user);
+    if (!assigned.includes(String(vehicle._id))) {
+      return { error: { status: 403, message: 'Vehicle is not assigned to you' } };
+    }
+  }
   return { vehicle };
 }
 
-function canManage(user, expense) {
+async function canManage(user, expense) {
   if (user.role === ROLES.SUPER_ADMIN) return true;
-  return user.role === ROLES.CUSTOMER_ADMIN && String(expense.customer) === String(user.customer);
+  if (user.role === ROLES.CUSTOMER_ADMIN) return String(expense.customer) === String(user.customer);
+  if (user.role === ROLES.MAINTENANCE_MANAGER) {
+    const assigned = await managerAssignedVehicleIds(user);
+    return assigned.includes(String(expense.vehicle));
+  }
+  return false;
 }
 
 // GET /api/v1/vehicle-expenses?customerId=&year=
@@ -56,10 +73,8 @@ function canManage(user, expense) {
 async function listVehicleExpenses(req, res) {
   let filter = customerFilterFor(req);
   if (!filter && req.user.role === ROLES.MAINTENANCE_MANAGER) {
-    const manager = await User.findOne({ _id: req.user.id, role: ROLES.MAINTENANCE_MANAGER, isActive: true })
-      .select('assignedVehicles');
-    if (!manager) return res.status(403).json({ error: 'You do not have permission to view vehicle expenses' });
-    filter = { vehicle: { $in: manager.assignedVehicles || [] } };
+    const assigned = await managerAssignedVehicleIds(req.user);
+    filter = { vehicle: { $in: assigned } };
   }
   if (!filter) return res.status(403).json({ error: 'You do not have permission to view vehicle expenses' });
 
@@ -128,7 +143,7 @@ async function updateVehicleExpense(req, res) {
   const { user } = req;
   const expense = await VehicleExpense.findById(req.params.expenseId);
   if (!expense) return res.status(404).json({ error: 'Vehicle expense not found' });
-  if (!canManage(user, expense)) return res.status(403).json({ error: 'Not allowed to edit this vehicle expense' });
+  if (!(await canManage(user, expense))) return res.status(403).json({ error: 'Not allowed to edit this vehicle expense' });
 
   const { vehicleId, category, tyreMaker, tyreModel, tyrePosition, tyreNumber, tyreNumber2, amount, date, note } = req.body;
   const cleanCategory = category === undefined ? expense.category : String(category || '').trim();
@@ -187,7 +202,7 @@ async function deleteVehicleExpense(req, res) {
   const { user } = req;
   const expense = await VehicleExpense.findById(req.params.expenseId);
   if (!expense) return res.status(404).json({ error: 'Vehicle expense not found' });
-  if (!canManage(user, expense)) return res.status(403).json({ error: 'Not allowed to delete this vehicle expense' });
+  if (!(await canManage(user, expense))) return res.status(403).json({ error: 'Not allowed to delete this vehicle expense' });
 
   await expense.deleteOne();
   res.json({ message: 'Vehicle expense deleted successfully', expenseId: req.params.expenseId });

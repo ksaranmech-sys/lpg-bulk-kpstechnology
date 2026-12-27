@@ -8,8 +8,8 @@ const { ROLES } = require('../config/constants');
 
 const MAX_RECEIPT_PHOTOS = 10;
 
-// Vehicle running costs are an admin-only concern; the controller scopes customer_admin to their own customer.
-router.use(requireAuth, requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN));
+// The controller scopes customer_admin to their own customer and maintenance managers to their assigned vehicles.
+router.use(requireAuth, requireRole(ROLES.SUPER_ADMIN, ROLES.CUSTOMER_ADMIN, ROLES.MAINTENANCE_MANAGER));
 
 router.get('/', ctrl.listVehicleExpenses);
 // multipart/form-data with optional `photo` files (receipts); plain JSON bodies still work.
