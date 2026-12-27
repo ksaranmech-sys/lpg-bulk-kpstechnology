@@ -123,7 +123,7 @@ export default function Dashboard() {
     },
     {
       id: 'vehicle-driver-leave',
-      label: 'Vehicle & Driver List',
+      label: 'Vehicle, Driver List & Maintenance Manager',
       icon: '/dashboard-icons/vehicle_driver_list.png',
       children: (
         <div className="customer-admin-section" style={{ order: 4 }}>
