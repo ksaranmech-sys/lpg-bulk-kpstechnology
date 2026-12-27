@@ -55,7 +55,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   async function downloadSalaryPdf(driverId) {
     const printWindow = window.open('', '_blank');
     try {
-      const url = await api.getDriverMonthlySummaryUrl(user.customer, driverId, salaryMonth, 'regular');
+      const url = await api.getDriverMonthlySummaryUrl(user.customer, driverId, salaryMonth, 'regular', true);
       if (printWindow) printWindow.location.href = url;
       else window.location.href = url;
     } catch (err) {

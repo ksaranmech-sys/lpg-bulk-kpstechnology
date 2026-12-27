@@ -205,3 +205,53 @@ test('renders salary calculation first, followed by a single-trip report for eve
     await temporaryParser.destroy();
   }
 });
+
+test('firstPageOnly returns only the salary calculation page', async () => {
+  const trip = {
+    _id: 'trip-1',
+    loadingLocation: 'IPPL, Chennai',
+    unloadingLocation: 'Erode',
+    unloadingDate: '2026-10-25T00:00:00.000Z',
+    loadingDate: '2026-10-20T00:00:00.000Z',
+    corporationKm: 952,
+    dieselLitres: 0,
+    dieselTotal: 0,
+    advanceTotal: 0,
+    expenseTotal: 0,
+    balance: 0,
+    driverAdvances: [],
+    dieselEntries: [],
+    rtoEntries: [],
+    otherExpenses: [],
+    settlement: { totalKm: 952, totalDieselLitres: 0 },
+    status: 'closed',
+  };
+  const pdf = await buildDriverMonthlySummaryPdf({
+    driver: { name: 'MANIKANDAN' },
+    vehicle: { vehicleNumber: 'TN28BL6304' },
+    customer: { companyName: 'KPS Transports' },
+    summary: {
+      month: '2026-10',
+      trips: [trip, { ...trip, _id: 'trip-2' }],
+      basicSalary: 15000,
+      corporationKm: 1904,
+      kmCharges: 2,
+      kmBeta: 3808,
+      totalExpense: 0,
+      totalAdvance: 0,
+      salaryBalance: 18808,
+      payableDays: 31,
+      unpaidLeaveDays: 0,
+      specialTripCharges: 0,
+    },
+    firstPageOnly: true,
+  });
+  const parser = new PDFParse({ data: pdf });
+  try {
+    const result = await parser.getText();
+    assert.equal(result.pages.length, 1);
+    assert.match(result.pages[0].text, /Salary Calculation/);
+  } finally {
+    await parser.destroy();
+  }
+});

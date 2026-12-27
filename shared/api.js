@@ -224,9 +224,11 @@ export function createEndpoints(api) {
       api.get(`/customers/${customerId}/users/${driverId}/monthly-summary`, { params: { month, driver: which }, responseType: 'blob' }),
     // Direct URL for the salary PDF, carrying a 2-minute scoped token so it can open in a new tab.
     // `which` is 'regular' (the driver's own PDF) or 'temporary' (the temporary driver's PDF).
-    getDriverMonthlySummaryUrl: async (customerId, driverId, month, which = 'regular') => {
-      const res = await api.post(`/customers/${customerId}/users/${driverId}/monthly-summary/token`, null, { params: { month, driver: which } });
-      const query = new URLSearchParams({ month, driver: which, token: res.data.token });
+    // `firstPageOnly` limits the PDF to the salary calculation page (no per-trip pages).
+    getDriverMonthlySummaryUrl: async (customerId, driverId, month, which = 'regular', firstPageOnly = false) => {
+      const scope = firstPageOnly ? { firstPageOnly: 'true' } : {};
+      const res = await api.post(`/customers/${customerId}/users/${driverId}/monthly-summary/token`, null, { params: { month, driver: which, ...scope } });
+      const query = new URLSearchParams({ month, driver: which, ...scope, token: res.data.token });
       return `${api.defaults.baseURL}/customers/${customerId}/users/${driverId}/monthly-summary?${query}`;
     },
     updateCustomer: (customerId, data) => api.patch(`/customers/${customerId}`, data),

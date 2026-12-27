@@ -235,13 +235,15 @@ function renderTripPhotos(doc, photos) {
 // One PDF per person: `which` is 'regular' (the driver's own sheet + their split of each trip)
 // or 'temporary' (the substitute's sheet + their split). Each PDF only carries that person's
 // rows, so the two settlements can be handed out independently.
-async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary, which = 'regular' }) {
+// `firstPageOnly` stops after the salary calculation sheet (no per-trip pages).
+async function buildDriverMonthlySummaryPdf({ driver, vehicle, customer, summary, which = 'regular', firstPageOnly = false }) {
   const temporaryDriver = summary.temporaryDriver;
   const isTemporary = which === 'temporary' && temporaryDriver;
   const sheetSummary = isTemporary ? temporaryDriver : summary;
   const trips = sheetSummary.trips || [];
   const tripReports = [];
   for (const trip of trips) {
+    if (firstPageOnly) break;
     tripReports.push({
     trip: { ...trip, customer, vehicle, driverKmRate: sheetSummary.kmCharges },
       photos: await loadTripPhotos(trip),

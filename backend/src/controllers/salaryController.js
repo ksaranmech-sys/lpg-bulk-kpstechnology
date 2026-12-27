@@ -31,6 +31,11 @@ function getPdfTarget(req) {
   return req.query.driver === 'temporary' ? 'temporary' : 'regular';
 }
 
+// `firstPageOnly=true` returns just the salary calculation page, without the per-trip pages.
+function getFirstPageOnly(req) {
+  return req.query.firstPageOnly === 'true';
+}
+
 // POST /api/v1/customers/:customerId/users/:userId/monthly-summary/token?month=YYYY-MM&driver=regular|temporary
 // Issues a short-lived token so the browser can open the PDF URL directly in a new tab and
 // pick up the Content-Disposition filename (blob URLs always save as a random UUID).
@@ -39,7 +44,7 @@ async function createDriverMonthlySummaryToken(req, res) {
   const month = req.query.month || getLatestCalculableSalaryMonth();
   const monthError = validateSalaryMonth(month);
   if (monthError) return res.status(400).json({ error: monthError });
-  const token = signPdfToken(req.user, { customerId, userId, month, which: getPdfTarget(req) });
+  const token = signPdfToken(req.user, { customerId, userId, month, which: getPdfTarget(req), firstPageOnly: getFirstPageOnly(req) });
   res.json({ token });
 }
 
@@ -48,9 +53,10 @@ async function downloadDriverMonthlySummary(req, res) {
   const { customerId, userId } = req.params;
   const month = req.query.month || getLatestCalculableSalaryMonth();
   const which = getPdfTarget(req);
+  const firstPageOnly = getFirstPageOnly(req);
   const monthError = validateSalaryMonth(month);
   if (monthError) return res.status(400).json({ error: monthError });
-  if (req.user.scope && (req.user.customerId !== customerId || req.user.userId !== userId || req.user.month !== month || (req.user.which || 'regular') !== which)) {
+  if (req.user.scope && (req.user.customerId !== customerId || req.user.userId !== userId || req.user.month !== month || (req.user.which || 'regular') !== which || Boolean(req.user.firstPageOnly) !== firstPageOnly)) {
     return res.status(403).json({ error: 'Token is not valid for this report' });
   }
   const summary = await calculateDriverMonthlySalary(customerId, userId, month);
@@ -68,6 +74,7 @@ async function downloadDriverMonthlySummary(req, res) {
     customer,
     summary,
     which,
+    firstPageOnly,
   });
   const cleanFilenamePart = (value) => String(value || 'Unknown').trim()
     .replace(/[\\/:*?"<>|]+/g, '-')

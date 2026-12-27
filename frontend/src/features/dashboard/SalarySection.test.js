@@ -40,7 +40,7 @@ test('salary PDF icon sits beside the driver mobile number and opens the regular
   expect(pdfButton.getAttribute('aria-label')).toContain('Active driver');
   await act(async () => { pdfButton.click(); });
 
-  expect(api.getDriverMonthlySummaryUrl).toHaveBeenCalledWith('customer-1', 'active-driver', salaryMonth, 'regular');
+  expect(api.getDriverMonthlySummaryUrl).toHaveBeenCalledWith('customer-1', 'active-driver', salaryMonth, 'regular', true);
   expect(popup.location.href).toBe('https://example.test/salary.pdf');
 
   openSpy.mockRestore();
