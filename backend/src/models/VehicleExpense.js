@@ -15,6 +15,9 @@ const vehicleExpenseSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     date: { type: Date, required: true },
     note: { type: String, trim: true, maxlength: 500 },
+    // 'running' = Vehicle Expenses (default, also used by records saved before `kind` existed);
+    // 'maintenance' = Maintenance Expenses under Vehicle Reminders & Maintenance.
+    kind: { type: String, enum: ['running', 'maintenance'], default: 'running' },
     // Optional receipt / bill photos (URLs from the upload middleware - local disk or Cloudinary).
     // `photo` is the legacy single-photo field, still read for records saved before `photos` existed.
     photos: [{ url: { type: String } }],

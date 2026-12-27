@@ -227,6 +227,7 @@ const rules = {
     body('category').isString().trim().isLength({ min: 1, max: 100 }).withMessage('category is required'),
     body('amount').isInt({ min: 0 }).withMessage('amount must be a whole number (no decimals)'),
     body('date').isISO8601().withMessage('date must be a valid date'),
+    body('kind').optional({ values: 'falsy' }).isIn(['running', 'maintenance']).withMessage('kind must be running or maintenance'),
     requiredTyreText('tyreMaker'),
     requiredTyreText('tyreModel'),
     tyrePositionForExpense(),

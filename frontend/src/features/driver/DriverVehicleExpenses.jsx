@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_OPTIONS, currentMonth, formatMonthLabel, isTyreExpenseCategory, monthKey, wholeNumberInput } from '@kps/shared';
+import { MAINTENANCE_EXPENSE_CATEGORIES, VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_OPTIONS, currentMonth, formatMonthLabel, isTyreExpenseCategory, monthKey, wholeNumberInput } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../../components/ComboBoxInput';
 
@@ -26,8 +26,10 @@ function expensePayload(state) {
   return { ...fields, amount: Number(state.amount) };
 }
 
-// Add, edit, and delete running costs for a vehicle.
-export default function DriverVehicleExpenses({ customerId, vehicle, setError }) {
+// Add, edit, and delete running costs (kind="running") or maintenance expenses (kind="maintenance") for a vehicle.
+export default function DriverVehicleExpenses({ customerId, vehicle, setError, kind = 'running' }) {
+  const isMaintenance = kind === 'maintenance';
+  const categoryOptions = isMaintenance ? MAINTENANCE_EXPENSE_CATEGORIES : VEHICLE_EXPENSE_CATEGORIES;
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -44,13 +46,13 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
   useEffect(() => {
     if (!customerId || !vehicle?._id) return;
     setLoading(true);
-    api.listVehicleExpenses({ customerId })
+    api.listVehicleExpenses({ customerId, kind })
       .then((res) => setExpenses((res.data.expenses || []).filter((expense) => (
         String(expense.vehicle?._id || expense.vehicle) === String(vehicle._id)
       ))))
       .catch((err) => setError(err.response?.data?.error || 'Failed to load vehicle expenses'))
       .finally(() => setLoading(false));
-  }, [customerId, vehicle?._id, setError]);
+  }, [customerId, vehicle?._id, kind, setError]);
 
   const thisMonth = currentMonth();
   // Current month stays on the main list; everything older is archived by month.
@@ -95,7 +97,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
     setError('');
     setSaving(true);
     try {
-      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: vehicle._id }, form.photos);
+      const res = await api.createVehicleExpense({ ...expensePayload(form), vehicleId: vehicle._id, kind }, form.photos);
       setExpenses((current) => [res.data.expense, ...current]);
       setForm(EMPTY_FORM);
       setShowAddForm(false);
@@ -195,7 +197,7 @@ export default function DriverVehicleExpenses({ customerId, vehicle, setError })
                 tyreNumber: isTyreExpenseCategory(category) ? current.tyreNumber : '',
                 tyreNumber2: isTyreExpenseCategory(category) ? current.tyreNumber2 : '',
               }))}
-              options={VEHICLE_EXPENSE_CATEGORIES}
+              options={categoryOptions}
               placeholder="Select or enter expense type"
               required
             />

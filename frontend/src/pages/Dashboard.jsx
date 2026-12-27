@@ -38,6 +38,7 @@ export default function Dashboard() {
     customerData, setCustomerData,
     leaves, setLeaves, leavesLoading, leaveError, setLeaveError,
     vehicleExpenses, vehicleExpensesLoading, vehicleExpenseError,
+    maintenanceExpenses,
     driverUsers, allDriverUsers,
   } = useDashboardData(user);
   const vehicleManagementCustomerId = user?.role === 'customer_admin'
@@ -190,6 +191,11 @@ export default function Dashboard() {
             expenses={vehicleExpenses}
             expensesLoading={vehicleExpensesLoading}
             expenseError={vehicleExpenseError}
+            maintenanceExpenses={maintenanceExpenses}
+            maintenanceExpensesLoading={vehicleExpensesLoading}
+            maintenanceExpenseError={vehicleExpenseError}
+            canManageMaintenance={canManageDashboardVehicles}
+            customerId={vehicleManagementCustomerId}
             driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
@@ -287,6 +293,9 @@ export default function Dashboard() {
             expenses={vehicleExpenses}
             expensesLoading={vehicleExpensesLoading}
             expenseError={vehicleExpenseError}
+            maintenanceExpenses={maintenanceExpenses}
+            maintenanceExpensesLoading={vehicleExpensesLoading}
+            maintenanceExpenseError={vehicleExpenseError}
             driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
@@ -317,6 +326,11 @@ export default function Dashboard() {
             expenses={vehicleExpenses}
             expensesLoading={vehicleExpensesLoading}
             expenseError={vehicleExpenseError}
+            maintenanceExpenses={maintenanceExpenses}
+            maintenanceExpensesLoading={vehicleExpensesLoading}
+            maintenanceExpenseError={vehicleExpenseError}
+            canManageMaintenance={canManageDashboardVehicles}
+            customerId={vehicleManagementCustomerId}
             driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle

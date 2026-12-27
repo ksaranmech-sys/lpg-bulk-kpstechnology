@@ -67,6 +67,8 @@ async function listVehicleExpenses(req, res) {
   if (req.query.year && Number.isInteger(year)) {
     filter.date = { $gte: new Date(year, 0, 1), $lt: new Date(year + 1, 0, 1) };
   }
+  // Records saved before `kind` existed have no field, so "running" also matches them.
+  filter.kind = req.query.kind === 'maintenance' ? 'maintenance' : { $ne: 'maintenance' };
 
   const expenses = await VehicleExpense.find(filter).populate(...POPULATE_VEHICLE).sort('-date -createdAt');
   res.json({ expenses: expenses.map((expense) => expense.toObject()) });
@@ -101,6 +103,7 @@ async function createVehicleExpense(req, res) {
 
   const photos = await saveReceiptPhotos(req.files);
   const expense = await VehicleExpense.create({
+    kind: req.body.kind === 'maintenance' ? 'maintenance' : 'running',
     customer: vehicle.customer,
     vehicle: vehicle._id,
     category: cleanCategory,

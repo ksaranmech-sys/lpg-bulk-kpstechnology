@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
 import VehicleExpensesSection from './VehicleExpensesSection';
+import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -34,6 +35,11 @@ export default function VehicleReminderMaintenanceSection({
   expensesLoading = false,
   expenseError = '',
   driverUsers = [],
+  maintenanceExpenses = [],
+  maintenanceExpensesLoading = false,
+  maintenanceExpenseError = '',
+  canManageMaintenance = false,
+  customerId,
 }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [periods, setPeriods] = useState({});
@@ -334,14 +340,27 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        <VehicleExpensesSection
-          vehicles={vehicles}
-          driverUsers={driverUsers}
-          expenses={expenses}
-          loading={expensesLoading}
-          error={expenseError}
-          hideHeading
-        />
+        {canManageMaintenance ? (
+          // Admins manage maintenance expenses here; this list is live (add, edit, delete).
+          <VehicleExpenseManagementSection
+            vehicles={vehicles}
+            customerId={customerId}
+            selectedVehicleId={selectedVehicleId}
+            onSelectedVehicleId={setSelectedVehicleId}
+            hideVehicleSelector
+            hideHeading
+            kind="maintenance"
+          />
+        ) : (
+          <VehicleExpensesSection
+            vehicles={vehicles}
+            driverUsers={driverUsers}
+            expenses={maintenanceExpenses}
+            loading={maintenanceExpensesLoading}
+            error={maintenanceExpenseError}
+            hideHeading
+          />
+        )}
       </DashboardDisclosure>
     </DashboardDisclosure>
     {/* Reports sit outside the disclosures: closed <details> would hide them from the print. */}

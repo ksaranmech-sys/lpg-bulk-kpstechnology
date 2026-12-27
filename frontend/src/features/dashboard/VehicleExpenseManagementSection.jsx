@@ -8,6 +8,7 @@ export default function VehicleExpenseManagementSection({
   onSelectedVehicleId,
   hideVehicleSelector = false,
   hideHeading = false,
+  kind = 'running',
 }) {
   const [internalVehicleId, setInternalVehicleId] = useState('');
   const [error, setError] = useState('');
@@ -56,6 +57,7 @@ export default function VehicleExpenseManagementSection({
               customerId={expenseCustomerId}
               vehicle={vehicle}
               setError={setError}
+              kind={kind}
             />
           )}
         </>

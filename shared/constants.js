@@ -98,6 +98,20 @@ export const VEHICLE_EXPENSE_CATEGORIES = Object.freeze([
   'Explosive',
 ]);
 
+// Presets for Maintenance Expenses (Vehicle Reminders & Maintenance), kept separate from running costs.
+export const MAINTENANCE_EXPENSE_CATEGORIES = Object.freeze([
+  'Oil Service',
+  'Tyre',
+  'Tyre Rebutton',
+  'Battery',
+  'Brake',
+  'Clutch',
+  'Repair',
+  'Body Work',
+  'Paint',
+  'Other',
+]);
+
 export const VEHICLE_TYRE_POSITIONS = Object.freeze([
   'Front Tyre',
   'Right Center',

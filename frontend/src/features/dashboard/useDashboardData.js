@@ -13,6 +13,7 @@ export function useDashboardData(user) {
   const [leavesLoading, setLeavesLoading] = useState(false);
   const [leaveError, setLeaveError] = useState('');
   const [vehicleExpenses, setVehicleExpenses] = useState([]);
+  const [maintenanceExpenses, setMaintenanceExpenses] = useState([]);
   const [vehicleExpensesLoading, setVehicleExpensesLoading] = useState(false);
   const [vehicleExpenseError, setVehicleExpenseError] = useState('');
 
@@ -93,6 +94,7 @@ export function useDashboardData(user) {
   useEffect(() => {
     if (!['super_admin', 'customer_admin', 'maintenance_manager'].includes(user?.role)) {
       setVehicleExpenses([]);
+      setMaintenanceExpenses([]);
       setVehicleExpensesLoading(false);
       return;
     }
@@ -103,11 +105,19 @@ export function useDashboardData(user) {
       : selectedCustomerId && selectedCustomerId !== 'all'
         ? selectedCustomerId
         : undefined;
-    api
-      .listVehicleExpenses(customerId ? { customerId } : undefined)
-      .then((res) => setVehicleExpenses(res.data.expenses || []))
+    const params = customerId ? { customerId } : undefined;
+    // Running costs (Vehicle Expenses tab) and maintenance expenses (Vehicle Reminders & Maintenance) are separate lists.
+    Promise.all([
+      api.listVehicleExpenses(params),
+      api.listVehicleExpenses({ ...params, kind: 'maintenance' }),
+    ])
+      .then(([running, maintenance]) => {
+        setVehicleExpenses(running.data.expenses || []);
+        setMaintenanceExpenses(maintenance.data.expenses || []);
+      })
       .catch((err) => {
         setVehicleExpenses([]);
+        setMaintenanceExpenses([]);
         setVehicleExpenseError(err.response?.data?.error || 'Failed to load vehicle expenses');
       })
       .finally(() => setVehicleExpensesLoading(false));
@@ -136,6 +146,8 @@ export function useDashboardData(user) {
     setLeaveError,
     vehicleExpenses,
     setVehicleExpenses,
+    maintenanceExpenses,
+    setMaintenanceExpenses,
     vehicleExpensesLoading,
     vehicleExpenseError,
     setVehicleExpenseError,
