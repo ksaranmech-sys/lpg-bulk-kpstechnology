@@ -112,11 +112,12 @@ function calculateTripKm(currentTrip, nextTrip) {
  * @returns {{ ready: boolean, reason?: string, settlement?: object }}
  */
 // Litres charged to this trip: its fills after the first, plus the next trip's first fills.
-// Null until both this trip's first fill and the next trip's first fill exist.
+// Null until the next trip's first fill exists; a trip with no fills of its own is charged only
+// with the next trip's first fills.
 function calculateDieselForTripLitres(trip, nextTrip) {
   const dieselEntries = trip?.dieselEntries || [];
   const nextTripFirstFills = getNextTripFirstFills(nextTrip);
-  if (!dieselEntries[0] || !nextTripFirstFills[0]) return null;
+  if (!nextTripFirstFills[0]) return null;
   return sum(dieselEntries.slice(1), (e) => e.volumeLitres) + sum(nextTripFirstFills, (e) => e.volumeLitres);
 }
 

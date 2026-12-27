@@ -156,7 +156,7 @@ test('trip diesel litres use the next trip first fill even when it is in another
   const nextTrip = { dieselEntries: [{ volumeLitres: 35 }, { volumeLitres: 500 }] };
   assert.equal(calculateDieselForTripLitres(trip, nextTrip), 60);
   assert.equal(calculateDieselForTripLitres(trip, null), null);
-  assert.equal(calculateDieselForTripLitres({ dieselEntries: [] }, nextTrip), null);
+  assert.equal(calculateDieselForTripLitres({ dieselEntries: [] }, nextTrip), 35);
 });
 
 test('single-trip settlement diesel includes this trip fills and the next-trip boundary fill', () => {
