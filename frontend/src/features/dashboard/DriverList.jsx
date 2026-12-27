@@ -373,9 +373,6 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
       {driverEditError && !driverEditId && <div className="error-text" style={{ marginBottom: 12 }}>{driverEditError}</div>}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 16 }}>
-        <button type="button" className="btn secondary" onClick={() => setShowMaintenanceManagerForm((current) => !current)}>
-          Maintenance Manager
-        </button>
         <button type="button" className="btn" onClick={() => setShowAddDriverForm(true)}>
           Add Driver
         </button>
@@ -389,15 +386,6 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
           {driverEditSaving ? 'Saving...' : 'Save'}
         </button>
       </div>
-      <MaintenanceManagerSection
-        customerId={user?.customer}
-        users={customerData?.users}
-        vehicles={customerData?.vehicles}
-        setUsers={(update) => setCustomerData((current) => (current ? { ...current, users: update(current.users || []) } : current))}
-        showForm={showMaintenanceManagerForm}
-        onCloseForm={() => setShowMaintenanceManagerForm(false)}
-      />
-
       {driverEditId && (
         <DriverEditForm
           driverEditForm={driverEditForm}
@@ -425,6 +413,19 @@ export default function DriverList({ user, vehicles, setVehicles, customerData, 
         />
       )}
       {footer}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+        <button type="button" className="btn secondary" onClick={() => setShowMaintenanceManagerForm((current) => !current)}>
+          Maintenance Manager
+        </button>
+      </div>
+      <MaintenanceManagerSection
+        customerId={user?.customer}
+        users={customerData?.users}
+        vehicles={customerData?.vehicles}
+        setUsers={(update) => setCustomerData((current) => (current ? { ...current, users: update(current.users || []) } : current))}
+        showForm={showMaintenanceManagerForm}
+        onCloseForm={() => setShowMaintenanceManagerForm(false)}
+      />
     </DashboardDisclosure>
   );
 }
