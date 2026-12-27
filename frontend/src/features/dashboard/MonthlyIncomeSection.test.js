@@ -474,7 +474,6 @@ test('labels the current month as live and offers it before the 11th', async () 
 
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-10');
   expect(container.querySelector('h3').textContent).toContain('Monthly Income (October 2026)');
-  expect(container.textContent).toContain('live through today');
   expect(container.querySelector('h3').textContent).not.toContain('Archived');
   await unmount();
 });

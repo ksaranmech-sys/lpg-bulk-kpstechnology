@@ -56,14 +56,6 @@ function plantOptionsFor(rows) {
   return [...options.entries()].sort((a, b) => a[1].localeCompare(b[1]));
 }
 
-// "BPC up to the 5th of the next month; others the calendar month"
-function cutoffText(cutoffDays) {
-  const entries = Object.entries(cutoffDays || {}).filter(([, day]) => day > 0);
-  if (!entries.length) return 'all corporations use the calendar month';
-  const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
-  return `${entries.map(([corp, day]) => `${corp} vehicles up to the ${ordinal(day)} of the next month`).join(', ')}; other corporations (IOC, HPC, ...) the calendar month`;
-}
-
 // Current month first, then the two previous months.
 function recentMonths(today = new Date()) {
   const current = currentMonth(today);
@@ -1055,15 +1047,6 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         {' '}
         Printed on {formatDateLong(new Date())}
       </p>
-      <p className="no-print" style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
-        Income for all vehicles unloaded in {formatMonthLabel(month)}{month === currentMonth() ? ' (live through today)' : ''}, split by the vehicle&apos;s corporation (IOC, BPC, HPC, ...)
-        - IOC and HPC in two periods (1-15 and 16-month end), the rest once - and then by the route&apos;s state from the
-        KM table (TN, KA) - a trip counts in the
-        month of its Unloading date; a diverted trip&apos;s new unloading counts in the month of its Divert date.
-        {' '}Cut-off follows the vehicle&apos;s corporation: {cutoffText(income?.cutoffDays)}.
-        {' '}The current month and the two most recent completed months are available above; older months are under archived income.
-      </p>
-
       {error && <p className="error-text">{error}</p>}
       {saveError && <p className="error-text" role="alert">{saveError}</p>}
       {loading && <p>Loading monthly income...</p>}
