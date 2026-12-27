@@ -187,6 +187,10 @@ export default function Dashboard() {
             loading={loading}
             setVehicles={setVehicles}
             latestTripKmByVehicle={latestTripKmByVehicle}
+            expenses={vehicleExpenses}
+            expensesLoading={vehicleExpensesLoading}
+            expenseError={vehicleExpenseError}
+            driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
             )))}
@@ -280,6 +284,10 @@ export default function Dashboard() {
             loading={loading}
             setVehicles={setVehicles}
             latestTripKmByVehicle={latestTripKmByVehicle}
+            expenses={vehicleExpenses}
+            expensesLoading={vehicleExpensesLoading}
+            expenseError={vehicleExpenseError}
+            driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
             )))}
@@ -306,6 +314,10 @@ export default function Dashboard() {
             loading={loading}
             setVehicles={setVehicles}
             latestTripKmByVehicle={latestTripKmByVehicle}
+            expenses={vehicleExpenses}
+            expensesLoading={vehicleExpensesLoading}
+            expenseError={vehicleExpenseError}
+            driverUsers={driverUsers}
             onVehicleUpdated={(updatedVehicle) => setVehicles((current) => current.map((vehicle) => (
               vehicle._id === updatedVehicle._id ? updatedVehicle : vehicle
             )))}

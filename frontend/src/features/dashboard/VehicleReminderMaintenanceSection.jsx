@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
+import VehicleExpensesSection from './VehicleExpensesSection';
 import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -29,6 +30,10 @@ export default function VehicleReminderMaintenanceSection({
   onVehicleUpdated,
   latestTripKmByVehicle = {},
   defaultOpen = false,
+  expenses = [],
+  expensesLoading = false,
+  expenseError = '',
+  driverUsers = [],
 }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [periods, setPeriods] = useState({});
@@ -321,6 +326,21 @@ export default function VehicleReminderMaintenanceSection({
               disabled={controlsDisabled}
             />
           )}
+        />
+      </DashboardDisclosure>
+
+      <DashboardDisclosure
+        title="Maintenance Expenses"
+        headingLevel={4}
+        style={{ marginTop: 12 }}
+      >
+        <VehicleExpensesSection
+          vehicles={vehicles}
+          driverUsers={driverUsers}
+          expenses={expenses}
+          loading={expensesLoading}
+          error={expenseError}
+          hideHeading
         />
       </DashboardDisclosure>
     </DashboardDisclosure>

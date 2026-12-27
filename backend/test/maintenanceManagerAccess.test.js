@@ -57,6 +57,21 @@ test('maintenance manager is blocked from non-vehicle API routes such as trips',
   assert.equal(nextCalled, true);
 });
 
+test('maintenance manager can read vehicle expenses but not change them', () => {
+  const token = signAccessToken({ _id: 'manager-1', role: ROLES.MAINTENANCE_MANAGER, customer: 'customer-1', vehicle: null });
+  const headers = { authorization: `Bearer ${token}` };
+
+  let nextCalled = false;
+  guardMaintenanceManagerRoutes({ headers, method: 'GET', originalUrl: '/api/v1/vehicle-expenses?year=2025' }, fakeRes(), () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+
+  const blockedRes = fakeRes();
+  nextCalled = false;
+  guardMaintenanceManagerRoutes({ headers, method: 'POST', originalUrl: '/api/v1/vehicle-expenses' }, blockedRes, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(blockedRes.statusCode, 403);
+});
+
 test('invalid tokens pass through so requireAuth can return 401', () => {
   let nextCalled = false;
   guardMaintenanceManagerRoutes(

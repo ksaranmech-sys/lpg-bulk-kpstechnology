@@ -91,7 +91,7 @@ export function useDashboardData(user) {
   }, [user]);
 
   useEffect(() => {
-    if (!['super_admin', 'customer_admin'].includes(user?.role)) {
+    if (!['super_admin', 'customer_admin', 'maintenance_manager'].includes(user?.role)) {
       setVehicleExpenses([]);
       setVehicleExpensesLoading(false);
       return;

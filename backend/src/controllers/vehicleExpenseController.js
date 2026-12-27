@@ -1,5 +1,6 @@
 const VehicleExpense = require('../models/VehicleExpense');
 const Vehicle = require('../models/Vehicle');
+const User = require('../models/User');
 const { ROLES, TYRE_EXPENSE_CATEGORIES } = require('../config/constants');
 const { saveUploadedFile } = require('../middleware/upload');
 
@@ -53,7 +54,13 @@ function canManage(user, expense) {
 // GET /api/v1/vehicle-expenses?customerId=&year=
 // customer_admin -> own customer; super_admin -> all (optionally filtered by customerId).
 async function listVehicleExpenses(req, res) {
-  const filter = customerFilterFor(req);
+  let filter = customerFilterFor(req);
+  if (!filter && req.user.role === ROLES.MAINTENANCE_MANAGER) {
+    const manager = await User.findOne({ _id: req.user.id, role: ROLES.MAINTENANCE_MANAGER, isActive: true })
+      .select('assignedVehicles');
+    if (!manager) return res.status(403).json({ error: 'You do not have permission to view vehicle expenses' });
+    filter = { vehicle: { $in: manager.assignedVehicles || [] } };
+  }
   if (!filter) return res.status(403).json({ error: 'You do not have permission to view vehicle expenses' });
 
   const year = Number(req.query.year);
