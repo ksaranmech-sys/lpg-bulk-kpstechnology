@@ -13,13 +13,15 @@ export function vehicleExpensesPeriodLabel(year, month) {
   return month === ALL_MONTHS ? String(year) : formatMonthLabel(`${year}-${month}`);
 }
 
+const VEHICLE_EXPENSES_REPORT_ID = 'vehicle-expenses-report';
+
 // Prints a copy of the report in its own frame, so the page layout cannot blank the output.
-export function printVehicleExpenses(periodLabel) {
-  printSectionReport('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel.replace(/\s+/g, '-')}`, 'portrait', '.vehicle-expenses-report .num { text-align: right; }');
+export function printVehicleExpenses(periodLabel, reportId = VEHICLE_EXPENSES_REPORT_ID, fileName = 'Vehicle-Expenses') {
+  printSectionReport(reportId, `${fileName}_${periodLabel.replace(/\s+/g, '-')}`, 'portrait', '.vehicle-expenses-report .num { text-align: right; }');
 }
 
-export function downloadVehicleExpensesExcel(periodLabel) {
-  downloadSectionReportExcel('vehicle-expenses-report', `Vehicle-Expenses_${periodLabel}`);
+export function downloadVehicleExpensesExcel(periodLabel, reportId = VEHICLE_EXPENSES_REPORT_ID, fileName = 'Vehicle-Expenses') {
+  downloadSectionReportExcel(reportId, `${fileName}_${periodLabel}`);
 }
 
 // The report is shown on screen and is the source for Download PDF and Excel.
@@ -61,6 +63,8 @@ export default function VehicleExpensesSection({
   year,
   month = ALL_MONTHS,
   hideHeading = false,
+  reportId = VEHICLE_EXPENSES_REPORT_ID,
+  reportTitle = 'Vehicle Expenses',
 }) {
   function driverNameFor(entry) {
     const driverUser = driverUsers.find((user) => String(user.vehicle) === String(entry._id));
@@ -94,9 +98,9 @@ export default function VehicleExpensesSection({
       {loading ? <p>Loading vehicle expenses...</p> : vehicles.length === 0 ? (
         <p>No vehicles found.</p>
       ) : (
-        <div className="vehicle-expenses-report" id="vehicle-expenses-report">
+        <div className="vehicle-expenses-report" id={reportId}>
           <style>{REPORT_CSS}</style>
-          <h2 className="vehicle-expenses-report-title kps-section-report-title" style={{ margin: '0 0 4px' }}>Vehicle Expenses - {periodLabel}</h2>
+          <h2 className="vehicle-expenses-report-title kps-section-report-title" style={{ margin: '0 0 4px' }}>{reportTitle} - {periodLabel}</h2>
           <p className="vehicle-expenses-report-title" style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 16 }}>Total {periodLabel}: {formatRs(grandTotal)}</p>
           {printSections.map(({ vehicle: entry, driverName, summary }) => (
             <section key={String(entry._id)} className="vehicle-expenses-print-vehicle" style={{ marginBottom: 20 }}>

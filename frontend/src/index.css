@@ -285,7 +285,7 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
 }
 
 .section-detail-periods-with-action .section-period-field {
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .section-detail-periods-with-action .section-period-field select {
@@ -293,8 +293,25 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
   min-width: 0;
 }
 
+/* Vehicle takes the spare width; Year and Month keep fixed widths so their text is never clipped. */
 .section-detail-periods-with-action .section-period-vehicle {
   flex: 0 1 200px;
+  min-width: 140px;
+}
+
+.section-detail-periods-with-action .section-period-year {
+  width: 112px;
+}
+
+.section-detail-periods-with-action .section-period-month {
+  width: 180px;
+}
+
+/* A long title truncates with an ellipsis rather than pushing the filters onto a second row. */
+.section-detail-header > .section-detail-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 

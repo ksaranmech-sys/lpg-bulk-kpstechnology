@@ -330,13 +330,13 @@ export default function DriverVehicleExpenses({ customerId, vehicles = [], vehic
                 {vehicleOptions.map((item) => <option key={item._id} value={String(item._id)}>{item.vehicleNumber}</option>)}
               </select>
             </div>
-            <div className="section-period-field">
+            <div className="section-period-field section-period-year">
               <label htmlFor={`${kind}-year-filter`}>Year</label>
               <select id={`${kind}-year-filter`} value={year} onChange={(e) => { setYear(Number(e.target.value)); cancelEdit(); }}>
                 {years.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </div>
-            <div className="section-period-field">
+            <div className="section-period-field section-period-month">
               <label htmlFor={`${kind}-month-filter`}>Month</label>
               <select id={`${kind}-month-filter`} value={month} onChange={(e) => { setMonth(e.target.value); cancelEdit(); }}>
                 <option value="all">All months</option>

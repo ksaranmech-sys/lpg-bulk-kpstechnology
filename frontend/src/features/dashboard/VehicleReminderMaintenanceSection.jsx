@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
-import VehicleExpensesSection from './VehicleExpensesSection';
+import VehicleExpensesSection, { downloadVehicleExpensesExcel, printVehicleExpenses, vehicleExpensesPeriodLabel } from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
 import VehicleWarrantyDetails, { warrantyDetailsInPeriod } from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
@@ -52,6 +52,9 @@ export default function VehicleReminderMaintenanceSection({
   const [freshLatestTripKmByVehicle, setFreshLatestTripKmByVehicle] = useState({});
   const [freshLatestOdometerByVehicle, setFreshLatestOdometerByVehicle] = useState({});
   const [pdfLoading, setPdfLoading] = useState(false);
+  // Vehicle/Year/Month for Maintenance Expenses; set in its Manage header and used by the summary and PDF/Excel.
+  const [maintenanceFilters, setMaintenanceFilters] = useState(() => ({ vehicle: 'all', year: new Date().getFullYear(), month: 'all' }));
+  const maintenancePeriodLabel = vehicleExpensesPeriodLabel(maintenanceFilters.year, maintenanceFilters.month);
 
   useEffect(() => {
     setSelectedVehicleId((currentId) => (
@@ -352,7 +355,20 @@ export default function VehicleReminderMaintenanceSection({
         headingLevel={4}
         style={{ marginTop: 12 }}
       >
-        {canManageMaintenance ? (
+        <VehicleExpensesSection
+          vehicles={vehicles}
+          driverUsers={driverUsers}
+          expenses={maintenanceExpenses}
+          loading={maintenanceExpensesLoading}
+          error={maintenanceExpenseError}
+          vehicleFilter={maintenanceFilters.vehicle}
+          year={maintenanceFilters.year}
+          month={maintenanceFilters.month}
+          hideHeading
+          reportId="maintenance-expenses-report"
+          reportTitle="Maintenance Expenses"
+        />
+        {canManageMaintenance && (
           // Admins manage maintenance expenses here; this list is live (add, edit, delete).
           <VehicleExpenseManagementSection
             vehicles={vehicles}
@@ -360,15 +376,10 @@ export default function VehicleReminderMaintenanceSection({
             hideVehicleSelector
             hideHeading
             kind="maintenance"
-          />
-        ) : (
-          <VehicleExpensesSection
-            vehicles={vehicles}
-            driverUsers={driverUsers}
-            expenses={maintenanceExpenses}
-            loading={maintenanceExpensesLoading}
-            error={maintenanceExpenseError}
-            hideHeading
+            filters={maintenanceFilters}
+            onFiltersChange={setMaintenanceFilters}
+            onDownloadPdf={() => printVehicleExpenses(maintenancePeriodLabel, 'maintenance-expenses-report', 'Maintenance-Expenses')}
+            onDownloadExcel={() => downloadVehicleExpensesExcel(maintenancePeriodLabel, 'maintenance-expenses-report', 'Maintenance-Expenses')}
           />
         )}
       </DashboardDisclosure>
