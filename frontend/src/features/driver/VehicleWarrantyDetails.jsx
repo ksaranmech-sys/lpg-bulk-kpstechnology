@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { toDateInputValue } from '@kps/shared';
 import * as api from '../../api/api';
 import { ALL_PERIODS, periodLabelFor } from '../dashboard/SectionReport';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 
 function warrantyRows(details = [], vehicleId = '') {
   return details.map((detail) => ({
@@ -241,16 +242,14 @@ export default function VehicleWarrantyDetails({
           <button className="btn secondary" type="button" onClick={addComponent}>Add component</button>
           <div className="section-period-field section-period-vehicle">
             <label htmlFor="warranty-vehicle-filter">Vehicle</label>
-            <select
+            <SearchableVehicleSelect
               id="warranty-vehicle-filter"
-              value={vehicleFilter}
-              onChange={(event) => setVehicleFilter(event.target.value)}
-            >
-              <option value="all">All vehicles</option>
-              {vehicleOptions.map((item) => (
-                <option key={item._id} value={String(item._id)}>{item.vehicleNumber}</option>
-              ))}
-            </select>
+              vehicles={vehicleOptions}
+              value={vehicleFilter === 'all' ? '' : vehicleFilter}
+              onChange={(next) => setVehicleFilter(next || 'all')}
+              allOptionLabel="All vehicles"
+              placeholder="Search vehicle"
+            />
           </div>
           {periodControls}
         </div>

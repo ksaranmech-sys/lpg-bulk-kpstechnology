@@ -36,7 +36,7 @@ test('maintenance defaults to all vehicles and all months, with collapsed vehicl
       />,
     );
   });
-  expect(container.querySelector('#maintenance-vehicle-filter').value).toBe('all');
+  expect(container.querySelector('#maintenance-vehicle-filter').value).toBe('All vehicles');
   expect(container.querySelector('#maintenance-month-filter').value).toBe('all');
   const groupHeaders = () =>
     Array.from(container.querySelectorAll('button[aria-expanded]')).map((button) => button.textContent);
@@ -44,10 +44,15 @@ test('maintenance defaults to all vehicles and all months, with collapsed vehicl
   expect(groupHeaders().some((text) => text.includes('KA02CD5678'))).toBe(true);
   expect(container.textContent).not.toContain('Oil change');
 
+  // Type-to-search: typing a vehicle number and pressing Enter picks it.
   await act(async () => {
-    const select = container.querySelector('#maintenance-vehicle-filter');
-    select.value = 'vehicle-1';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const input = container.querySelector('#maintenance-vehicle-filter');
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'KA01');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    container.querySelector('#maintenance-vehicle-filter').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
   expect(groupHeaders().some((text) => text.includes('KA02CD5678'))).toBe(false);
   expect(groupHeaders().some((text) => text.includes('KA01AB1234'))).toBe(true);

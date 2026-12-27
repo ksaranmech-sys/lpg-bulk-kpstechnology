@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MAINTENANCE_EXPENSE_CATEGORIES, VEHICLE_EXPENSE_CATEGORIES, VEHICLE_TYRE_MAKERS, VEHICLE_TYRE_POSITION_OPTIONS, formatMonthLabel, isTyreExpenseCategory, monthKey, wholeNumberInput } from '@kps/shared';
 import * as api from '../../api/api';
 import ComboBoxInput from '../../components/ComboBoxInput';
+import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import { WarrantyVehicleGroup } from './VehicleWarrantyDetails';
 
 const EMPTY_FORM = { category: '', tyreMaker: '', tyreModel: '', tyrePosition: '', tyreNumber: '', tyreNumber2: '', amount: '', date: '', note: '', photos: [], removePhoto: false };
@@ -325,10 +326,14 @@ export default function DriverVehicleExpenses({ customerId, vehicles = [], vehic
             </button>
             <div className="section-period-field section-period-vehicle">
               <label htmlFor={`${kind}-vehicle-filter`}>Vehicle</label>
-              <select id={`${kind}-vehicle-filter`} value={vehicleFilter} onChange={(e) => { setVehicleFilter(e.target.value); cancelEdit(); }}>
-                <option value="all">All vehicles</option>
-                {vehicleOptions.map((item) => <option key={item._id} value={String(item._id)}>{item.vehicleNumber}</option>)}
-              </select>
+              <SearchableVehicleSelect
+                id={`${kind}-vehicle-filter`}
+                vehicles={vehicleOptions}
+                value={allVehicles ? '' : vehicleFilter}
+                onChange={(next) => { setVehicleFilter(next || 'all'); cancelEdit(); }}
+                allOptionLabel="All vehicles"
+                placeholder="Search vehicle"
+              />
             </div>
             <div className="section-period-field section-period-year">
               <label htmlFor={`${kind}-year-filter`}>Year</label>

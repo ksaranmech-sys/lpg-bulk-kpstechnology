@@ -196,6 +196,13 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
   line-height: 22px;
 }
 
+/* Searchable Vehicle filter: same height and text size as the selects beside it. */
+.section-period-field input[role="combobox"] {
+  height: 38px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
 .section-period-year { width: 112px; }
 .section-period-month { width: 150px; }
 .section-period-vehicle { width: 200px; }
