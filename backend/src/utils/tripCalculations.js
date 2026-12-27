@@ -85,13 +85,14 @@ function getFirstTankFill(entries) {
 }
 
 // Trip KM = next trip's first Tank Fill odometer - this trip's first Tank Fill odometer.
-// Either side falls back to its opening fill when Tank Fill isn't ticked; null until both exist.
+// Either side falls back to its opening fill when Tank Fill isn't ticked; this trip's side then
+// falls back to its Start Odometer KM for trips with no fill odometer. Null until both exist.
 function calculateTripKm(currentTrip, nextTrip) {
   const currentEntries = currentTrip?.dieselEntries || [];
   const nextEntries = nextTrip?.dieselEntries || [];
   const currentFill = getFirstTankFill(currentEntries) || currentEntries[0] || null;
   const nextFill = getFirstTankFill(nextEntries) || nextEntries[0] || null;
-  const currentOdometerValue = currentFill?.odometerKm;
+  const currentOdometerValue = currentFill?.odometerKm ?? currentTrip?.startOdometerKm;
   const nextOdometerValue = nextFill?.odometerKm;
   if (
     currentOdometerValue === null || currentOdometerValue === undefined || currentOdometerValue === ''
