@@ -372,13 +372,14 @@ function IncomeTable({ vehicleCorporation, group, drafts, editing, saving, onDra
   );
 }
 
-function TotalsRow({ label, sub, totals, strong = false, taxLabel = 'TDS' }) {
+function TotalsRow({ label, sub, totals, incomeKm, strong = false, taxLabel = 'TDS' }) {
   return (
     <tr>
       <td style={{ ...cell, fontWeight: 700 }}>
         {label}
         {sub && <div style={{ fontWeight: 400, fontSize: 11, color: '#4b5f52' }}>{sub}</div>}
       </td>
+      <td className="num" style={{ ...right, fontWeight: 700 }}>KM {incomeKm == null ? '-' : formatMoneyNumber(incomeKm)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Trip Income {formatTotal(totals.tripIncome)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Shortage {formatTotal(totals.shortage)}</td>
       <td className="num" style={{ ...right, fontWeight: 700 }}>Recovery {formatTotal(totals.recoveryExtra ?? 0)}</td>
@@ -392,12 +393,12 @@ function TotalsRow({ label, sub, totals, strong = false, taxLabel = 'TDS' }) {
   );
 }
 
-function TotalsTable({ label, sub, totals, strong, taxLabel }) {
+function TotalsTable({ label, sub, totals, incomeKm, strong, taxLabel }) {
   return (
     <div style={{ marginTop: 10, overflowX: 'auto' }}>
       <table className="trip-km-table income-totals-table">
         <tbody>
-          <TotalsRow label={label} sub={sub} totals={totals} strong={strong} taxLabel={taxLabel} />
+          <TotalsRow label={label} sub={sub} totals={totals} incomeKm={incomeKm} strong={strong} taxLabel={taxLabel} />
         </tbody>
       </table>
     </div>
@@ -425,6 +426,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
       .map((state) => ({ ...state, totals: sumIncomeRows(state.rows) }))
     : period.states;
   const periodTotals = vehicle ? sumIncomeRows(states.flatMap((state) => state.rows)) : period.totals;
+  const periodIncomeKm = sumIncomeKm(states.flatMap((state) => state.rows));
 
   // The dropdown sits inside <summary>; stopping the click keeps it from opening or closing the period.
   const keepOpen = (event) => {
@@ -475,7 +477,7 @@ function PeriodBlock({ group, period, monthLabel, drafts, editing, saving, onDra
         />
       ))}
       {states.length > 1 && (
-        <TotalsTable label={`Total ${title}`} sub={`${periodTotals.pricedTrips} of ${periodTotals.trips} unloadings priced`} totals={periodTotals} taxLabel={taxLabel} />
+        <TotalsTable label={`Total ${title}`} sub={`${periodTotals.pricedTrips} of ${periodTotals.trips} unloadings priced`} totals={periodTotals} incomeKm={periodIncomeKm} taxLabel={taxLabel} />
       )}
     </details>
   );
@@ -509,7 +511,7 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
         />
       ))}
       {group.periods.length > 1 && (
-        <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} taxLabel={taxLabel} />
+        <TotalsTable label={`Total ${group.vehicleCorporation} - ${monthLabel}`} sub={`${group.totals.pricedTrips} of ${group.totals.trips} unloadings priced`} totals={group.totals} incomeKm={sumIncomeKm(group.periods.flatMap((period) => period.states.flatMap((state) => state.rows)))} taxLabel={taxLabel} />
       )}
     </details>
   );
@@ -1085,7 +1087,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
         <div style={{ marginTop: 20, overflowX: 'auto' }}>
           <table className="trip-km-table income-totals-table" style={{ width: '100%', minWidth: 600, borderCollapse: 'collapse', tableLayout: 'auto' }}>
             <tbody>
-              <TotalsRow label="Total - all corporations" sub={`${income.totals.pricedTrips} of ${income.totals.trips} unloadings priced`} totals={income.totals} strong taxLabel={taxLabel} />
+              <TotalsRow label="Total - all corporations" sub={`${income.totals.pricedTrips} of ${income.totals.trips} unloadings priced`} totals={income.totals} incomeKm={sumIncomeKm(income.groups.flatMap((group) => group.periods.flatMap((period) => period.states.flatMap((state) => state.rows))))} strong taxLabel={taxLabel} />
             </tbody>
           </table>
         </div>
