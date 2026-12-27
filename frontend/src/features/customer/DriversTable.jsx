@@ -236,6 +236,19 @@ export default function DriversTable({ customerId, data, setData }) {
           {driverBulkSaving ? 'Saving...' : 'Save changes'}
         </button>
       </div>
+      {maintenanceManagers.length > 0 && (
+        <div style={{ margin: '0 0 14px' }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>Maintenance Managers</div>
+          {maintenanceManagers.map((manager) => (
+            <div key={manager.id || manager._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '4px 0' }}>
+              <span>
+                {manager.name} ({(manager.assignedVehicles || []).length} vehicle{(manager.assignedVehicles || []).length === 1 ? '' : 's'})
+              </span>
+              <button type="button" className="btn danger" onClick={() => removeMaintenanceManager(manager)}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
       {showMaintenanceManagerForm && (
         <form onSubmit={addMaintenanceManager} className="list-item" style={{ display: 'grid', gap: 10, margin: '0 0 14px' }}>
           <div className="grid-2">
@@ -371,19 +384,6 @@ export default function DriversTable({ customerId, data, setData }) {
         />
       )}
 
-      {maintenanceManagers.length > 0 && (
-        <div style={{ margin: '0 0 14px' }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Maintenance Managers</div>
-          {maintenanceManagers.map((manager) => (
-            <div key={manager.id || manager._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '4px 0' }}>
-              <span>
-                {manager.name} ({(manager.assignedVehicles || []).length} vehicle{(manager.assignedVehicles || []).length === 1 ? '' : 's'})
-              </span>
-              <button type="button" className="btn danger" onClick={() => removeMaintenanceManager(manager)}>Remove</button>
-            </div>
-          ))}
-        </div>
-      )}
       {maintenanceManagerError && !showMaintenanceManagerForm && <div className="error-text">{maintenanceManagerError}</div>}
 
       {showAddDriverModal && (
