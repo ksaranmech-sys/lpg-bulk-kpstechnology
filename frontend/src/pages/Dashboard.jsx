@@ -76,7 +76,7 @@ export default function Dashboard() {
     },
     {
       id: 'salary-details',
-      label: 'Salary Details',
+      label: 'Salary Details - Trip Calculation as per trip closed of that month',
       icon: '/dashboard-icons/driver_salary.png',
       children: (
         <div className="customer-admin-section" style={{ order: 1 }}>
