@@ -64,7 +64,7 @@ export default function Dashboard() {
   const customerAdminTabs = user?.role === 'customer_admin' ? [
     {
       id: 'monthly-income',
-      label: 'Monthly Income',
+      label: 'Monthly Income (Corporation cutoff date IOC, HPC-Month end & BPC-5th)',
       icon: '/dashboard-icons/trip_income.png',
       children: (
         <div className="monthly-income-print-wrapper customer-admin-section" style={{ order: 0 }}>
