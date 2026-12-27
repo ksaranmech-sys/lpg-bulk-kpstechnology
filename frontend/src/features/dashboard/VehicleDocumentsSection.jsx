@@ -18,13 +18,17 @@ function findDocumentType(documentTypes, name) {
 }
 
 const emptyForm = { vehicleId: '', documentName: '', expiryDate: '' };
-const emptySearch = { scope: ALL_SCOPES };
+const emptySearch = { scope: ALL_SCOPES, query: '' };
 
 function documentMatchesSearch(document, search) {
   if (search.scope === COMPANY_SCOPE && !document.isCompanyDocument) return false;
   if (search.scope !== ALL_SCOPES && search.scope !== COMPANY_SCOPE
     && String(document.vehicle?._id || document.vehicle || '') !== search.scope) return false;
-  return true;
+  const query = search.query.trim().toLowerCase();
+  if (!query) return true;
+  const groupTitle = document.isCompanyDocument ? 'company document' : String(document.vehicle?.vehicleNumber || '');
+  return groupTitle.toLowerCase().includes(query)
+    || String(document.documentLabel || '').toLowerCase().includes(query);
 }
 
 function groupDocuments(documents) {
@@ -234,22 +238,35 @@ export default function VehicleDocumentsSection({ vehicles = [], onRemindersSync
       {message && <p role="status" style={{ color: '#166534' }}>{message}</p>}
 
       {!loading && documents.length > 0 && (
-        <div className="vehicle-document-form" style={{ marginTop: 16 }}>
-          <div className="field">
-            <label htmlFor="vehicle-document-search-scope">Vehicle &amp; Company document</label>
-            <select
-              id="vehicle-document-search-scope"
-              value={search.scope}
-              onChange={(event) => setSearch({ scope: event.target.value })}
-            >
-              <option value={ALL_SCOPES}>All</option>
-              <option value={COMPANY_SCOPE}>Company document</option>
-              {vehicles.map((vehicle) => (
-                <option key={vehicle._id} value={String(vehicle._id)}>
-                  {vehicle.vehicleNumber}
-                </option>
-              ))}
-            </select>
+        <div className="vehicle-document-form vehicle-document-search" style={{ marginTop: 16 }}>
+          <div className="vehicle-document-row">
+            <div className="field">
+              <label htmlFor="vehicle-document-search-scope">Vehicle &amp; Company document</label>
+              <select
+                id="vehicle-document-search-scope"
+                value={search.scope}
+                onChange={(event) => setSearch((current) => ({ ...current, scope: event.target.value }))}
+              >
+                <option value={ALL_SCOPES}>All</option>
+                <option value={COMPANY_SCOPE}>Company document</option>
+                {vehicles.map((vehicle) => (
+                  <option key={vehicle._id} value={String(vehicle._id)}>
+                    {vehicle.vehicleNumber}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field vehicle-document-expiry">
+              <label htmlFor="vehicle-document-search-query">Search</label>
+              <input
+                id="vehicle-document-search-query"
+                type="search"
+                placeholder="Vehicle number or document name"
+                autoComplete="off"
+                value={search.query}
+                onChange={(event) => setSearch((current) => ({ ...current, query: event.target.value }))}
+              />
+            </div>
           </div>
         </div>
       )}
