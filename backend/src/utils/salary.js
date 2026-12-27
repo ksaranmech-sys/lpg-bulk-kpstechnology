@@ -531,7 +531,7 @@ async function calculateDriverMonthlySalary(customerId, userId, month) {
       ...getClosedTripsMonthFilter(monthStart, monthEnd),
     })
       .select(
-        'loadingLocation loadingDate unloadingLocation unloadingDate fillingOrderLocation turnDate unTurnDate closedAt status customer ' +
+        'loadingLocation loadingDate createdAt unloadingLocation unloadingDate fillingOrderLocation turnDate unTurnDate closedAt status customer ' +
         'dieselEntries.filledAt dieselEntries.amount dieselEntries.volumeLitres dieselEntries.paymentMethod dieselEntries.odometerKm dieselEntries.loadingPointTankFill ' +
         'settlement.balance settlement.totalKm settlement.mileageKmPerLitre settlement.totalDieselLitres ' +
         'driverAdvances loadingExpense parkingExpense turnExpense unloadingExpense rtoEntries otherExpenses manualKm tripKmOverride manualKmDivert manualKmReturn ' +
