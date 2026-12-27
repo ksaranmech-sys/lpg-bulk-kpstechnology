@@ -29,3 +29,6 @@ upload_certificate.pem
 credentials.json
 *.jks
 *.keystore
+
+.idea/
+backend/uploads/
