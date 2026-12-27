@@ -126,10 +126,10 @@ test('shows the current month by default, split by vehicle corporation then rout
   const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
 
   expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-10');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (October 2026)');
   await click(buttonByText(container, 'September 2026'));
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-09');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (September 2026)');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (September 2026)');
   const report = container.querySelector('[data-testid="monthly-income"]');
   expect(report.tagName).toBe('DETAILS');
   expect(report.open).toBe(false);
@@ -308,7 +308,7 @@ test('the current month and two most recent completed months are one click away;
 
   await click(buttonByText(container, 'August 2026'));
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-08');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (August 2026)');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (August 2026)');
   expect(container.textContent).toContain('No unloadings in August 2026');
 
   await click(buttonByText(container, 'View archived income'));
@@ -316,12 +316,13 @@ test('the current month and two most recent completed months are one click away;
   expect(picker.getAttribute('max')).toBe('2026-10');
   await setInputValue(picker, '2026-06');
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-06');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (June 2026) - Archived');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (June 2026)');
+  expect(container.querySelector('h3').textContent).toContain(' - Archived');
 
   // closing the archive returns to the current month
   await click(buttonByText(container, 'Hide archived income'));
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-10');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (October 2026)');
   await unmount();
 });
 
@@ -472,7 +473,7 @@ test('labels the current month as live and offers it before the 11th', async () 
   await click(buttonByText(container, 'October 2026'));
 
   expect(api.getCustomerMonthlyIncome).toHaveBeenLastCalledWith('c1', '2026-10');
-  expect(container.querySelector('h3').textContent).toBe('Monthly Income (October 2026)');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (October 2026)');
   expect(container.textContent).toContain('live through today');
   expect(container.querySelector('h3').textContent).not.toContain('Archived');
   await unmount();

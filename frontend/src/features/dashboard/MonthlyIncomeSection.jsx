@@ -788,7 +788,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
 
   return (
     <DashboardDisclosure
-      title={`Monthly Income (${formatMonthLabel(month)})${isArchivedMonth ? ' - Archived' : ''}`}
+      title={`Monthly Income (${formatMonthLabel(month)}) - Corporation cutoff date IOC, HPC-Month end & BPC-5th${isArchivedMonth ? ' - Archived' : ''}`}
       className={`card monthly-income-section monthly-income-print-area ${className}`}
       iconSrc="/dashboard-icons/trip_income.png"
       style={{ marginTop: 24 }}
