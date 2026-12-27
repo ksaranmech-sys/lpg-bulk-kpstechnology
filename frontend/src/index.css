@@ -263,6 +263,69 @@ label { font-size: 12px; font-weight: 700; color: var(--green-900); display: blo
   margin: 0;
 }
 
+.section-detail-periods-with-action {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.section-detail-periods-with-action > .btn {
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Let the controls take the remaining header width and wrap instead of overflowing the card. */
+.section-detail-periods-with-action {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.warranty-row input,
+.warranty-row select {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* View mode: values read like table text, not form fields. */
+.warranty-row-view input {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: #1f2937;
+  text-align: left;
+  cursor: default;
+  outline: none;
+}
+
+.warranty-row-view input::placeholder {
+  color: #9ca3af;
+}
+
+.warranty-row-view input::-webkit-calendar-picker-indicator,
+.warranty-row-view input[type='number']::-webkit-inner-spin-button {
+  display: none;
+}
+
+.warranty-row-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.warranty-row-actions .btn {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 14px;
+  margin: 0;
+}
+
 .reminder-days-setting {
   display: grid;
   grid-template-columns: 112px auto;

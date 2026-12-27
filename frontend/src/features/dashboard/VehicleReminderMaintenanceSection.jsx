@@ -3,7 +3,7 @@ import VehicleReminderEditor from './VehicleReminderEditor';
 import VehicleMaintenanceSection from './VehicleMaintenanceSection';
 import VehicleExpensesSection from './VehicleExpensesSection';
 import VehicleExpenseManagementSection from './VehicleExpenseManagementSection';
-import VehicleWarrantyDetails from '../driver/VehicleWarrantyDetails';
+import VehicleWarrantyDetails, { warrantyDetailsInPeriod } from '../driver/VehicleWarrantyDetails';
 import VehicleTyreDetails from '../driver/VehicleTyreDetails';
 import DashboardDisclosure from './DashboardDisclosure';
 import * as api from '../../api/api';
@@ -47,6 +47,7 @@ export default function VehicleReminderMaintenanceSection({
   const [tripKmError, setTripKmError] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [combinedVehicleId, setCombinedVehicleId] = useState('all');
+  const [warrantyVehicleFilter, setWarrantyVehicleFilter] = useState('all');
   const [freshCombinedVehicles, setFreshCombinedVehicles] = useState(null);
   const [freshLatestTripKmByVehicle, setFreshLatestTripKmByVehicle] = useState({});
   const [freshLatestOdometerByVehicle, setFreshLatestOdometerByVehicle] = useState({});
@@ -85,6 +86,12 @@ export default function VehicleReminderMaintenanceSection({
   }
 
   function reportTitle(sectionId, title) {
+    if (sectionId === 'warranty') {
+      const vehicleLabel = warrantyVehicleFilter === 'all'
+        ? 'All vehicles'
+        : vehicles.find((vehicle) => String(vehicle._id) === String(warrantyVehicleFilter))?.vehicleNumber || 'All vehicles';
+      return `${title} - ${vehicleLabel} - ${periodLabelFor(year, periodFor(sectionId))}`;
+    }
     return `${title} - ${periodLabelFor(year, periodFor(sectionId))}`;
   }
 
@@ -244,7 +251,12 @@ export default function VehicleReminderMaintenanceSection({
       >
         <VehicleWarrantyDetails
           vehicle={selectedVehicle}
+          vehicles={vehicles}
           onVehicleUpdated={onVehicleUpdated}
+          vehicleFilter={warrantyVehicleFilter}
+          onVehicleFilterChange={setWarrantyVehicleFilter}
+          year={year}
+          month={periodFor('warranty')}
           periodControls={(
             <SectionPeriodControls
               year={year}
@@ -384,7 +396,16 @@ export default function VehicleReminderMaintenanceSection({
         <ReminderReport vehicles={freshCombinedVehicles || combinedVehicles} dueOnly />
       </SectionReport>
       <SectionReport id="report-warranty" title={reportTitle('warranty', 'Warranty Details')}>
-        <WarrantyReport vehicles={vehicles} />
+        <WarrantyReport
+          vehicles={vehicles
+            .filter((vehicle) => warrantyVehicleFilter === 'all' || String(vehicle._id) === String(warrantyVehicleFilter))
+            .map((vehicle) => ({
+              ...vehicle,
+              warrantyDetails: (vehicle.warrantyDetails || []).filter((detail) => (
+                warrantyDetailsInPeriod(detail, year, periodFor('warranty'))
+              )),
+            }))}
+        />
       </SectionReport>
       <SectionReport id="report-reminder" title={reportTitle('reminder', 'Reminder / Expiry Dates')}>
         <ReminderReport vehicles={vehicles} />
