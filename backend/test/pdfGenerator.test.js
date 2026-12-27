@@ -161,6 +161,8 @@ test('renders salary calculation first, followed by a single-trip report for eve
     assert.match(result.pages[0].text, /TANK\s+FILL/);
     assert.match(result.pages[0].text, /339\.89 L/);
     assert.match(result.pages[0].text, /3,830 km/);
+    assert.match(result.pages[0].text, /TRIP\s+KM/);
+    assert.match(result.pages[0].text, /4,760 km/);
     assert.match(result.pages[0].text, /ADVANCE/);
     assert.match(result.pages[0].text, /EXPENSE/);
     assert.match(result.pages[0].text, /42,470\.98/);

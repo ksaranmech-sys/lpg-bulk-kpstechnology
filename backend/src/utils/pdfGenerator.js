@@ -330,13 +330,14 @@ function buildSalaryTripRows(trips) {
     trip.isDiverted ? trip.divertUnloadingLocation || '-' : '-',
     trip.isDiverted ? fmtDate(trip.divertDate) : '-',
     trip.corporationKm != null ? `${fmtMoney(trip.corporationKm)} km` : '-',
+    trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
     `${fmtMoney(trip.dieselLitres || 0)} L`,
     Boolean(trip.dieselEntries?.some((entry) => entry.loadingPointTankFill)),
     `Rs ${fmtMoney(trip.dieselTotal || 0)}`,
     `Rs ${fmtMoney(trip.advanceTotal || 0)}`,
     `Rs ${fmtMoney(trip.expenseTotal || 0)}`,
     `Rs ${fmtMoney(trip.balance || 0)}`,
-  ]) : [['-', 'No closed trips for this month', '-', '-', '-', '-', '-', null, '-', '-', '-', '-']];
+  ]) : [['-', 'No closed trips for this month', '-', '-', '-', '-', '-', '-', null, '-', '-', '-', '-']];
 }
 
 function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, summary, trips, subtitle, basicSalaryLabel }) {
@@ -352,7 +353,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
   const rowHeight = Math.min(22, (remainingHeight - headerHeight) / (tableRows.length + 1));
   renderSalaryTripsTable(
     doc,
-    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Driver KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
+    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Driver KM', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
     tableRows,
     {},
     { rowHeight, headerHeight, fontSize: Math.min(8, Math.max(5.5, rowHeight * 0.36)) }
@@ -452,8 +453,8 @@ function compactStyledSectionHeader(doc, text) {
 function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const columnRatios = [0.04, 0.18, 0.075, 0.12, 0.075, 0.075, 0.065, 0.04, 0.105, 0.075, 0.075, 0.07];
-  const numericTrailingCount = 7;
+  const columnRatios = [0.04, 0.165, 0.075, 0.085, 0.06, 0.075, 0.075, 0.065, 0.04, 0.1, 0.075, 0.075, 0.07];
+  const numericTrailingCount = 8;
   const rowHeight = options.rowHeight || 22;
   const headerHeight = options.headerHeight || 28;
   const fontSize = options.fontSize || 8;
