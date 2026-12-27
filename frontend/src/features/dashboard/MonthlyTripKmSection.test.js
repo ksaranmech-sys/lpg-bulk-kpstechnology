@@ -113,7 +113,7 @@ test('Download PDF loads trips for every vehicle when All vehicles is selected',
   expect(api.getVehicleIncomeKm).toHaveBeenCalledTimes(2);
   expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-1');
   expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-2');
-  expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
+  expect(printSectionReport).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly KM (Corporation cutoff date IOC, HPC-Month end & BPC-5th)'));
 
   frameSpy.mockRestore();
   await act(async () => root.unmount());
@@ -150,7 +150,7 @@ test('Download Excel is limited to the selected vehicle', async () => {
 
   expect(api.getVehicleIncomeKm).toHaveBeenCalledTimes(1);
   expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-2');
-  expect(downloadSectionReportExcel).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly trip KM and Cumulative KM'));
+  expect(downloadSectionReportExcel).toHaveBeenCalledWith('report-trip-km', expect.stringContaining('Monthly KM (Corporation cutoff date IOC, HPC-Month end & BPC-5th)'));
 
   frameSpy.mockRestore();
   await act(async () => root.unmount());

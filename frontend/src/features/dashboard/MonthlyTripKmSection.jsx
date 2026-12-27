@@ -13,7 +13,7 @@ import { TripKmReport } from './SectionReports';
 import { VEHICLE_DATA_CHANGED_EVENT } from '../../utils/vehicleDataRefresh';
 
 const REPORT_ID = 'report-trip-km';
-const SECTION_TITLE = 'Monthly trip KM and Cumulative KM';
+const SECTION_TITLE = 'Monthly KM (Corporation cutoff date IOC, HPC-Month end & BPC-5th)';
 
 // One entry per month for the last 12 months, summing trip KM across the given vehicles.
 function buildMonthlyTotals(rowsByVehicle, monthKeys) {

@@ -94,7 +94,7 @@ export default function Dashboard() {
     },
     {
       id: 'monthly-trip-km',
-      label: 'Monthly trip KM and Cumulative KM',
+      label: 'Monthly KM (Corporation cutoff date IOC, HPC-Month end & BPC-5th)',
       icon: '/dashboard-icons/trip_income.png',
       children: (
         <div className="customer-admin-section" style={{ order: 2 }}>
