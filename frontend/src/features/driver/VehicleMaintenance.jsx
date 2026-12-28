@@ -87,12 +87,15 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
       return undefined;
     }
     let cancelled = false;
-    api.listTripsForVehicle(vehicle._id)
-      .then((res) => {
+    Promise.all([
+      api.listTripsForVehicle(vehicle._id),
+      api.getVehicleIncomeKm(vehicle._id),
+    ])
+      .then(([tripsResponse, incomeResponse]) => {
         if (cancelled) return;
-        const rows = buildMonthlyTripKmRows(res.data.trips || []);
+        const rows = buildMonthlyTripKmRows(incomeResponse.data.months || []);
         setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
-        setLatestOdometerKm(latestOdometerFromTrips(res.data.trips || [], vehicle.lastKnownOdometer));
+        setLatestOdometerKm(latestOdometerFromTrips(tripsResponse.data.trips || [], vehicle.lastKnownOdometer));
       })
       .catch(() => {
         if (!cancelled) setLatestCumulativeTripKm(null);
@@ -110,13 +113,13 @@ export default function VehicleMaintenance({ vehicle, onVehicleUpdated, hideWarr
       Promise.all([
         api.listTripsForVehicle(vehicle._id),
         api.getVehicle(vehicle._id),
-      ]).then(([tripsResponse, vehicleResponse]) => {
+        api.getVehicleIncomeKm(vehicle._id),
+      ]).then(([tripsResponse, vehicleResponse, incomeResponse]) => {
         onVehicleUpdated?.(vehicleResponse.data.vehicle);
-        const res = tripsResponse;
-        const rows = buildMonthlyTripKmRows(res.data.trips || []);
+        const rows = buildMonthlyTripKmRows(incomeResponse.data.months || []);
         setLatestCumulativeTripKm(rows.length ? rows[rows.length - 1].cumulativeKm : 0);
         setLatestOdometerKm(latestOdometerFromTrips(
-          res.data.trips || [],
+          tripsResponse.data.trips || [],
           vehicleResponse.data.vehicle?.lastKnownOdometer
         ));
       }).catch(() => setLatestCumulativeTripKm(null));

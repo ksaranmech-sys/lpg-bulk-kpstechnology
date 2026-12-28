@@ -6,6 +6,7 @@ import VehicleTyreDetails from './VehicleTyreDetails';
 jest.mock('../../api/api', () => ({
   updateVehicleTyres: jest.fn(),
   listTripsForVehicle: jest.fn(),
+  getVehicleIncomeKm: jest.fn(),
   getVehicle: jest.fn(),
 }));
 
@@ -14,6 +15,9 @@ test('shows the latest cumulative trip KM box at the top left of tyre details', 
   const now = new Date().toISOString();
   api.listTripsForVehicle.mockResolvedValue({
     data: { trips: [{ status: 'closed', driverKm: 1546, loadingDate: now, closeDate: now }] },
+  });
+  api.getVehicleIncomeKm.mockResolvedValue({
+    data: { months: [{ monthKey: '2026-12', km: 1546, tripCount: 1 }] },
   });
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -32,6 +36,9 @@ test('renders tyre details as a bordered table with labeled inputs for each posi
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   api.listTripsForVehicle.mockResolvedValue({
     data: { trips: [{ status: 'closed', driverKm: 350, loadingDate: '2026-11-01', closeDate: '2026-11-01' }] },
+  });
+  api.getVehicleIncomeKm.mockResolvedValue({
+    data: { months: [{ monthKey: '2026-11', km: 350, tripCount: 1 }] },
   });
   api.getVehicle.mockResolvedValue({
     data: { vehicle: { _id: 'vehicle-1', vehicleNumber: 'KA01AB1234', lastKnownOdometer: 1000 } },

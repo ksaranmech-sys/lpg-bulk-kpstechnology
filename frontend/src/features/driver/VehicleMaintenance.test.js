@@ -6,6 +6,7 @@ import VehicleMaintenance from './VehicleMaintenance';
 jest.mock('../../api/api', () => ({
   listVehicleHistory: jest.fn().mockResolvedValue({ data: { history: [] } }),
   listTripsForVehicle: jest.fn().mockResolvedValue({ data: { trips: [] } }),
+  getVehicleIncomeKm: jest.fn().mockResolvedValue({ data: { months: [] } }),
   getVehicle: jest.fn(),
   updateVehicleMaintenance: jest.fn(),
 }));
@@ -184,12 +185,11 @@ test('vehicle maintenance renders the cumulative trip KM box', async () => {
 
 test('shows latest cumulative trip KM beside the vehicle heading, excluding open trips', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  api.listTripsForVehicle.mockResolvedValueOnce({
+  api.getVehicleIncomeKm.mockResolvedValueOnce({
     data: {
-      trips: [
-        { status: 'closed', turnDate: '2020-01-10T10:00:00', driverKm: 100 },
-        { status: 'closed', turnDate: '2020-02-10T10:00:00', driverKm: 50 },
-        { status: 'open', turnDate: '2020-02-12T10:00:00', driverKm: 999 },
+      months: [
+        { monthKey: '2020-01', km: 100, tripCount: 1 },
+        { monthKey: '2020-02', km: 50, tripCount: 1 },
       ],
     },
   });
@@ -200,7 +200,7 @@ test('shows latest cumulative trip KM beside the vehicle heading, excluding open
 
   const box = container.querySelector('[aria-label="Latest cumulative trip KM"]');
   expect(box.textContent).toContain('150 km');
-  expect(api.listTripsForVehicle).toHaveBeenCalledWith('vehicle-1');
+  expect(api.getVehicleIncomeKm).toHaveBeenCalledWith('vehicle-1');
 
   await act(async () => root.unmount());
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -209,8 +209,8 @@ test('shows latest cumulative trip KM beside the vehicle heading, excluding open
 test('starting odo / trip KM split shows till-now ODO and trip KM', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mockEmptyHistory();
-  api.listTripsForVehicle.mockResolvedValueOnce({
-    data: { trips: [{ status: 'closed', turnDate: '2020-01-10T10:00:00', driverKm: 150 }] },
+  api.getVehicleIncomeKm.mockResolvedValueOnce({
+    data: { months: [{ monthKey: '2020-01', km: 150, tripCount: 1 }] },
   });
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -232,8 +232,8 @@ test('starting odo / trip KM split shows till-now ODO and trip KM', async () => 
 test('trip KM till now stays blank until a starting trip KM is entered', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mockEmptyHistory();
-  api.listTripsForVehicle.mockResolvedValueOnce({
-    data: { trips: [{ status: 'closed', turnDate: '2020-01-10T10:00:00', driverKm: 150 }] },
+  api.getVehicleIncomeKm.mockResolvedValueOnce({
+    data: { months: [{ monthKey: '2020-01', km: 150, tripCount: 1 }] },
   });
   const container = document.createElement('div');
   const root = createRoot(container);
