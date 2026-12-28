@@ -190,6 +190,18 @@ test('an advance, diesel or expense entry belongs only to a trip whose dates cov
   assert.equal(isEntryDateInsideTrip(new Date('2026-12-07T00:00:00.000Z'), {}), false);
 });
 
+test('an advance, diesel or RTO entry belongs to the trip running until the next loading date', () => {
+  const { tripForEntryDate } = require('../src/routes/metaRoutes');
+  const first = { _id: 'first', loadingDate: new Date('2026-12-01T00:00:00.000Z') };
+  const second = { _id: 'second', loadingDate: new Date('2026-12-06T00:00:00.000Z') };
+  const trips = [second, first];
+  assert.equal(tripForEntryDate(new Date('2026-12-02T00:00:00.000Z'), trips)._id, 'first');
+  assert.equal(tripForEntryDate(new Date('2026-12-05T00:00:00.000Z'), trips)._id, 'first');
+  assert.equal(tripForEntryDate(new Date('2026-12-06T00:00:00.000Z'), trips)._id, 'second');
+  assert.equal(tripForEntryDate(new Date('2026-12-20T00:00:00.000Z'), trips)._id, 'second');
+  assert.equal(tripForEntryDate(new Date('2026-11-30T00:00:00.000Z'), trips), null);
+});
+
 test('re-importing a statement row does not duplicate its advance', () => {
   const { addMissingEntries, sameMoneyEntry } = require('../src/routes/metaRoutes');
   const saved = [{ amount: 3000, date: new Date('2026-12-02T18:30:00.000Z') }];

@@ -649,6 +649,20 @@ function isEntryDateInsideTrip(value, trip) {
   return !endDate || date <= day(endDate);
 }
 
+// An advance, diesel or RTO entry belongs to the trip from its loading date up to the day before the vehicle's next loading date.
+function tripForEntryDate(value, trips) {
+  const day = (date) => new Date(date).toISOString().slice(0, 10);
+  const date = day(value);
+  const byLoading = trips
+    .filter((trip) => trip.loadingDate)
+    .sort((left, right) => new Date(left.loadingDate) - new Date(right.loadingDate));
+  return byLoading.find((trip, index) => {
+    if (date < day(trip.loadingDate)) return false;
+    const next = byLoading[index + 1];
+    return !next || date < day(next.loadingDate);
+  }) || null;
+}
+
 async function createTripsFromStatement(statement, user) {
   let workbook;
   const extension = path.extname(statement.originalName).toLowerCase();
@@ -736,7 +750,7 @@ async function createTripsFromStatement(statement, user) {
         loadingDate: { $ne: null },
         status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE, TRIP_STATUS.CLOSED] },
       }) : [];
-      unfinishedTrip = datedTrips.find((trip) => isEntryDateInsideTrip(entryDate, trip));
+      unfinishedTrip = tripForEntryDate(entryDate, datedTrips);
       if (!unfinishedTrip) {
         skipped.push({
           vehicleNumber: row.vehicleNumber,
@@ -1019,6 +1033,7 @@ router.parseTripWorkbookRows = parseTripWorkbookRows;
 router.isCompleteImportedTrip = isCompleteImportedTrip;
 router.isRowDateInsideTrip = isRowDateInsideTrip;
 router.isEntryDateInsideTrip = isEntryDateInsideTrip;
+router.tripForEntryDate = tripForEntryDate;
 router.addMissingEntries = addMissingEntries;
 router.sameMoneyEntry = sameMoneyEntry;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
