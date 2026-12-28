@@ -98,6 +98,17 @@ test('reads the unloading date from the Unloading Date column', async () => {
   assert.equal(row.unTurnDate.getDate(), 14);
 });
 
+test('reads the diesel date from the Diesel Date column of a diesel statement', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow(['Vehicle No.', 'Volume', 'Total Value', 'Payment Method', 'Diesel Date']);
+  worksheet.addRow(['TN88L9439', 200, 19000, 'Diesel Card', '07.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.dieselVolume, 200);
+  assert.equal(row.dieselDate.getDate(), 7);
+});
+
 test('reads the Unload Turn date from the Unload Turn Date column', async () => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Trip');

@@ -233,7 +233,7 @@ function parseTripWorkbookRows(workbook) {
     const paymentMethodColumn = getTripHeaderColumn(header.headers, ['Payment Method'], 0);
     const tankFillColumn = getTripHeaderColumn(header.headers, ['Tank Fill'], 0);
     const odometerColumn = getTripHeaderColumn(header.headers, ['Odometer reading', 'Odometer'], 0);
-    const dieselDateColumn = getTripHeaderColumn(header.headers, ['Date'], 1);
+    const dieselDateColumn = getTripHeaderColumn(header.headers, ['Diesel Date'], 0) || getTripHeaderColumn(header.headers, ['Date'], 1);
     const rtoAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 1);
     const rtoDateColumn = getTripHeaderColumn(header.headers, ['Date'], 2);
     // Three Category / Amount(Rs) / Date groups; each Date sits in the column right after its Amount.
