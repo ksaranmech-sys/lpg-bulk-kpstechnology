@@ -7,29 +7,35 @@ const cache = new Map();
 
 // Applied sheets are read with `status` missing too (sheets saved before the pending flow existed).
 const APPLIED_SHEETS = { status: { $ne: 'pending' } };
-const SHEET_FIELDS = 'customer rows effectiveMonth appliedAt createdAt';
+const SHEET_FIELDS = 'customer rows effectiveDate effectiveMonth appliedAt createdAt';
 
 function idOf(value) {
   if (!value) return '';
   return String(value._id || value);
 }
 
-// Oldest effect first; a later sheet for the same month wins.
+// YYYY-MM-DD from which a sheet applies. Sheets saved with only a month (before the date picker) apply from its 1st.
+function effectiveDayOf(sheet) {
+  if (sheet.effectiveDate) return sheet.effectiveDate;
+  return sheet.effectiveMonth ? `${sheet.effectiveMonth}-01` : null;
+}
+
+// Oldest effect first; a later sheet for the same day wins.
 function sortApplied(sheets) {
   const appliedTime = (sheet) => new Date(sheet.appliedAt || sheet.createdAt || 0).getTime();
-  return [...sheets].sort((a, b) => (a.effectiveMonth || '').localeCompare(b.effectiveMonth || '') || appliedTime(a) - appliedTime(b));
+  return [...sheets].sort((a, b) => (effectiveDayOf(a) || '').localeCompare(effectiveDayOf(b) || '') || appliedTime(a) - appliedTime(b));
 }
 
-// YYYY-MM (India time) of a date; the current month when no date is given.
-function monthOf(date) {
-  return dieselPrices.currentMonthKey(date || undefined);
+// YYYY-MM-DD (India time) of a date; today when no date is given.
+function dayOf(date) {
+  return dieselPrices.istDayKey(date || new Date());
 }
 
-// The sheet in force for a month: the last one effective by then. Months before the first sheet use that first sheet.
+// The sheet in force on a day (YYYY-MM-DD): the last one effective by then. Days before the first sheet use that first sheet.
 // `sheets` must be sorted with sortApplied.
-function sheetForMonth(sheets, month) {
+function sheetForDay(sheets, day) {
   if (!sheets.length) return null;
-  const effective = sheets.filter((sheet) => !sheet.effectiveMonth || sheet.effectiveMonth <= month);
+  const effective = sheets.filter((sheet) => !effectiveDayOf(sheet) || effectiveDayOf(sheet) <= day);
   return effective.length ? effective[effective.length - 1] : sheets[0];
 }
 
@@ -55,13 +61,13 @@ async function refreshCustomerRouteKm(customerId) {
 // null when the customer has no applied sheet.
 async function loadCustomerRouteKmRows(customerId, date) {
   const sheets = await RateKmSheet.find({ customer: customerId, ...APPLIED_SHEETS }).select(SHEET_FIELDS).lean();
-  const sheet = sheetForMonth(sortApplied(sheets), monthOf(date));
+  const sheet = sheetForDay(sortApplied(sheets), dayOf(date));
   return sheet ? sheet.rows || [] : null;
 }
 
-// Test and seed helper: sets the customer's applied sheets; each is { rows, effectiveMonth, appliedAt }.
+// Test and seed helper: sets the customer's applied sheets; each is { rows, effectiveDate | effectiveMonth, appliedAt }.
 function setCustomerRouteKmSheets(customerId, sheets) {
-  cache.set(idOf(customerId), sortApplied(sheets.map((sheet) => ({ effectiveMonth: null, ...sheet }))));
+  cache.set(idOf(customerId), sortApplied(sheets.map((sheet) => ({ effectiveDate: null, effectiveMonth: null, ...sheet }))));
 }
 
 // Test and seed helper: makes the customer's table a single sheet in effect from the start.
@@ -76,7 +82,7 @@ function clearCustomerRouteKm(customerId) {
 // A customer's trips and options use only that customer's KM rows (empty when none is applied).
 // The rows are those of the sheet in force on `date` (today when omitted).
 function routeKmTableForCustomer(customerId, date) {
-  const sheet = sheetForMonth(cache.get(idOf(customerId)) || [], monthOf(date));
+  const sheet = sheetForDay(cache.get(idOf(customerId)) || [], dayOf(date));
   return sheet ? sheet.rows || [] : [];
 }
 
@@ -99,7 +105,7 @@ function sameLocation(a, b) {
 function kmTableValueError(customerId, { loadingLocation, unloadingLocation, corporation, date } = {}) {
   const sheets = cache.get(idOf(customerId));
   if (!sheets?.length) return null;
-  const rows = sheetForMonth(sheets, monthOf(date)).rows || [];
+  const rows = sheetForDay(sheets, dayOf(date)).rows || [];
   if (loadingLocation && !rows.some((row) => sameLocation(row.loadingLocation, loadingLocation))) {
     return `Loading location "${loadingLocation}" is not in the uploaded KM table`;
   }
@@ -122,6 +128,7 @@ module.exports = {
   clearCustomerRouteKm,
   routeKmTableForCustomer,
   routeKmTableForTrip,
-  sheetForMonth,
+  sheetForDay,
+  effectiveDayOf,
   sortApplied,
 };

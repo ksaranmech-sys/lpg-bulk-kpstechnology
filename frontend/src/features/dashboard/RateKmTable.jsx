@@ -2,8 +2,14 @@ import React, { useEffect, useState } from 'react';
 import * as api from '../../api/api';
 
 // Rate KM table for one customer, managed like Rate Management: upload an Excel sheet (pending), then press
-// "Update KM Table" to apply it from the chosen month onwards. Each trip uses the sheet in force for its month;
+// "Update KM Table" to apply it from the chosen day onwards. Each trip uses the sheet in force on its date;
 // earlier sheets are archived and stay downloadable. A pending upload does not change trip dropdowns or income.
+// Legacy sheets carry only effectiveMonth (YYYY-MM) and are shown as effective from the 1st of that month.
+function formatDay(value) {
+  if (!value) return '-';
+  const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value);
+  return match ? [match[3], match[2], match[1]].filter(Boolean).join('/') : value;
+}
 export default function RateKmTable({ user, customerId }) {
   const [state, setState] = useState({ pending: null, current: null, archive: [] });
   const [file, setFile] = useState(null);
@@ -14,9 +20,9 @@ export default function RateKmTable({ user, customerId }) {
   const [notice, setNotice] = useState('');
   const [showArchive, setShowArchive] = useState(false);
   const [downloadingId, setDownloadingId] = useState('');
-  const [effectiveMonth, setEffectiveMonth] = useState(() => {
+  const [effectiveDate, setEffectiveDate] = useState(() => {
     const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   });
   const canManage = ['super_admin', 'customer_admin'].includes(user?.role);
 
@@ -68,10 +74,10 @@ export default function RateKmTable({ user, customerId }) {
   function updateKmTable() {
     const pending = state.pending;
     if (!pending) return;
-    const month = effectiveMonth || null;
+    const day = effectiveDate || null;
     run(
-      () => api.applyRateKmTable(pending.id, month, customerId),
-      `KM Table updated from ${pending.fileName}. It applies from ${month || 'the current month'} onwards.`,
+      () => api.applyRateKmTable(pending.id, day, customerId),
+      `KM Table updated from ${pending.fileName}. It applies from ${formatDay(day)} onwards.`,
     );
   }
 
@@ -102,7 +108,7 @@ export default function RateKmTable({ user, customerId }) {
   }
 
   function deleteArchived(item) {
-    if (!window.confirm(`Delete ${item.fileName} from the archive? Trips from ${item.effectiveMonth} onwards use the sheet before it, if any.`)) return;
+    if (!window.confirm(`Delete ${item.fileName} from the archive? Trips from ${formatDay(item.effectiveDate || item.effectiveMonth)} onwards use the sheet before it, if any.`)) return;
     run(() => api.deleteRateKmTable(item.id, customerId), `${item.fileName} deleted from the archive.`);
   }
 
@@ -144,12 +150,12 @@ export default function RateKmTable({ user, customerId }) {
             Pending: <strong>{pending.fileName}</strong>
           </span>
           <div className="verification-card-actions">
-            <label htmlFor="rate-km-effective-month">Apply from</label>
+            <label htmlFor="rate-km-effective-date">Apply from</label>
             <input
-              id="rate-km-effective-month"
-              type="month"
-              value={effectiveMonth}
-              onChange={(event) => setEffectiveMonth(event.target.value)}
+              id="rate-km-effective-date"
+              type="date"
+              value={effectiveDate}
+              onChange={(event) => setEffectiveDate(event.target.value)}
               disabled={busy}
             />
             <button type="button" className="btn btn-primary" onClick={updateKmTable} disabled={busy}>
@@ -180,7 +186,7 @@ export default function RateKmTable({ user, customerId }) {
               {archive.map((item) => (
                 <li key={item.id} className="archive-item">
                   <span>
-                    {item.fileName} (effective from {item.effectiveMonth}, applied {item.appliedAt ? new Date(item.appliedAt).toLocaleDateString('en-IN') : '-'})
+                    {item.fileName} (effective from {formatDay(item.effectiveDate || item.effectiveMonth)}, applied {item.appliedAt ? new Date(item.appliedAt).toLocaleDateString('en-IN') : '-'})
                   </span>
                   <div className="archive-actions">
                     <button type="button" className="btn btn-secondary archive-download" onClick={() => downloadSheet(item)} disabled={Boolean(downloadingId)}>

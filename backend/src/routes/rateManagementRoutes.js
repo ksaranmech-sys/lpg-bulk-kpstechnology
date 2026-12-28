@@ -9,7 +9,7 @@ const rateRevisions = require('../utils/rateRevisions');
 const RateKmSheet = require('../models/RateKmSheet');
 const metaRoutes = require('./metaRoutes');
 const { getSpreadsheetFormat, loadSpreadsheetWorkbook } = require('../utils/spreadsheet');
-const { refreshCustomerRouteKm, sheetForMonth, sortApplied } = require('../utils/customerRouteKm');
+const { refreshCustomerRouteKm, sheetForDay, sortApplied, effectiveDayOf } = require('../utils/customerRouteKm');
 const dieselPrices = require('../utils/dieselPrices');
 
 // Rate files belong to one customer: a customer admin manages their own, a super admin names the
@@ -76,19 +76,19 @@ function summarizeKmSheet(sheet) {
     id: String(sheet._id),
     fileName: sheet.fileName,
     uploadedAt: sheet.createdAt,
-    effectiveMonth: sheet.effectiveMonth || null,
+    effectiveDate: effectiveDayOf(sheet),
     appliedAt: sheet.appliedAt || null,
   };
 }
 
 async function kmTableState(customerId) {
   const scope = { customer: customerId };
-  const select = 'fileName createdAt status effectiveMonth appliedAt';
+  const select = 'fileName createdAt status effectiveDate effectiveMonth appliedAt';
   const [pending, applied] = await Promise.all([
     RateKmSheet.findOne({ ...scope, status: 'pending' }).select(select).lean(),
     RateKmSheet.find({ ...scope, status: { $ne: 'pending' } }).select(select).lean(),
   ]);
-  const inForce = sheetForMonth(sortApplied(applied), dieselPrices.currentMonthKey());
+  const inForce = sheetForDay(sortApplied(applied), dieselPrices.istDayKey(new Date()));
   const archive = [...applied].sort((a, b) => new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0));
   return {
     pending: pending ? summarizeKmSheet(pending) : null,
@@ -133,13 +133,13 @@ router.post('/km-table/upload', rateSheetUpload.single('file'), async (req, res)
   }
 });
 
-// "Update KM Table": applies the pending sheet from the given month (default: current month) onwards.
+// "Update KM Table": applies the pending sheet from the given day (default: today) onwards.
 router.post('/km-table/:sheetId/apply', async (req, res) => {
   try {
     const customerId = customerIdFor(req);
-    const effectiveMonth = req.body?.effectiveMonth || dieselPrices.currentMonthKey();
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)) {
-      return res.status(400).json({ error: 'Apply-from month must be in YYYY-MM format.' });
+    const effectiveDate = req.body?.effectiveDate || dieselPrices.istDayKey(new Date());
+    if (!dieselPrices.isDayKey(effectiveDate) || dieselPrices.istDayKey(`${effectiveDate}T00:00:00Z`) !== effectiveDate) {
+      return res.status(400).json({ error: 'Apply-from date must be a valid date in YYYY-MM-DD format.' });
     }
     const notFound = { status: 404, error: 'The uploaded KM table was not found. Upload it again.' };
     const sheet = mongoose.isValidObjectId(req.params.sheetId)
@@ -147,7 +147,7 @@ router.post('/km-table/:sheetId/apply', async (req, res) => {
       : null;
     if (!sheet) return res.status(notFound.status).json({ error: notFound.error });
     sheet.status = 'applied';
-    sheet.effectiveMonth = effectiveMonth;
+    sheet.effectiveDate = effectiveDate;
     sheet.appliedAt = new Date();
     await sheet.save();
     await refreshCustomerRouteKm(customerId);

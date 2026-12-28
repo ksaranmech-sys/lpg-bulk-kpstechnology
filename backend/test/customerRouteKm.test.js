@@ -56,6 +56,19 @@ test('each trip uses the KM sheet in force for its month; a sheet applied later 
   }
 });
 
+test('a sheet applied from a day takes effect on that day, not the start of the month', () => {
+  const before = { rows: [{ ...customerTable[0], km: 70 }], effectiveDate: '2024-06-01', appliedAt: new Date('2024-05-20') };
+  const onDay = { rows: [{ ...customerTable[0], km: 80 }], effectiveDate: '2024-06-15', appliedAt: new Date('2024-06-01') };
+  customerRouteKm.setCustomerRouteKmSheets(customerA, [onDay, before]);
+  try {
+    const kmOn = (date) => customerRouteKm.routeKmTableForCustomer(customerA, date)[0].km;
+    assert.equal(kmOn('2024-06-14'), 70);
+    assert.equal(kmOn('2024-06-15'), 80);
+  } finally {
+    customerRouteKm.clearCustomerRouteKm(customerA);
+  }
+});
+
 test('a month before the first applied sheet uses that sheet', () => {
   customerRouteKm.setCustomerRouteKmSheets(customerA, [{ rows: customerTable, effectiveMonth: '2024-06' }]);
   try {
