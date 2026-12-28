@@ -599,6 +599,37 @@ function isCompleteImportedTrip(row) {
   );
 }
 
+// Entry identity for re-imports: the same amount/volume on the same day is the same entry.
+function dayKey(value) {
+  return value ? new Date(value).toISOString().slice(0, 10) : '';
+}
+
+function sameMoneyEntry(saved, entry) {
+  return Number(saved.amount) === Number(entry.amount) && dayKey(saved.date) === dayKey(entry.date);
+}
+
+function sameDieselEntry(saved, entry) {
+  return Number(saved.volumeLitres) === Number(entry.volumeLitres)
+    && Number(saved.amount) === Number(entry.amount)
+    && dayKey(saved.filledAt) === dayKey(entry.filledAt);
+}
+
+function sameOtherExpense(saved, entry) {
+  return saved.description === entry.description
+    && Number(saved.amount) === Number(entry.amount)
+    && dayKey(saved.date) === dayKey(entry.date);
+}
+
+function addMissingEntries(target, entries, same) {
+  for (const entry of entries) {
+    if (!target.some((saved) => same(saved, entry))) target.push(entry);
+  }
+}
+
+function allEntriesSaved(entries, savedEntries, same) {
+  return entries.every((entry) => savedEntries.some((saved) => same(saved, entry)));
+}
+
 // Day-level check: the row's date (loading, diesel, advance or RTO) must fall between the trip's loading date
 // and its turn/unloading date. A trip without a loading date, or a row without any date, can't be ruled out.
 function isRowDateInsideTrip(row, trip) {
@@ -648,7 +679,8 @@ async function createTripsFromStatement(statement, user) {
 
     // A row keeps its own trip: matched by turn number plus loading date (turn numbers repeat within a statement),
     // or by loading date for trips saved before turn numbers were set.
-    const existingTrip = await Trip.findOne({
+    // Rows with neither a turn number nor a loading date can't identify one trip, so they skip this lookup.
+    const existingTrip = (row.turnNumber != null || row.loadingDate) ? await Trip.findOne({
       vehicle: vehicle._id,
       $and: [
         { $or: [{ tripStatement: statement._id }, { importedTripStatements: statement._id }] },
@@ -657,9 +689,9 @@ async function createTripsFromStatement(statement, user) {
             { turnNumber: row.turnNumber, ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}) },
             { turnNumber: null, ...(row.loadingDate ? { loadingDate: row.loadingDate } : {}) },
           ] }
-          : (row.loadingDate ? { loadingDate: row.loadingDate } : {}),
+          : { loadingDate: row.loadingDate },
       ],
-    });
+    }) : null;
     if (existingTrip) {
       // Re-importing a statement refreshes turn fields and adds Other Expenses the trip doesn't have yet (no duplicates).
       existingTrip.set({
@@ -741,6 +773,24 @@ async function createTripsFromStatement(statement, user) {
 
     const otherExpenses = buildImportedOtherExpenses(row);
 
+    // A row whose entries are already saved on a trip from this statement is not added again (e.g. Create trip clicked twice).
+    const ownEntryCount = driverAdvances.length + dieselEntries.length + rtoEntries.length + otherExpenses.length;
+    if (ownEntryCount > 0) {
+      const linkedTrips = await Trip.find({
+        vehicle: vehicle._id,
+        $or: [{ tripStatement: statement._id }, { importedTripStatements: statement._id }],
+      }).select('driverAdvances dieselEntries rtoEntries otherExpenses').lean();
+      const savedEntries = (field) => linkedTrips.flatMap((trip) => trip[field] || []);
+      const alreadyImported = allEntriesSaved(driverAdvances, savedEntries('driverAdvances'), sameMoneyEntry)
+        && allEntriesSaved(dieselEntries, savedEntries('dieselEntries'), sameDieselEntry)
+        && allEntriesSaved(rtoEntries, savedEntries('rtoEntries'), sameMoneyEntry)
+        && allEntriesSaved(otherExpenses, savedEntries('otherExpenses'), sameOtherExpense);
+      if (alreadyImported) {
+        skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Entries already added from this statement' });
+        continue;
+      }
+    }
+
     const tripData = {
       customer: vehicle.customer,
       vehicle: vehicle._id,
@@ -796,10 +846,10 @@ async function createTripsFromStatement(statement, user) {
       if (!unfinishedTrip.tripStatement) unfinishedTrip.tripStatement = statement._id;
       if (!unfinishedTrip.tripStatementName) unfinishedTrip.tripStatementName = statement.originalName;
       unfinishedTrip.importedTripStatements.addToSet(statement._id);
-      if (driverAdvances.length) unfinishedTrip.driverAdvances.push(...driverAdvances);
-      if (dieselEntries.length) unfinishedTrip.dieselEntries.push(...dieselEntries);
-      if (rtoEntries.length) unfinishedTrip.rtoEntries.push(...rtoEntries);
-      if (otherExpenses.length) unfinishedTrip.otherExpenses.push(...otherExpenses);
+      addMissingEntries(unfinishedTrip.driverAdvances, driverAdvances, sameMoneyEntry);
+      addMissingEntries(unfinishedTrip.dieselEntries, dieselEntries, sameDieselEntry);
+      addMissingEntries(unfinishedTrip.rtoEntries, rtoEntries, sameMoneyEntry);
+      addMissingEntries(unfinishedTrip.otherExpenses, otherExpenses, sameOtherExpense);
       await unfinishedTrip.save();
       created.push({ vehicleNumber: row.vehicleNumber, tripId: String(unfinishedTrip._id), action: 'updated' });
       continue;
@@ -935,6 +985,8 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 router.parseTripWorkbookRows = parseTripWorkbookRows;
 router.isCompleteImportedTrip = isCompleteImportedTrip;
 router.isRowDateInsideTrip = isRowDateInsideTrip;
+router.addMissingEntries = addMissingEntries;
+router.sameMoneyEntry = sameMoneyEntry;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
 
 module.exports = router;

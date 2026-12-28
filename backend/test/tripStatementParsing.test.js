@@ -152,3 +152,11 @@ test('a later statement file joins the open trip only when its date is inside th
   assert.equal(isRowDateInsideTrip({ dieselDate: new Date('2026-11-10T00:00:00.000Z') }, trip), false);
   assert.equal(isRowDateInsideTrip({}, trip), true);
 });
+
+test('re-importing a statement row does not duplicate its advance', () => {
+  const { addMissingEntries, sameMoneyEntry } = require('../src/routes/metaRoutes');
+  const saved = [{ amount: 3000, date: new Date('2026-12-02T18:30:00.000Z') }];
+  addMissingEntries(saved, [{ amount: 3000, date: new Date('2026-12-02T18:30:00.000Z') }], sameMoneyEntry);
+  addMissingEntries(saved, [{ amount: 3000, date: new Date('2026-12-06T18:30:00.000Z') }], sameMoneyEntry);
+  assert.equal(saved.length, 2);
+});
