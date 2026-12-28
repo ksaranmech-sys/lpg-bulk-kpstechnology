@@ -9,9 +9,9 @@ const EMPTY_FORM = { category: '', tyreMaker: '', tyreModel: '', tyrePosition: '
 // Same single-line grid as the Warranty rows.
 const MAINTENANCE_ROW_STYLE = {
   display: 'grid',
-  gridTemplateColumns: '0.9fr 1.2fr 1.6fr 0.9fr 1.3fr 0.8fr 150px',
+  gridTemplateColumns: '92px minmax(130px, 1.2fr) minmax(130px, 1.3fr) 110px minmax(170px, 2fr) 110px 150px',
   gap: '8px 14px',
-  alignItems: 'center',
+  alignItems: 'start',
 };
 
 function formatRs(value) {
@@ -393,10 +393,10 @@ export default function DriverVehicleExpenses({ customerId, vehicles = [], vehic
                   <span>Date</span>
                   <span>Expense Type</span>
                   <span>Tyre Details</span>
-                  <span>Amount</span>
+                  <span style={{ textAlign: 'right' }}>Amount</span>
                   <span>Note</span>
                   <span>Photo</span>
-                  <span>Action</span>
+                  <span style={{ textAlign: 'right' }}>Action</span>
                 </div>
                 {itemPeriodEntries.map((expense) => (
                   editId === expense._id ? (
@@ -419,7 +419,7 @@ export default function DriverVehicleExpenses({ customerId, vehicles = [], vehic
                           expense.tyrePosition,
                         ].filter(Boolean).join(' - ') || '-'}
                       </span>
-                      <span>{formatRs(expense.amount)}</span>
+                      <span style={{ textAlign: 'right' }}>{formatRs(expense.amount)}</span>
                       <span>{expense.note || '-'}</span>
                       <span className="photo-view-links">
                         {expensePhotoUrls(expense).length
