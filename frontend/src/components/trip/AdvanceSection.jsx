@@ -79,7 +79,7 @@ export default function AdvanceSection({ trip, tripId, onSaved, onAdded = onSave
       <form onSubmit={submit} style={{ border: 0, background: 'transparent', padding: 0, borderRadius: 0, marginTop: advances.length ? 16 : 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto', gap: 14, alignItems: 'end' }}>
           <div className="field" style={{ margin: 0 }}><label>Amount (Rs)</label><input type="number" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
-          <div className="field" style={{ margin: 0 }}><label>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
+          <div className="field" style={{ margin: 0 }}><label>Advance date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
           <button className="btn" style={{ marginBottom: 1, whiteSpace: 'nowrap' }}>Add</button>
         </div>
       </form>
