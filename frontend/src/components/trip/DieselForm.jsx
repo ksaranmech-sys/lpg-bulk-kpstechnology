@@ -80,7 +80,7 @@ export default function DieselForm({
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto', gap: 14, alignItems: 'end', marginTop: 12 }}>
         <div className="field" style={{ margin: 0 }}><label>Odometer Reading</label><input type="number" value={odometerKm} onChange={(e) => setOdo(e.target.value)} placeholder="Optional" /></div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Date</label>
+          <label>Diesel Date</label>
           <input type="date" value={filledAt} onChange={(e) => setFilledAt(e.target.value)} min={minDate} max={maxDate} required />
         </div>
         <div className="field" style={{ margin: 0 }}>
