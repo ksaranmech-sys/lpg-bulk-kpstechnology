@@ -50,11 +50,38 @@ test('maps the Load Turn group to turnDate and the Unload Turn date to unTurnDat
   worksheet.addRow(['KA01AH6269', '13.12.2026', new Date(2026, 11, 13), 100, 100, 10, '13.12.2026', '13.12.2026', '14.12.2026', new Date(2026, 11, 15), new Date(Date.UTC(1900, 0, 5, 6, 0))]);
 
   const [row] = parseTripWorkbookRows(workbook);
-  assert.equal(row.turnExpense, 100);
+  assert.equal(row.unTurnNumber, 100);
   assert.equal(row.turnNumber, 10);
   assert.equal(row.unTurnDate.getDate(), 14);
   assert.equal(row.unTurnDate.getMonth(), 11);
   assert.equal(row.turnDate.toISOString(), '2026-12-15T00:30:00.000Z');
+});
+
+test('reads a single Unload Turn column under its group label', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([null, null, null, null, 'Unload Turn']);
+  worksheet.addRow(['Vehicle No.', null, null, null, 'Turn', 'Date']);
+  worksheet.addRow(['KA01AH6269', null, null, null, 20, '02.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.unTurnNumber, 20);
+  assert.equal(row.turnNumber, null);
+  assert.equal(row.unTurnDate.getDate(), 2);
+  assert.equal(row.unTurnDate.getMonth(), 11);
+});
+
+test('reads the Unload Turn date from the Date column under the Unload Turn group label', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([null, null, 'Unload Turn']);
+  worksheet.addRow(['Vehicle No.', 'Date', 'Turn', 'Turn', 'Date', 'Date']);
+  worksheet.addRow(['KA01AH6269', '01.12.2026', 7, 10, '14.12.2026', '20.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.unTurnNumber, 7);
+  assert.equal(row.turnNumber, 10);
+  assert.equal(row.unTurnDate.getDate(), 14);
 });
 
 test('parses dotted Indian dates and separates statement rows into trips', async () => {

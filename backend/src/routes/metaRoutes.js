@@ -203,6 +203,18 @@ function getTripHeaderColumn(headers, names, occurrence = 0) {
   return null;
 }
 
+// Column numbers of a group label (e.g. "Unload Turn") written in the rows above the header row.
+function findTripGroupColumns(worksheet, headerRowNumber, label) {
+  const target = normalizeTripHeader(label);
+  const columns = [];
+  for (let rowNumber = 1; rowNumber < headerRowNumber; rowNumber += 1) {
+    worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
+      if (normalizeTripHeader(cell.value) === target) columns.push(columnNumber);
+    });
+  }
+  return columns;
+}
+
 function parseTripWorkbookRows(workbook) {
   const rows = [];
   workbook.worksheets.forEach((worksheet) => {
@@ -233,12 +245,20 @@ function parseTripWorkbookRows(workbook) {
         dateColumn: amountColumn ? amountColumn + 1 : null,
       };
     });
-    // The sheet has two "Turn" columns: the first is the loading turn expense, the second is the turn number.
-    const firstTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 0);
-    const secondTurnColumn = getTripHeaderColumn(header.headers, ['Turn'], 1);
-    const turnExpenseColumn = secondTurnColumn ? firstTurnColumn : null;
-    const unloadTurnColumn = secondTurnColumn || firstTurnColumn;
-    const unloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Date'], 3);
+    // The "Unload Turn" group label (above the header row) covers the Unload Turn number ("Turn") and date ("Date").
+    const unTurnGroupColumns = findTripGroupColumns(worksheet, header.rowNumber, 'Unload Turn');
+    const unTurnStartColumn = unTurnGroupColumns.length ? Math.min(...unTurnGroupColumns) : null;
+    const turnColumns = header.headers[normalizeTripHeader('Turn')] || [];
+    const unTurnDateColumns = header.headers[normalizeTripHeader('Date')] || [];
+    // Without the group label, the sheet's first "Turn" column is the Unload Turn number when there are two.
+    const unTurnNumberColumn = unTurnStartColumn
+      ? turnColumns.find((column) => column >= unTurnStartColumn) || null
+      : (turnColumns.length > 1 ? turnColumns[0] : null);
+    // The other "Turn" column is the Load Turn number.
+    const turnNumberColumn = turnColumns.find((column) => column !== unTurnNumberColumn) || null;
+    const unloadTurnDateColumn = unTurnStartColumn
+      ? unTurnDateColumns.find((column) => column >= unTurnStartColumn) || null
+      : getTripHeaderColumn(header.headers, ['Date'], 3);
     const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
     const stateColumn = getTripHeaderColumn(header.headers, ['State'], 0);
     const unloadingLocationColumn = getTripHeaderColumn(header.headers, ['Unloading Location'], 0);
@@ -279,8 +299,8 @@ function parseTripWorkbookRows(workbook) {
           amount: parseTripNumber(getTripCellValue(row, amountColumn)),
           date: parseTripDate(getTripCellValue(row, dateColumn)),
         })),
-        turnExpense: parseTripNumber(getTripCellValue(row, turnExpenseColumn)),
-        turnNumber: parseTripNumber(getTripCellValue(row, unloadTurnColumn)),
+        turnNumber: parseTripNumber(getTripCellValue(row, turnNumberColumn)),
+        unTurnNumber: parseTripNumber(getTripCellValue(row, unTurnNumberColumn)),
         // "Load Turn" group (Turn Date + Turn Time) is the load turn; the "Unload Turn" Date is the unload turn.
         turnDate: parseTripDateTime(getTripCellValue(row, unTurnDateColumn), getTripCellValue(row, unTurnTimeColumn)),
         corporation: unloadingCorporation,
@@ -630,8 +650,8 @@ async function createTripsFromStatement(statement, user) {
       // Re-importing a statement refreshes turn fields and adds Other Expenses the trip doesn't have yet (no duplicates).
       existingTrip.set({
         ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
-        ...(row.turnExpense != null ? { turnExpense: row.turnExpense } : {}),
         ...(row.turnDate ? { turnDate: row.turnDate } : {}),
+        ...(row.unTurnNumber != null ? { unTurnNumber: row.unTurnNumber } : {}),
         ...(row.unTurnDate ? { unTurnDate: row.unTurnDate } : {}),
       });
       const missingExpenses = buildImportedOtherExpenses(row).filter((entry) => !existingTrip.otherExpenses.some((saved) => (
@@ -731,9 +751,9 @@ async function createTripsFromStatement(statement, user) {
       ...(row.tripKm > 0 ? { tripKmOverride: row.tripKm } : {}),
       ...(row.returnKm != null ? { manualKmReturn: row.returnKm / 2 } : {}),
       ...(row.turnNumber != null ? { turnNumber: row.turnNumber } : {}),
-      ...(row.turnExpense != null ? { turnExpense: row.turnExpense } : {}),
       ...(row.turnDate ? { turnDate: row.turnDate } : {}),
       ...(row.fillingOrderLocation ? { fillingOrderLocation: row.fillingOrderLocation } : {}),
+      ...(row.unTurnNumber != null ? { unTurnNumber: row.unTurnNumber } : {}),
       ...(row.unTurnDate ? { unTurnDate: row.unTurnDate } : {}),
       ...(driverAdvances.length ? { driverAdvances } : {}),
       ...(dieselEntries.length ? { dieselEntries } : {}),
@@ -754,7 +774,7 @@ async function createTripsFromStatement(statement, user) {
       if (row.tripKm > 0) unfinishedTrip.tripKmOverride = row.tripKm;
       if (row.returnKm != null) unfinishedTrip.manualKmReturn = row.returnKm / 2;
       if (row.turnNumber != null) unfinishedTrip.turnNumber = row.turnNumber;
-      if (row.turnExpense != null) unfinishedTrip.turnExpense = row.turnExpense;
+      if (row.unTurnNumber != null) unfinishedTrip.unTurnNumber = row.unTurnNumber;
       if (row.turnDate) unfinishedTrip.turnDate = row.turnDate;
       if (row.fillingOrderLocation) unfinishedTrip.fillingOrderLocation = row.fillingOrderLocation;
       if (row.unTurnDate) unfinishedTrip.unTurnDate = row.unTurnDate;
