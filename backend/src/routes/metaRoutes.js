@@ -676,6 +676,8 @@ async function createTripsFromStatement(statement, user) {
 
   const created = [];
   const skipped = [];
+  // Trips this run already wrote. A later row of the same statement must not merge into them, or its dates overwrite them.
+  const touchedTripIds = new Set();
   for (const row of parsedRows) {
     const vehicleQuery = { vehicleNumber: row.vehicleNumber, customer: statement.customer };
     const vehicle = await Vehicle.findOne(vehicleQuery);
@@ -755,7 +757,9 @@ async function createTripsFromStatement(statement, user) {
 
       // An open trip absorbs this row when the row's date falls inside the trip's dates (loading date up to turn/unloading date).
       // Complete rows also merge, so one trip can be filled from several statement files (Advance, Diesel, Loading...).
-      unfinishedTrip = openTrips.find((trip) => trip.status === TRIP_STATUS.OPEN && isRowDateInsideTrip(row, trip));
+      unfinishedTrip = openTrips.find((trip) => trip.status === TRIP_STATUS.OPEN
+        && !touchedTripIds.has(String(trip._id))
+        && isRowDateInsideTrip(row, trip));
     }
 
     const driver = await findCurrentDriverForVehicle(vehicle._id);
@@ -878,11 +882,13 @@ async function createTripsFromStatement(statement, user) {
       addMissingEntries(unfinishedTrip.rtoEntries, rtoEntries, sameMoneyEntry);
       addMissingEntries(unfinishedTrip.otherExpenses, otherExpenses, sameOtherExpense);
       await unfinishedTrip.save();
+      touchedTripIds.add(String(unfinishedTrip._id));
       created.push({ vehicleNumber: row.vehicleNumber, tripId: String(unfinishedTrip._id), action: 'updated' });
       continue;
     }
 
     const trip = await Trip.create(tripData);
+    touchedTripIds.add(String(trip._id));
     created.push({ vehicleNumber: row.vehicleNumber, tripId: String(trip._id), action: 'created' });
   }
   return { created, skipped };
