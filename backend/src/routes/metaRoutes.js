@@ -222,7 +222,7 @@ function parseTripWorkbookRows(workbook) {
     if (!header) return;
     const vehicleColumn = getTripHeaderColumn(header.headers, ['Vehicle No.', 'Vehicle Number', 'Vehicle', 'Vehicle No'], 0);
     const advanceAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 0);
-    const advanceDateColumn = getTripHeaderColumn(header.headers, ['Date'], 0);
+    const advanceDateColumn = getTripHeaderColumn(header.headers, ['Advance Date'], 0) || getTripHeaderColumn(header.headers, ['Date'], 0);
     const loadingLocationColumn = getTripHeaderColumn(header.headers, ['Loading Location'], 0);
     const loadingDateColumn = getTripHeaderColumn(header.headers, ['Date of loading', 'Loading Date'], 0);
     const loadingWeightColumn = getTripHeaderColumn(header.headers, ['Loading Weight(ton)', 'Loading Weight'], 0);
@@ -235,7 +235,8 @@ function parseTripWorkbookRows(workbook) {
     const odometerColumn = getTripHeaderColumn(header.headers, ['Odometer reading', 'Odometer'], 0);
     const dieselDateColumn = getTripHeaderColumn(header.headers, ['Diesel Date'], 0) || getTripHeaderColumn(header.headers, ['Date'], 1);
     const rtoAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 1);
-    const rtoDateColumn = getTripHeaderColumn(header.headers, ['Date'], 2);
+    // The RTO date sits in the column right after the RTO Amount (its header is a plain "Date").
+    const rtoDateColumn = getTripHeaderColumn(header.headers, ['RTO Date'], 0) || (rtoAmountColumn ? rtoAmountColumn + 1 : null);
     // Three Category / Amount(Rs) / Date groups; each Date sits in the column right after its Amount.
     const otherExpenseColumns = [0, 1, 2].map((occurrence) => {
       const amountColumn = getTripHeaderColumn(header.headers, ['Amount(Rs)'], occurrence);

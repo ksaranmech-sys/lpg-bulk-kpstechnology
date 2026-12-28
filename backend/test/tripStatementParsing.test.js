@@ -109,6 +109,19 @@ test('reads the diesel date from the Diesel Date column of a diesel statement', 
   assert.equal(row.dieselDate.getDate(), 7);
 });
 
+test('reads the RTO date from the column after RTO Amount, separate from the advance date', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([null, 'Advance', 'Advance', null, null, 'RTO Expenses', 'RTO Expenses']);
+  worksheet.addRow(['Vehicle No.', 'Amount', 'Advance Date', 'Loading Cleaner Expense', 'Parking', 'Amount', 'Date']);
+  worksheet.addRow(['TN88L9439', 3000, '02.12.2026', 100, 300, 300, '03.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.advanceDate.getDate(), 2);
+  assert.equal(row.rtoAmount, 300);
+  assert.equal(row.rtoDate.getDate(), 3);
+});
+
 test('reads the Unload Turn date from the Unload Turn Date column', async () => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Trip');
