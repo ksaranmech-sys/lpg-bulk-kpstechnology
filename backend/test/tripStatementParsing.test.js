@@ -54,6 +54,8 @@ test('maps the Load Turn group to turnDate and the Unload Turn date to unTurnDat
   assert.equal(row.turnNumber, 10);
   assert.equal(row.unTurnDate.getDate(), 14);
   assert.equal(row.unTurnDate.getMonth(), 11);
+  assert.equal(row.unloadingDate.getDate(), 14);
+  assert.equal(row.unloadingDate.getMonth(), 11);
   assert.equal(row.turnDate.toISOString(), '2026-12-15T00:30:00.000Z');
 });
 

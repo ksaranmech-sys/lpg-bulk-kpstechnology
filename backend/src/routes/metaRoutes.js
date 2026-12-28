@@ -263,7 +263,6 @@ function parseTripWorkbookRows(workbook) {
     const stateColumn = getTripHeaderColumn(header.headers, ['State'], 0);
     const unloadingLocationColumn = getTripHeaderColumn(header.headers, ['Unloading Location'], 0);
     const unloadingWeightColumn = getTripHeaderColumn(header.headers, ['Unloading Weight'], 0);
-    const unloadingDateColumn = getTripHeaderColumn(header.headers, ['Date'], 4);
     const fillingOrderColumn = getTripHeaderColumn(header.headers, ['Fillion Oder Loaction', 'Filling Oder Location', 'Filling Order Location'], 0);
     const unTurnDateColumn = getTripHeaderColumn(header.headers, ['Turn Date'], 0);
     const unTurnTimeColumn = getTripHeaderColumn(header.headers, ['Turn Time'], 0);
@@ -306,7 +305,8 @@ function parseTripWorkbookRows(workbook) {
         corporation: unloadingCorporation,
         unloadingLocation: String(getTripCellValue(row, unloadingLocationColumn) || '').trim(),
         unloadingWeightTons: parseTripNumber(getTripCellValue(row, unloadingWeightColumn)),
-        unloadingDate: parseTripDate(getTripCellValue(row, unloadingDateColumn)),
+        // Unloading date is the Unload Turn date.
+        unloadingDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
         fillingOrderLocation: String(getTripCellValue(row, fillingOrderColumn) || '').trim(),
         unTurnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
         tripKm: parseTripNumber(getTripCellValue(row, tripKmColumn)),
