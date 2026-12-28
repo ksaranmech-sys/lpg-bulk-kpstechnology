@@ -421,13 +421,12 @@ export default function DriverVehicleExpenses({ customerId, vehicles = [], vehic
                       </span>
                       <span>{formatRs(expense.amount)}</span>
                       <span>{expense.note || '-'}</span>
-                      <span>
+                      <span className="photo-view-links">
                         {expensePhotoUrls(expense).length
                           ? expensePhotoUrls(expense).map((url, index, urls) => (
-                            <span key={url}>
-                              {index > 0 && ' '}
-                              <a href={url} target="_blank" rel="noreferrer">{urls.length > 1 ? `view ${index + 1}` : 'view'}</a>
-                            </span>
+                            <a key={url} className="photo-view-link" href={url} target="_blank" rel="noreferrer">
+                              {urls.length > 1 ? `View ${index + 1}` : 'View photo'}
+                            </a>
                           ))
                           : '-'}
                       </span>
