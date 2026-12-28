@@ -635,8 +635,14 @@ function allEntriesSaved(entries, savedEntries, same) {
 function isRowDateInsideTrip(row, trip) {
   const rowDate = row.loadingDate || row.dieselDate || row.advanceDate || row.rtoDate;
   if (!rowDate || !trip.loadingDate) return true;
-  const day = (value) => new Date(value).toISOString().slice(0, 10);
-  const date = day(rowDate);
+  return isEntryDateInsideTrip(rowDate, trip);
+}
+
+// A trip covers the dates from its loading date to its turn/unloading date (open-ended while no end date is set).
+function isEntryDateInsideTrip(value, trip) {
+  if (!trip.loadingDate) return false;
+  const day = (date) => new Date(date).toISOString().slice(0, 10);
+  const date = day(value);
   if (date < day(trip.loadingDate)) return false;
   const endDate = trip.turnDate || trip.unloadingDate || trip.unTurnDate;
   return !endDate || date <= day(endDate);
@@ -715,24 +721,44 @@ async function createTripsFromStatement(statement, user) {
       continue;
     }
 
-    const openTrips = await Trip.find({
-      vehicle: vehicle._id,
-      status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE] },
-    });
-
+    // Entry-only rows (advance, diesel, RTO) have no loading date. They join the vehicle's trip whose dates cover
+    // the entry date (open or closed), and never create a trip.
+    const isEntryRow = !row.loadingDate;
     const completeImportedTrip = isCompleteImportedTrip(row);
+    let unfinishedTrip;
+    if (isEntryRow) {
+      const entryDate = row.dieselDate || row.advanceDate || row.rtoDate;
+      const datedTrips = entryDate ? await Trip.find({
+        vehicle: vehicle._id,
+        loadingDate: { $ne: null },
+        status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE, TRIP_STATUS.CLOSED] },
+      }) : [];
+      unfinishedTrip = datedTrips.find((trip) => isEntryDateInsideTrip(entryDate, trip));
+      if (!unfinishedTrip) {
+        skipped.push({
+          vehicleNumber: row.vehicleNumber,
+          reason: entryDate ? 'No trip of this vehicle covers the entry date' : 'Entry has no date',
+        });
+        continue;
+      }
+    } else {
+      const openTrips = await Trip.find({
+        vehicle: vehicle._id,
+        status: { $in: [TRIP_STATUS.OPEN, TRIP_STATUS.PENDING_CLOSE] },
+      });
 
-    if (!completeImportedTrip && openTrips.some((trip) => trip.status === TRIP_STATUS.PENDING_CLOSE)) {
-      skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle has a trip awaiting close' });
-      continue;
+      if (!completeImportedTrip && openTrips.some((trip) => trip.status === TRIP_STATUS.PENDING_CLOSE)) {
+        skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Vehicle has a trip awaiting close' });
+        continue;
+      }
+
+      // An open trip absorbs this row when the row's date falls inside the trip's dates (loading date up to turn/unloading date).
+      // Complete rows also merge, so one trip can be filled from several statement files (Advance, Diesel, Loading...).
+      unfinishedTrip = openTrips.find((trip) => trip.status === TRIP_STATUS.OPEN && isRowDateInsideTrip(row, trip));
     }
 
-    // An open trip absorbs this row when the row's date falls inside the trip's dates (loading date up to turn/unloading date).
-    // Complete rows also merge, so one trip can be filled from several statement files (Advance, Diesel, Loading...).
-    const unfinishedTrip = openTrips.find((trip) => trip.status === TRIP_STATUS.OPEN && isRowDateInsideTrip(row, trip));
-
     const driver = await findCurrentDriverForVehicle(vehicle._id);
-    if (!driver) {
+    if (!isEntryRow && !driver) {
       skipped.push({ vehicleNumber: row.vehicleNumber, reason: 'Driver not assigned' });
       continue;
     }
@@ -822,7 +848,7 @@ async function createTripsFromStatement(statement, user) {
       ...(otherExpenses.length ? { otherExpenses } : {}),
     };
 
-    if (unfinishedTrip?.status === TRIP_STATUS.OPEN) {
+    if (unfinishedTrip) {
       if (row.loadingLocation) unfinishedTrip.loadingLocation = row.loadingLocation;
       if (row.loadingDate) unfinishedTrip.loadingDate = row.loadingDate;
       if (row.loadingWeightTons != null) unfinishedTrip.loadingWeightTons = row.loadingWeightTons;
@@ -985,6 +1011,7 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 router.parseTripWorkbookRows = parseTripWorkbookRows;
 router.isCompleteImportedTrip = isCompleteImportedTrip;
 router.isRowDateInsideTrip = isRowDateInsideTrip;
+router.isEntryDateInsideTrip = isEntryDateInsideTrip;
 router.addMissingEntries = addMissingEntries;
 router.sameMoneyEntry = sameMoneyEntry;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
