@@ -29,7 +29,7 @@ export default function UnloadingTurnForm({ tripId, trip, onSaved }) {
           <input type="number" min="0" step="1" value={turnNumber} onChange={(e) => setTurnNumber(e.target.value)} required />
         </div>
         <div className="field" style={{ margin: 0 }}>
-          <label>Turn Date</label>
+          <label>Unload Turn Date</label>
           <input
             type="date"
             value={turnDate}
