@@ -599,6 +599,18 @@ function isCompleteImportedTrip(row) {
   );
 }
 
+// Day-level check: the row's date (loading, diesel, advance or RTO) must fall between the trip's loading date
+// and its turn/unloading date. A trip without a loading date, or a row without any date, can't be ruled out.
+function isRowDateInsideTrip(row, trip) {
+  const rowDate = row.loadingDate || row.dieselDate || row.advanceDate || row.rtoDate;
+  if (!rowDate || !trip.loadingDate) return true;
+  const day = (value) => new Date(value).toISOString().slice(0, 10);
+  const date = day(rowDate);
+  if (date < day(trip.loadingDate)) return false;
+  const endDate = trip.turnDate || trip.unloadingDate || trip.unTurnDate;
+  return !endDate || date <= day(endDate);
+}
+
 async function createTripsFromStatement(statement, user) {
   let workbook;
   const extension = path.extname(statement.originalName).toLowerCase();
@@ -683,14 +695,9 @@ async function createTripsFromStatement(statement, user) {
       continue;
     }
 
-    // An open trip only absorbs this row when it is for the same loading day (or has no loading date yet).
+    // An open trip absorbs this row when the row's date falls inside the trip's dates (loading date up to turn/unloading date).
     // Complete rows also merge, so one trip can be filled from several statement files (Advance, Diesel, Loading...).
-    const rowDay = row.loadingDate ? row.loadingDate.toISOString().slice(0, 10) : null;
-    const unfinishedTrip = openTrips.find((trip) => {
-      if (trip.status !== TRIP_STATUS.OPEN) return false;
-      const tripDay = trip.loadingDate ? trip.loadingDate.toISOString().slice(0, 10) : null;
-      return !tripDay || !rowDay || tripDay === rowDay;
-    });
+    const unfinishedTrip = openTrips.find((trip) => trip.status === TRIP_STATUS.OPEN && isRowDateInsideTrip(row, trip));
 
     const driver = await findCurrentDriverForVehicle(vehicle._id);
     if (!driver) {
@@ -927,6 +934,7 @@ router.put('/shortage-rates', requireRole(ROLES.SUPER_ADMIN), async (req, res) =
 
 router.parseTripWorkbookRows = parseTripWorkbookRows;
 router.isCompleteImportedTrip = isCompleteImportedTrip;
+router.isRowDateInsideTrip = isRowDateInsideTrip;
 router.parseRouteKmWorkbook = parseRouteKmWorkbook;
 
 module.exports = router;

@@ -139,3 +139,16 @@ test('parses dotted Indian dates and separates statement rows into trips', async
     turnDate: new Date('2026-11-20T00:00:00.000Z'),
   }), true);
 });
+
+test('a later statement file joins the open trip only when its date is inside the trip dates', () => {
+  const { isRowDateInsideTrip } = require('../src/routes/metaRoutes');
+  const trip = {
+    loadingDate: new Date('2026-11-19T00:00:00.000Z'),
+    turnDate: new Date('2026-11-25T00:00:00.000Z'),
+  };
+  assert.equal(isRowDateInsideTrip({ dieselDate: new Date('2026-11-21T00:00:00.000Z') }, trip), true);
+  assert.equal(isRowDateInsideTrip({ advanceDate: new Date('2026-11-19T00:00:00.000Z') }, trip), true);
+  assert.equal(isRowDateInsideTrip({ rtoDate: new Date('2026-11-26T00:00:00.000Z') }, trip), false);
+  assert.equal(isRowDateInsideTrip({ dieselDate: new Date('2026-11-10T00:00:00.000Z') }, trip), false);
+  assert.equal(isRowDateInsideTrip({}, trip), true);
+});
