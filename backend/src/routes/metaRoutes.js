@@ -256,13 +256,15 @@ function parseTripWorkbookRows(workbook) {
       : (turnColumns.length > 1 ? turnColumns[0] : null);
     // The other "Turn" column is the Load Turn number.
     const turnNumberColumn = turnColumns.find((column) => column !== unTurnNumberColumn) || null;
-    const unloadTurnDateColumn = unTurnStartColumn
+    const namedUnloadTurnDateColumn = getTripHeaderColumn(header.headers, ['Unload Turn Date'], 0);
+    const unloadTurnDateColumn = namedUnloadTurnDateColumn || (unTurnStartColumn
       ? unTurnDateColumns.find((column) => column >= unTurnStartColumn) || null
-      : getTripHeaderColumn(header.headers, ['Date'], 3);
+      : getTripHeaderColumn(header.headers, ['Date'], 3));
     const corporationColumn = getTripHeaderColumn(header.headers, ['Corporation'], 0);
     const stateColumn = getTripHeaderColumn(header.headers, ['State'], 0);
     const unloadingLocationColumn = getTripHeaderColumn(header.headers, ['Unloading Location'], 0);
     const unloadingWeightColumn = getTripHeaderColumn(header.headers, ['Unloading Weight'], 0);
+    const unloadingDateColumn = getTripHeaderColumn(header.headers, ['Unloading Date'], 0);
     const fillingOrderColumn = getTripHeaderColumn(header.headers, ['Fillion Oder Loaction', 'Filling Oder Location', 'Filling Order Location'], 0);
     const unTurnDateColumn = getTripHeaderColumn(header.headers, ['Turn Date'], 0);
     const unTurnTimeColumn = getTripHeaderColumn(header.headers, ['Turn Time'], 0);
@@ -305,8 +307,8 @@ function parseTripWorkbookRows(workbook) {
         corporation: unloadingCorporation,
         unloadingLocation: String(getTripCellValue(row, unloadingLocationColumn) || '').trim(),
         unloadingWeightTons: parseTripNumber(getTripCellValue(row, unloadingWeightColumn)),
-        // Unloading date is the Unload Turn date.
-        unloadingDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
+        // Unloading date comes from the "Unloading Date" column, falling back to the Unload Turn date.
+        unloadingDate: parseTripDate(getTripCellValue(row, unloadingDateColumn || unloadTurnDateColumn)),
         fillingOrderLocation: String(getTripCellValue(row, fillingOrderColumn) || '').trim(),
         unTurnDate: parseTripDate(getTripCellValue(row, unloadTurnDateColumn)),
         tripKm: parseTripNumber(getTripCellValue(row, tripKmColumn)),

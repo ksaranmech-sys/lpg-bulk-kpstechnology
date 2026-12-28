@@ -86,6 +86,29 @@ test('reads the Unload Turn date from the Date column under the Unload Turn grou
   assert.equal(row.unTurnDate.getDate(), 14);
 });
 
+test('reads the unloading date from the Unloading Date column', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow([null, null, 'Unload Turn']);
+  worksheet.addRow(['Vehicle No.', 'Turn', 'Date', 'Unloading Date']);
+  worksheet.addRow(['KA01AH6269', 7, '14.12.2026', '16.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.unloadingDate.getDate(), 16);
+  assert.equal(row.unTurnDate.getDate(), 14);
+});
+
+test('reads the Unload Turn date from the Unload Turn Date column', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  worksheet.addRow(['Vehicle No.', 'Turn', 'Unload Turn Date', 'Unloading Date']);
+  worksheet.addRow(['KA01AH6269', 30, '14.12.2026', '16.12.2026']);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.equal(row.unTurnDate.getDate(), 14);
+  assert.equal(row.unloadingDate.getDate(), 16);
+});
+
 test('parses dotted Indian dates and separates statement rows into trips', async () => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Trip');
