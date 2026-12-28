@@ -47,7 +47,7 @@ export default function OtherExpenseForm({ tripId, trip, onSaved }) {
           />
         </div>
         <div className="field" style={{ margin: 0 }}><label>Amount (Rs)</label><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
-        <div className="field" style={{ margin: 0 }}><label>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
+        <div className="field" style={{ margin: 0 }}><label>Expenses date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
         <div className="field" style={{ margin: 0 }}>
           <label>Photo (optional)</label>
           <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0])} />

@@ -237,13 +237,13 @@ function parseTripWorkbookRows(workbook) {
     const rtoAmountColumn = getTripHeaderColumn(header.headers, ['Amount'], 1);
     // The RTO date sits in the column right after the RTO Amount (its header is a plain "Date").
     const rtoDateColumn = getTripHeaderColumn(header.headers, ['RTO Date'], 0) || (rtoAmountColumn ? rtoAmountColumn + 1 : null);
-    // Three Category / Amount(Rs) / Date groups; each Date sits in the column right after its Amount.
+    // Three Category / Amount(Rs) / Expenses Date groups; an unlabeled date falls back to the column right after its Amount.
     const otherExpenseColumns = [0, 1, 2].map((occurrence) => {
       const amountColumn = getTripHeaderColumn(header.headers, ['Amount(Rs)'], occurrence);
       return {
         categoryColumn: getTripHeaderColumn(header.headers, ['Category'], occurrence),
         amountColumn,
-        dateColumn: amountColumn ? amountColumn + 1 : null,
+        dateColumn: getTripHeaderColumn(header.headers, ['Expenses Date'], occurrence) || (amountColumn ? amountColumn + 1 : null),
       };
     });
     // The "Unload Turn" group label (above the header row) covers the Unload Turn number ("Turn") and date ("Date").

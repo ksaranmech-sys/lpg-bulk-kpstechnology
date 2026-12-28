@@ -41,6 +41,24 @@ test('parses the three Other Expenses groups from a trip row', async () => {
   assert.equal(row.otherExpenses[0].date.getMonth(), 10);
 });
 
+test('reads Other Expenses dates from the "Expenses Date" header', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Trip');
+  const headers = ['Vehicle No.', 'Turn Date', 'Turn Time'];
+  for (let i = 0; i < 27; i += 1) headers.push(`Col${i}`);
+  headers.push('Category', 'Amount(Rs)', 'Expenses Date', 'Category', 'Amount(Rs)', 'Expenses Date', 'Category', 'Amount(Rs)', 'Expenses Date');
+  worksheet.addRow(headers);
+  const values = ['TN01AB1234', '2026-11-26', '06:00'];
+  for (let i = 0; i < 27; i += 1) values.push('');
+  values.push('Puncture', 1000, '27.11.2026', 'Firegun', 100, '28.11.2026', '', '', '');
+  worksheet.addRow(values);
+
+  const [row] = parseTripWorkbookRows(workbook);
+  assert.deepEqual(row.otherExpenses.map((e) => e.description), ['Puncture', 'Firegun', '']);
+  assert.equal(row.otherExpenses[0].date.getDate(), 27);
+  assert.equal(row.otherExpenses[1].date.getDate(), 28);
+});
+
 test('maps the Load Turn group to turnDate and the Unload Turn date to unTurnDate', async () => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Trip');
