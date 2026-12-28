@@ -28,7 +28,7 @@ export default function RtoForm({ tripId, trip, onSaved }) {
       {error && <div className="error-text">{error}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto', gap: 14, alignItems: 'end' }}>
         <div className="field" style={{ margin: 0 }}><label>Amount (Rs)</label><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
-        <div className="field" style={{ margin: 0 }}><label>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
+        <div className="field" style={{ margin: 0 }}><label>RTO date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={minDate} max={maxDate} /></div>
         <div className="field" style={{ margin: 0 }}>
           <label>Photo (GPS auto)</label>
           <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0])} />
