@@ -61,7 +61,7 @@ export function isArchivedTrip(trip) {
   return trip.status === 'closed' && !isCurrentOrPreviousMonth(tripHistoryMonthKey(trip));
 }
 
-// Groups trips into [{ monthKey, monthTrips }], newest month first.
+// Groups trips into [{ monthKey, monthTrips }], newest month first and newest trip first within each month.
 export function groupTripsByMonth(trips) {
   const groups = new Map();
   trips.forEach((trip) => {
@@ -70,7 +70,11 @@ export function groupTripsByMonth(trips) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(trip);
   });
+  const timeOf = (trip) => tripHistoryDate(trip).getTime() || 0;
   return Array.from(groups.entries())
     .sort(([left], [right]) => (left < right ? 1 : -1))
-    .map(([key, monthTrips]) => ({ monthKey: key, monthTrips }));
+    .map(([key, monthTrips]) => ({
+      monthKey: key,
+      monthTrips: [...monthTrips].sort((left, right) => timeOf(right) - timeOf(left)),
+    }));
 }
