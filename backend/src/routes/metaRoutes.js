@@ -684,8 +684,10 @@ async function createTripsFromStatement(statement, user) {
     }
 
     // An open trip only absorbs this row when it is for the same loading day (or has no loading date yet).
+    // Complete rows also merge, so one trip can be filled from several statement files (Advance, Diesel, Loading...).
     const rowDay = row.loadingDate ? row.loadingDate.toISOString().slice(0, 10) : null;
-    const unfinishedTrip = completeImportedTrip ? null : openTrips.find((trip) => {
+    const unfinishedTrip = openTrips.find((trip) => {
+      if (trip.status !== TRIP_STATUS.OPEN) return false;
       const tripDay = trip.loadingDate ? trip.loadingDate.toISOString().slice(0, 10) : null;
       return !tripDay || !rowDay || tripDay === rowDay;
     });
@@ -780,6 +782,10 @@ async function createTripsFromStatement(statement, user) {
       if (row.turnDate) unfinishedTrip.turnDate = row.turnDate;
       if (row.fillingOrderLocation) unfinishedTrip.fillingOrderLocation = row.fillingOrderLocation;
       if (row.unTurnDate) unfinishedTrip.unTurnDate = row.unTurnDate;
+      if (completeImportedTrip) {
+        unfinishedTrip.status = TRIP_STATUS.CLOSED;
+        unfinishedTrip.closedAt = row.turnDate;
+      }
       if (!unfinishedTrip.tripStatement) unfinishedTrip.tripStatement = statement._id;
       if (!unfinishedTrip.tripStatementName) unfinishedTrip.tripStatementName = statement.originalName;
       unfinishedTrip.importedTripStatements.addToSet(statement._id);
