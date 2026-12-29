@@ -88,7 +88,12 @@ function findVehicleSuffix(value, targetVehicleNumber = '') {
   if (labeledSuffix) return labeledSuffix;
   const fullVehicleNumber = getVehicleNumber(value);
   if (fullVehicleNumber) return getLastFourVehicleDigits(fullVehicleNumber);
-  const matches = [...String(value || '').matchAll(/(?<!\d)\d{4}(?!\d)/g)];
+  // Prefer a suffix set off by a space or hyphen (e.g. "NANDHAGOPAL 6378", "SALARY 6304") over digits
+  // inside UPI handles or masked account numbers (**0586@, XXXX7880), which are only a last resort.
+  const text = String(value || '');
+  const spacedSuffix = text.match(/(?<=\s)\d{4}(?!\d)/) || text.match(/(?<=-)\d{4}(?!\d)/);
+  if (spacedSuffix) return spacedSuffix[0];
+  const matches = [...text.matchAll(/(?<!\d)\d{4}(?!\d)/g)];
   return matches.at(-1)?.[0] || '';
 }
 

@@ -287,6 +287,23 @@ test('keeps bank withdrawals with only a 4-digit vehicle suffix, matched on last
   ]);
 });
 
+test('uses the payee vehicle suffix over a remark on a wrapped bank statement line', async () => {
+  const statementLines = [
+    'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
+    '08/12/26 IMPS-634268434298-NANDHAGOPAL 6378-IDIB-',
+    'XXXXXX7880-SALARY 6304 0000634268434298 08/12/26 20,000.00 45,323.60',
+    '09/12/26 UPI-TVS VEHICLE MOBILITY-***************',
+    '**********0586@HDFCBANK-HDFC0MERUPI-0023 OIL SERVICE 6304 0000002319357737 09/12/26 1,000.00 44,323.60',
+    'STATEMENT SUMMARY :-',
+    'Opening Balance Dr Count Cr Count Debits Credits Closing Bal',
+    '65,323.60 2 0 21,000.00 0.00 44,323.60',
+  ];
+  assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'TN28BJ6378'), [
+    { date: new Date('2026-12-08T00:00:00.000Z'), amount: 20000, vehicleNumber: '6378', lastFourOnly: true },
+    { date: new Date('2026-12-09T00:00:00.000Z'), amount: 1000, vehicleNumber: '6304', lastFourOnly: true },
+  ]);
+});
+
 test('parses legacy .xls advance statements', async () => {
   const workbook = {
     SheetNames: ['Advance Statement'],
