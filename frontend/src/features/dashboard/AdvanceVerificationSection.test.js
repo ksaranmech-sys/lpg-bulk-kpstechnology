@@ -119,9 +119,10 @@ test('offers vehicle/month statement upload and compares advances with the state
     'Unloading Date',
     'Advance (Driver)',
     'Advance (Bank)',
+    'Advance Vehicle(Total)',
   ]);
   expect(Array.from(container.querySelectorAll('table.advance-comparison-table tbody td'))
-    .map((cell) => cell.dataset.label).slice(-7)).toEqual([
+    .map((cell) => cell.dataset.label).slice(-8)).toEqual([
     'S.No',
     'Load Turn',
     'Loading',
@@ -129,6 +130,7 @@ test('offers vehicle/month statement upload and compares advances with the state
     'Unloading Date',
     'Advance (Driver)',
     'Advance (Bank)',
+    'Advance Vehicle(Total)',
   ]);
   expect(container.textContent).toContain(
     new Date(`${month}-01T00:00:00.000Z`).toLocaleDateString('en-IN', { timeZone: 'UTC' })

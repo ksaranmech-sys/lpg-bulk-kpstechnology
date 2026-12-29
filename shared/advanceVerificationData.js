@@ -6,6 +6,8 @@ import {
   salaryMonthOfTrip,
 } from './tripVerificationIntervals.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function normalizeVehicleNumber(value) {
   const normalized = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return normalized;
@@ -17,8 +19,7 @@ function normalizeMobileNumber(value) {
 }
 
 function recordsForVehicle(uploads, vehicleNumber, driverMobileNumber) {
-  const targetVehicleNumber = normalizeVehicleNumber(vehicleNumber);
-  const targetVehicleSuffix = targetVehicleNumber.slice(-4);
+  const targetVehicleSuffix = normalizeVehicleNumber(vehicleNumber).slice(-4);
   const targetMobileNumber = normalizeMobileNumber(driverMobileNumber);
   return uploads.flatMap((upload) => (upload.advanceRecords || [])
     .filter((record) => {
@@ -26,9 +27,8 @@ function recordsForVehicle(uploads, vehicleNumber, driverMobileNumber) {
         record.vehicleNumber || (!record.driverMobileNumber ? upload.defaultVehicleNumber : '')
       );
       const recordMobileNumber = normalizeMobileNumber(record.driverMobileNumber);
-      const recordMatchesTarget = recordVehicleNumber.length === 4
-        ? recordVehicleNumber === targetVehicleSuffix
-        : Boolean(targetVehicleNumber) && recordVehicleNumber === targetVehicleNumber;
+      const recordMatchesTarget = Boolean(targetVehicleSuffix)
+        && recordVehicleNumber.slice(-4) === targetVehicleSuffix;
       return (!recordVehicleNumber && !recordMobileNumber)
         || recordMatchesTarget
         || (targetMobileNumber && recordMobileNumber === targetMobileNumber);
@@ -67,6 +67,28 @@ export function buildAdvanceVerificationRows(
   const previousTurnDatesByTrip = previousLoadTurnDates(trips);
   const countedStatementRecords = new Set();
 
+  const allTripsInOrder = orderedTrips(trips);
+  const statementDates = records.map((record) => dateKey(record.date)).filter((date) => date != null);
+  const earliestStatementDate = statementDates.length ? Math.min(...statementDates) : null;
+  const latestStatementDate = statementDates.length ? Math.max(...statementDates) : null;
+
+  // A trip's total runs from its Load Turn date to the day before the next trip's Load Turn
+  // (which is this trip's Turn Date). The last trip runs to the latest statement date.
+  const vehicleAdvanceTotal = (trip) => {
+    const index = allTripsInOrder.findIndex((item) => item._id === trip._id);
+    const startKey = dateKey(previousTurnDatesByTrip.get(trip._id)) ?? earliestStatementDate;
+    const turnKey = dateKey(trip.turnDate);
+    const hasNextTrip = index >= 0 && index < allTripsInOrder.length - 1;
+    const endKey = hasNextTrip && turnKey != null ? turnKey - DAY_MS : latestStatementDate;
+    if (startKey == null || endKey == null) return 0;
+    return records
+      .filter((record) => {
+        const recordDate = dateKey(record.date);
+        return recordDate != null && recordDate >= startKey && recordDate <= endKey;
+      })
+      .reduce((sum, record) => sum + (Number(record.amount) || 0), 0);
+  };
+
   return orderedTrips(trips)
     .filter((trip) => salaryMonthOfTrip(trip) === month)
     .map((trip) => {
@@ -104,6 +126,7 @@ export function buildAdvanceVerificationRows(
         unloadingDate: trip.unloadingDate || null,
         advancesAdded,
         advanceFromDocument,
+        advanceVehicleTotal: vehicleAdvanceTotal(trip),
       };
     });
 }

@@ -38,6 +38,7 @@ test('compares trip advances from the previous load turn through the day before 
       unloadingDate: '2026-09-03T00:00:00.000Z',
       advancesAdded: 1500,
       advanceFromDocument: 80,
+      advanceVehicleTotal: 80,
     },
     {
       id: 'trip-2',
@@ -47,12 +48,36 @@ test('compares trip advances from the previous load turn through the day before 
       unloadingDate: null,
       advancesAdded: 2000,
       advanceFromDocument: 1900,
+      advanceVehicleTotal: 2000,
     },
   ]);
   expect(getAdvanceVerificationDateRange(trips, '2026-09', uploads)).toEqual({
     fromDate: '2026-08-31',
     toDate: '2026-09-18',
   });
+});
+
+test('sums vehicle advances by last four digits up to the day before the next trip', () => {
+  const trips = [{
+    _id: 'trip-1',
+    loadingDate: '2026-09-01T00:00:00.000Z',
+    turnDate: '2026-09-10T00:00:00.000Z',
+  }, {
+    _id: 'trip-2',
+    loadingDate: '2026-09-10T00:00:00.000Z',
+    turnDate: '2026-09-15T00:00:00.000Z',
+  }];
+  const uploads = [{
+    advanceRecords: [
+      { date: '2026-09-02T00:00:00.000Z', amount: 500, vehicleNumber: 'KA01AH6304' },
+      { date: '2026-09-03T00:00:00.000Z', amount: 200, vehicleNumber: '6304' },
+      { date: '2026-09-04T00:00:00.000Z', amount: 300, vehicleNumber: 'TN28BJ6378' },
+      { date: '2026-09-10T00:00:00.000Z', amount: 900, vehicleNumber: 'KA01AH6304' },
+    ],
+  }];
+
+  const rows = buildAdvanceVerificationRows(trips, '2026-09', uploads, 'TN28BL6304');
+  expect(rows.map((row) => row.advanceVehicleTotal)).toEqual([700, 900]);
 });
 
 test('uses salary-month trips rather than grouping verification by loading month', () => {

@@ -227,6 +227,7 @@ export default function AdvanceVerificationSection({
     return {
       advancesAdded: sumOf('advancesAdded'),
       advanceFromDocument: sumOf('advanceFromDocument'),
+      advanceVehicleTotal: sumOf('advanceVehicleTotal'),
     };
   }, [rows]);
 
@@ -518,6 +519,7 @@ export default function AdvanceVerificationSection({
                     <th style={cellStyle}>Unloading Date</th>
                     <th style={cellStyle}>Advance (Driver)</th>
                     <th style={cellStyle}>Advance (Bank)</th>
+                    <th style={cellStyle}>Advance Vehicle(Total)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -530,6 +532,7 @@ export default function AdvanceVerificationSection({
                       <td data-label="Unloading Date" style={cellStyle}>{formatVerificationDate(row.unloadingDate)}</td>
                       <td data-label="Advance (Driver)" style={cellStyle}>{formatVerificationAmount(row.advancesAdded)}</td>
                       <td data-label="Advance (Bank)" style={cellStyle}>{formatVerificationAmount(row.advanceFromDocument)}</td>
+                      <td data-label="Advance Vehicle(Total)" style={cellStyle}>{formatVerificationAmount(row.advanceVehicleTotal)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -538,6 +541,7 @@ export default function AdvanceVerificationSection({
                     <td colSpan={5} style={cellStyle}>Total</td>
                     <td data-label="Advance (Driver)" style={cellStyle}>{formatVerificationAmount(totals.advancesAdded)}</td>
                     <td data-label="Advance (Bank)" style={cellStyle}>{formatVerificationAmount(totals.advanceFromDocument)}</td>
+                    <td data-label="Advance Vehicle(Total)" style={cellStyle}>{formatVerificationAmount(totals.advanceVehicleTotal)}</td>
                   </tr>
                 </tfoot>
               </table>
