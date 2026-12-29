@@ -1126,6 +1126,7 @@ tbody tr:hover { background: #f7fbfa; }
 .advance-comparison-table td:nth-child(5) { text-align: center !important; }
 .advance-comparison-table th:nth-child(n+6),
 .advance-comparison-table td:nth-child(n+6) { text-align: right !important; }
+.advance-comparison-table tfoot td:not([colspan]) { text-align: right !important; }
 .verification-comparison-table tbody tr:nth-child(even) { background: #f7fafc; }
 .verification-comparison-table tbody tr:hover { background: #edf6f7; }
 .verification-comparison-table th:last-child,
