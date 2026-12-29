@@ -6,6 +6,9 @@ const advanceRecordSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     vehicleNumber: { type: String, trim: true, uppercase: true, default: null },
     driverMobileNumber: { type: String, trim: true, default: null },
+    // Set for bank rows whose narration gives only a 4-digit suffix (e.g. "6304 ADVANCE").
+    // These feed the Advance Vehicle(Total) but not the exact-match Bank column.
+    lastFourOnly: { type: Boolean, default: false },
   },
   { _id: false }
 );

@@ -80,6 +80,24 @@ test('sums vehicle advances by last four digits up to the day before the next tr
   expect(rows.map((row) => row.advanceVehicleTotal)).toEqual([700, 900]);
 });
 
+test('counts label-only 4-digit advance rows toward the vehicle total but not the exact-match bank column', () => {
+  const trips = [{
+    _id: 'trip-1',
+    loadingDate: '2026-12-01T00:00:00.000Z',
+    turnDate: '2026-12-10T00:00:00.000Z',
+  }];
+  const uploads = [{
+    advanceRecords: [
+      { date: '2026-12-01T00:00:00.000Z', amount: 1000, vehicleNumber: 'TN28BL6304' },
+      { date: '2026-12-02T00:00:00.000Z', amount: 4000, vehicleNumber: '6304', lastFourOnly: true },
+    ],
+  }];
+
+  const [row] = buildAdvanceVerificationRows(trips, '2026-12', uploads, 'TN28BL6304');
+  expect(row.advanceVehicleTotal).toBe(5000);
+  expect(row.advanceFromDocument).toBe(1000);
+});
+
 test('uses salary-month trips rather than grouping verification by loading month', () => {
   const rows = buildAdvanceVerificationRows([
     {

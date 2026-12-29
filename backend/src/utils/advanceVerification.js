@@ -69,19 +69,23 @@ function findMobileNumber(value) {
   return match ? normalizeMobileNumber(match[0]) : '';
 }
 
-function findVehicleSuffix(value, targetVehicleNumber = '') {
-  const targetSuffix = getLastFourVehicleDigits(targetVehicleNumber);
-  if (targetSuffix && new RegExp(`(?<!\\d)${targetSuffix}(?!\\d)`).test(String(value || ''))) {
-    return targetSuffix;
-  }
+// Returns the 4-digit vehicle suffix named next to an "advance" label, e.g. "6304 ADVANCE" or "ADVANCE 6304".
+function findAdvanceLabelSuffix(value) {
   const text = String(value || '');
   const advanceLabelMatches = [
     ...text.matchAll(/(?<!\d)(\d{4})[ \t]*(?:-|\/)?[ \t]*advance\b/gi),
     ...text.matchAll(/\badvance(?:\s+for)?[ \t]*(?:[-:#])?[ \t]*(\d{4})(?!\d)/gi),
   ];
-  if (advanceLabelMatches.length) {
-    return advanceLabelMatches.at(-1)?.[1] || '';
+  return advanceLabelMatches.at(-1)?.[1] || '';
+}
+
+function findVehicleSuffix(value, targetVehicleNumber = '') {
+  const targetSuffix = getLastFourVehicleDigits(targetVehicleNumber);
+  if (targetSuffix && new RegExp(`(?<!\\d)${targetSuffix}(?!\\d)`).test(String(value || ''))) {
+    return targetSuffix;
   }
+  const labeledSuffix = findAdvanceLabelSuffix(value);
+  if (labeledSuffix) return labeledSuffix;
   const fullVehicleNumber = getVehicleNumber(value);
   if (fullVehicleNumber) return getLastFourVehicleDigits(fullVehicleNumber);
   const matches = [...String(value || '').matchAll(/(?<!\d)\d{4}(?!\d)/g)];
@@ -517,10 +521,11 @@ function parseHpclFastagPdfRecords(lines) {
 const BANK_TRANSACTION_START_PATTERN = /^(\d{2}\/\d{2}\/\d{2})\s/;
 const BANK_AMOUNT_PATTERN = /(\d{2}\/\d{2}\/\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
 const BANK_STATEMENT_BREAK_PATTERN = /^(?:Page No\b|STATEMENT SUMMARY)/i;
-// A bank narration must name the vehicle by its full registration (e.g. TN28BJ6378).
-// Bare 4-digit suffixes, UPI handles and fee tags (EPR2734) are not vehicle matches.
+// A bank narration names the vehicle by its full registration (e.g. TN28BJ6378).
+// A bare 4-digit suffix counts only when the narration labels it as an advance (e.g. "6304 ADVANCE").
+// Salary, oil and tyre narrations carry the suffix without that label, so they stay excluded.
 function findBankVehicleIdentifier(narration) {
-  return getVehicleNumber(narration) || '';
+  return getVehicleNumber(narration) || findAdvanceLabelSuffix(narration);
 }
 
 // Bank statement PDFs wrap each transaction over several lines, so a transaction
@@ -587,6 +592,7 @@ function parseBankStatementPdfRecords(text, lines) {
       date: parseDate(transaction.date),
       amount,
       vehicleNumber: rowVehicleNumber,
+      ...(getVehicleNumber(narration) ? {} : { lastFourOnly: true }),
       ...(driverMobileNumber ? { driverMobileNumber } : {}),
     });
   });

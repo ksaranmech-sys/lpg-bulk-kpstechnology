@@ -268,6 +268,21 @@ test('parses bank statement PDFs with wrapped narrations, keeping withdrawals wi
   );
 });
 
+test('keeps bank withdrawals labelled ADVANCE with only a 4-digit suffix, excluding salary and oil debits', async () => {
+  const statementLines = [
+    'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
+    '01/12/26 NEFT-3821-6304 ADVANCE 01/12/26 4,000.00 41,871.60',
+    '02/12/26 OIL SERVICE 6304 02/12/26 1,000.00 40,871.60',
+    '03/12/26 SALARY 6304 03/12/26 1,000.00 39,871.60',
+    'STATEMENT SUMMARY :-',
+    'Opening Balance Dr Count Cr Count Debits Credits Closing Bal',
+    '45,871.60 3 0 6,000.00 0.00 39,871.60',
+  ];
+  assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'TN28BL6304'), [
+    { date: new Date('2026-12-01T00:00:00.000Z'), amount: 4000, vehicleNumber: '6304', lastFourOnly: true },
+  ]);
+});
+
 test('parses legacy .xls advance statements', async () => {
   const workbook = {
     SheetNames: ['Advance Statement'],

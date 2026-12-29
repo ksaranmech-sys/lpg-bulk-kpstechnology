@@ -98,6 +98,8 @@ export function buildAdvanceVerificationRows(
             || recordDate < interval.previousTurnDate
             || recordDate > interval.lastIncludedDate
             || countedStatementRecords.has(record)
+            // Bank column needs the full registration; label-only 4-digit rows only feed the Total.
+            || record.lastFourOnly
           ) return false;
           return true;
         })
