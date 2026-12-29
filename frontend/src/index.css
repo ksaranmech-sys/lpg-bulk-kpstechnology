@@ -1073,17 +1073,19 @@ tbody tr:hover { background: #f7fbfa; }
 .advance-comparison-table th:nth-child(1),
 .advance-comparison-table td:nth-child(1) { width: 5%; }
 .advance-comparison-table th:nth-child(2),
-.advance-comparison-table td:nth-child(2) { width: 11%; }
+.advance-comparison-table td:nth-child(2) { width: 10%; }
 .advance-comparison-table th:nth-child(3),
 .advance-comparison-table td:nth-child(3),
 .advance-comparison-table th:nth-child(4),
-.advance-comparison-table td:nth-child(4) { width: 19%; }
+.advance-comparison-table td:nth-child(4) { width: 15%; }
 .advance-comparison-table th:nth-child(5),
-.advance-comparison-table td:nth-child(5) { width: 12%; }
+.advance-comparison-table td:nth-child(5) { width: 10%; }
 .advance-comparison-table th:nth-child(6),
-.advance-comparison-table td:nth-child(6),
+.advance-comparison-table td:nth-child(6) { width: 15%; }
 .advance-comparison-table th:nth-child(7),
-.advance-comparison-table td:nth-child(7) { width: 17%; }
+.advance-comparison-table td:nth-child(7) { width: 13%; }
+.advance-comparison-table th:nth-child(8),
+.advance-comparison-table td:nth-child(8) { width: 17%; }
 .diesel-comparison-table th:nth-child(1),
 .diesel-comparison-table td:nth-child(1) { width: 4%; }
 .diesel-comparison-table th:nth-child(2),
