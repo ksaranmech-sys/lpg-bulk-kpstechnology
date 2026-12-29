@@ -380,7 +380,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
     ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Diesel(Trip)', 'Odometer KM', 'Odo Mileage', 'Trip KM', 'Trip Mileage', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
     tableRows,
     {},
-    { rowHeight, headerHeight, fontSize: Math.min(8, Math.max(5.5, rowHeight * 0.36)) }
+    { rowHeight, headerHeight, fontSize: 6.5 }
   );
   compactStyledSectionHeader(doc, 'Salary Calculation');
   renderSalaryRows(doc, salaryRows, { compact: true });
@@ -545,7 +545,9 @@ function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
   // not just the last one, so the report totals every figure the reader can see per trip.
   let numericColumnX = x + labelWidth;
   for (let index = labelColumnCount; index < headers.length; index += 1) {
-    if (headers[index] === 'Tank Fill') {
+    if (headers[index] === 'Tank Fill' || /mileage/i.test(headers[index])) {
+      // Per-trip ratios can't be summed; leave these total cells blank.
+      numericColumnX += columnWidths[index];
       continue;
     }
     const columnTotal = rows.reduce((sum, row) => sum + (Number(String(row[index]).replace(/[^0-9.-]/g, '')) || 0), 0);
