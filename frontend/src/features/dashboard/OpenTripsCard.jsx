@@ -28,7 +28,13 @@ export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, se
   }
 
   return (
-    <DashboardDisclosure title="Trip History" className="card" iconSrc="/dashboard-icons/rip_history.png" style={{ marginBottom: 20 }}>
+    <DashboardDisclosure
+      title="Trip History"
+      className="card"
+      iconSrc="/dashboard-icons/rip_history.png"
+      style={{ marginBottom: 20 }}
+      summaryActions={<span style={{ color: '#4b5f52', fontSize: 13, fontWeight: 400 }}>Monthly Income Cutoff: Corporation cutoff date IOC, HPC-Month end &amp; BPC-5th</span>}
+    >
       <h3 className="section-title" style={{ marginTop: 0 }}>Total Vehicles: {loading ? '...' : vehicles.length}</h3>
       <div className="field">
         <label htmlFor="closed-trip-vehicle">Select Vehicle</label>
@@ -38,7 +44,7 @@ export default function OpenTripsCard({ loading, vehicles, selectedVehicleId, se
           value={selectedVehicleId}
           onChange={setSelectedVehicleId}
           placeholder="select vehicle"
-          getOptionLabel={(vehicle) => `${vehicle.vehicleNumber} | ${vehicle.driverName || 'Not assigned'}`}
+          getOptionLabel={(vehicle) => `${vehicle.vehicleNumber} | ${vehicle.driverName || 'Not assigned'} | ${vehicle.corporation || 'No corporation'}`}
         />
       </div>
 

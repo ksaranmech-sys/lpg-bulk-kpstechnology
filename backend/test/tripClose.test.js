@@ -35,11 +35,15 @@ test('trip list recalculates a closed trip settlement from the current next-trip
   };
   const originalFind = Trip.find;
   Trip.find = () => ({ sort: async () => [open, closed] });
+  const Vehicle = require('../src/models/Vehicle');
+  const originalVehicleFindById = Vehicle.findById;
+  Vehicle.findById = () => ({ select: () => ({ lean: async () => null }) });
   const res = { json(body) { this.body = body; } };
   try {
     await tripController.listTripsForVehicle({ params: { vehicleId: vehicle }, query: {} }, res);
   } finally {
     Trip.find = originalFind;
+    Vehicle.findById = originalVehicleFindById;
   }
   const listedClosed = res.body.trips.find((trip) => trip._id === 'trip-a');
   assert.equal(listedClosed.settlement.totalKm, 500);
@@ -186,7 +190,9 @@ test('vehicle trip listing returns the saved single-trip diesel settlement uncha
     { _id: 'trip-older', settlement: { totalDieselLitres: 300 } },
     { _id: 'trip-newer', settlement: { totalDieselLitres: 60 } },
   ];
+  const Vehicle = require('../src/models/Vehicle');
   const originalFind = Trip.find;
+  const originalVehicleFindById = Vehicle.findById;
   let response;
   Trip.find = (filter) => {
     assert.deepEqual(filter, { vehicle: 'vehicle-1' });
@@ -195,6 +201,7 @@ test('vehicle trip listing returns the saved single-trip diesel settlement uncha
       return savedTrips;
     } };
   };
+  Vehicle.findById = () => ({ select: () => ({ lean: async () => ({ corporation: 'BPC' }) }) });
 
   try {
     await tripController.listTripsForVehicle(
@@ -203,9 +210,10 @@ test('vehicle trip listing returns the saved single-trip diesel settlement uncha
     );
   } finally {
     Trip.find = originalFind;
+    Vehicle.findById = originalVehicleFindById;
   }
 
-  assert.deepEqual(response.trips, savedTrips.map((trip) => ({ ...trip, driverKm: null })));
+  assert.deepEqual(response.trips, savedTrips.map((trip) => ({ ...trip, driverKm: null, billingMonth: null })));
 });
 
 test('closed trip month uses the closing diesel filled date', () => {

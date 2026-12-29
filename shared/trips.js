@@ -44,6 +44,12 @@ export function tripHistoryMonthKey(trip) {
   return monthKey(tripHistoryDate(trip));
 }
 
+// Month a trip is filed under in the vehicle Trip History: the server's billingMonth (Monthly Income cut-off),
+// else the trip history month.
+export function tripBillingMonthKey(trip) {
+  return trip.billingMonth || tripHistoryMonthKey(trip);
+}
+
 // Mirrors backend isWithinEditWindow: latest trip date not after `now`, falling back to createdAt.
 export function isTripWithinEditWindow(trip, days, now = new Date()) {
   const nowTime = now.getTime();
@@ -58,14 +64,14 @@ export function isTripWithinEditWindow(trip, days, now = new Date()) {
 
 // Closed trips older than the current/previous month are hidden behind "show archived".
 export function isArchivedTrip(trip) {
-  return trip.status === 'closed' && !isCurrentOrPreviousMonth(tripHistoryMonthKey(trip));
+  return trip.status === 'closed' && !isCurrentOrPreviousMonth(tripBillingMonthKey(trip));
 }
 
 // Groups trips into [{ monthKey, monthTrips }], newest month first and newest trip first within each month.
 export function groupTripsByMonth(trips) {
   const groups = new Map();
   trips.forEach((trip) => {
-    const key = tripHistoryMonthKey(trip);
+    const key = tripBillingMonthKey(trip);
     if (!key) return;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(trip);

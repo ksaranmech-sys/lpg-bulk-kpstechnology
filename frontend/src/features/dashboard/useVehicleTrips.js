@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { tripHistoryMonthKey, isCurrentOrPreviousMonth } from '@kps/shared';
+import { tripBillingMonthKey, isCurrentOrPreviousMonth } from '@kps/shared';
 import * as api from '../../api/api';
 
 export function useVehicleTrips(selectedVehicleId) {
@@ -27,10 +27,10 @@ export function useVehicleTrips(selectedVehicleId) {
   // even before the customer admin confirms/closes them via the salary calculation screen.
   const openTrips = closedTrips.filter((trip) => trip.status !== 'closed');
   const closedTripHistory = closedTrips.filter((trip) => trip.status === 'closed');
-  const archivedTrips = closedTripHistory.filter((trip) => !isCurrentOrPreviousMonth(tripHistoryMonthKey(trip)));
+  const archivedTrips = closedTripHistory.filter((trip) => !isCurrentOrPreviousMonth(tripBillingMonthKey(trip)));
   const visibleClosedTrips = showArchivedTrips
     ? closedTripHistory
-    : closedTripHistory.filter((trip) => isCurrentOrPreviousMonth(tripHistoryMonthKey(trip)));
+    : closedTripHistory.filter((trip) => isCurrentOrPreviousMonth(tripBillingMonthKey(trip)));
   const visibleTripHistory = [...openTrips, ...visibleClosedTrips];
 
   return {

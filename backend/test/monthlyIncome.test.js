@@ -63,6 +63,18 @@ test('billing month follows the vehicle corporation cut-off: IOC / HPC calendar 
   assert.equal(monthlyIncome.billingMonthOf(new Date('2027-01-02T09:00:00Z'), 'BPC'), '2026-12');
   assert.equal(monthlyIncome.billingMonthOf(null, 'BPC'), null);
 
+  const billingKmTable = [
+    { loadingLocation: 'MRPL', unloadingLocation: 'Solapur', corporation: 'BPC-MH', km: 900 },
+    { loadingLocation: 'MRPL', unloadingLocation: 'Pune', corporation: 'IOC-MH', km: 800 },
+  ];
+  const billingTrip = (unloadingLocation, unloadingDate, extra = {}) => ({ loadingLocation: 'MRPL', unloadingLocation, unloadingDate, ...extra });
+  // Trip History files a trip under the Monthly Income billing month: the route's company wins over the vehicle's
+  assert.equal(monthlyIncome.tripBillingMonth(billingTrip('Solapur', oct3), billingKmTable, 'IOC'), '2026-09');
+  assert.equal(monthlyIncome.tripBillingMonth(billingTrip('Pune', oct3), billingKmTable, 'BPC'), '2026-10');
+  assert.equal(monthlyIncome.tripBillingMonth(billingTrip('Solapur', oct3, { unloadingCorporation: 'IOC-MH' }), billingKmTable, 'BPC'), '2026-10');
+  assert.equal(monthlyIncome.tripBillingMonth(billingTrip('Solapur', oct3), [], null), '2026-10');
+  assert.equal(monthlyIncome.tripBillingMonth(billingTrip('Solapur', null), billingKmTable, 'BPC'), null);
+
   const bpcTrips = [
     // BPC vehicle unloaded 3 Oct -> September; the same date on an IOC vehicle -> October
     { _id: 'p', vehicle: { vehicleNumber: 'TN02CC0001', corporation: 'BPC' }, status: 'closed', loadingLocation: 'Vellore Depot', unloadingLocation: 'Chengalpattu', loadingWeightTons: 18, unloadingWeightTons: 18, loadingDate: new Date('2026-10-02T03:00:00Z'), unloadingDate: oct3 },

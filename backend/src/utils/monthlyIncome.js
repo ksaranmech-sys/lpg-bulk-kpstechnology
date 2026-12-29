@@ -15,7 +15,7 @@
 // 1-5 Oct belongs to September). Legs whose income cannot be calculated yet (no weight / KM) are
 // listed with null figures and left out of the totals.
 const Trip = require('../models/Trip');
-const { computeTripIncome, corporationStateCode } = require('./tripIncome');
+const { computeTripIncome, corporationStateCode, resolveCorporation } = require('./tripIncome');
 const dieselPrices = require('./dieselPrices');
 const { MONTHLY_INCOME_CUTOFF_DAY, MONTHLY_INCOME_HALF_MONTH_CORPORATIONS, MONTHLY_INCOME_HALF_MONTH_DAY, VEHICLE_CORPORATIONS } = require('../config/constants');
 
@@ -169,6 +169,15 @@ function periodsFor(vehicleCorporation, month) {
 function billingCorporationOf(routeCorporation, vehicleCorporation) {
   const company = String(routeCorporation || '').split('-')[0].trim().toUpperCase();
   return VEHICLE_CORPORATIONS.find((corporation) => corporation.toUpperCase() === company) || vehicleCorporation || null;
+}
+
+// Month a trip is filed under in Trip History: the billing month of its Load leg (Unloading date under
+// the billing corporation's cut-off), so the list matches Monthly Income. Null until it is unloaded.
+function tripBillingMonth(trip, routeKmTable, vehicleCorporation) {
+  if (!trip?.unloadingDate) return null;
+  const routeCorporation = String(trip.unloadingCorporation || '').trim()
+    || resolveCorporation(routeKmTable, trip.loadingLocation, trip.unloadingLocation).corporation;
+  return billingMonthOf(trip.unloadingDate, billingCorporationOf(routeCorporation, vehicleCorporation));
 }
 
 function unloadingRows(trip, income, shortageRatePerKg, tollChargesByTripId, tax) {
@@ -355,6 +364,7 @@ module.exports = {
   taxConfigurationForCustomer,
   cutoffDayFor,
   billingMonthOf,
+  tripBillingMonth,
   billingPeriodOf,
   periodsFor,
   unloadingRows,

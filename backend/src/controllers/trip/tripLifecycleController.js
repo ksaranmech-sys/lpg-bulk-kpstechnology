@@ -18,6 +18,7 @@ const {
   normalizeLocation,
 } = require('../../utils/corporationKm');
 const { computeTripIncome, resolveCorporation } = require('../../utils/tripIncome');
+const { tripBillingMonth } = require('../../utils/monthlyIncome');
 const { isClosedTripEditable, isRecentTripEditable } = require('../../utils/tripEditPolicy');
 const {
   getTripCloseDate,
@@ -230,10 +231,16 @@ async function listTripsForVehicle(req, res) {
     : trips;
   // driverKm is the same per-trip KM used for driver salary, so monthly totals match salary KM.
   const routeKmTable = metaRoutes.loadRouteKmTable();
+  // billingMonth files each trip under the Monthly Income billing month (see tripBillingMonth).
+  const vehicle = await Vehicle.findById(vehicleId).select('corporation').lean();
   res.json({
     trips: visibleTrips.map((trip) => {
       const plain = typeof trip.toObject === 'function' ? trip.toObject() : trip;
-      return { ...plain, driverKm: getTripCorporationKm(plain, routeKmTable) };
+      return {
+        ...plain,
+        driverKm: getTripCorporationKm(plain, routeKmTable),
+        billingMonth: tripBillingMonth(plain, routeKmTable, vehicle?.corporation),
+      };
     }),
   });
 }
