@@ -517,23 +517,17 @@ function parseHpclFastagPdfRecords(lines) {
 const BANK_TRANSACTION_START_PATTERN = /^(\d{2}\/\d{2}\/\d{2})\s/;
 const BANK_AMOUNT_PATTERN = /(\d{2}\/\d{2}\/\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
 const BANK_STATEMENT_BREAK_PATTERN = /^(?:Page No\b|STATEMENT SUMMARY)/i;
-// A bank narration names a vehicle by its full registration or a standalone 4-digit
-// suffix. Digits glued to letters or UPI/fee markers (EPR2734, **0893@, 01/12/2026) are not vehicles.
-const BANK_VEHICLE_SUFFIX_PATTERN = /(?<![A-Za-z0-9*@/#.])\d{4}(?![\dA-Za-z@/*])/g;
-
-function findBankVehicleIdentifier(narration, targetVehicleNumber, preserveFullVehicleNumbers) {
-  if (getVehicleNumber(narration)) {
-    return getVehicleIdentifier(narration, targetVehicleNumber, preserveFullVehicleNumbers);
-  }
-  const suffix = [...narration.matchAll(BANK_VEHICLE_SUFFIX_PATTERN)].at(-1)?.[0];
-  return suffix ? getVehicleIdentifier(suffix, targetVehicleNumber, preserveFullVehicleNumbers) : '';
+// A bank narration must name the vehicle by its full registration (e.g. TN28BJ6378).
+// Bare 4-digit suffixes, UPI handles and fee tags (EPR2734) are not vehicle matches.
+function findBankVehicleIdentifier(narration) {
+  return getVehicleNumber(narration) || '';
 }
 
 // Bank statement PDFs wrap each transaction over several lines, so a transaction
 // starts at its dd/mm/yy line and runs until the page footer or statement summary.
 // Each row's direction is taken from the running balance: a withdrawal lowers the
 // balance by the amount and a deposit raises it.
-function parseBankStatementPdfRecords(text, lines, targetVehicleNumber, preserveFullVehicleNumbers) {
+function parseBankStatementPdfRecords(text, lines) {
   const openingBalanceMatch = String(text).match(/Opening Balance[^\r\n]*\r?\n\s*([\d,]+\.\d{2})/i);
   if (!openingBalanceMatch) {
     throw new Error('The bank statement PDF must include an Opening Balance in its statement summary.');
@@ -585,7 +579,7 @@ function parseBankStatementPdfRecords(text, lines, targetVehicleNumber, preserve
 
     // Bank statements list every debit; a withdrawal is kept when its narration names a vehicle.
     if (!isWithdrawal) return;
-    const rowVehicleNumber = findBankVehicleIdentifier(narration, targetVehicleNumber, preserveFullVehicleNumbers);
+    const rowVehicleNumber = findBankVehicleIdentifier(narration);
     if (!rowVehicleNumber) return;
 
     const driverMobileNumber = findMobileNumber(narration);
@@ -664,7 +658,7 @@ async function parsePdfRecords(
     && normalizedHeaders.includes('withdrawal')
     && normalizedHeaders.includes('closingbalance')
   ) {
-    const bankRecords = parseBankStatementPdfRecords(text, lines, targetVehicleNumber, preserveFullVehicleNumbers);
+    const bankRecords = parseBankStatementPdfRecords(text, lines);
     if (!bankRecords.length) throw new Error(`No dated ${recordLabel} records were found in the PDF.`);
     return bankRecords;
   }
