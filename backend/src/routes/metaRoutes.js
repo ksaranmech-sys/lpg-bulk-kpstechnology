@@ -744,7 +744,8 @@ async function createTripsFromStatement(statement, user) {
     const completeImportedTrip = isCompleteImportedTrip(row);
     let unfinishedTrip;
     if (isEntryRow) {
-      const entryDate = row.dieselDate || row.advanceDate || row.rtoDate;
+      const entryDate = row.dieselDate || row.advanceDate || row.rtoDate
+        || row.otherExpenses.find((entry) => entry.amount != null && entry.amount >= 0 && entry.date)?.date;
       const datedTrips = entryDate ? await Trip.find({
         vehicle: vehicle._id,
         loadingDate: { $ne: null },
