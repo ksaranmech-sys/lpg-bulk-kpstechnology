@@ -48,7 +48,7 @@ test('compares trip advances from the previous load turn through the day before 
       unloadingDate: null,
       advancesAdded: 2000,
       advanceFromDocument: 1900,
-      advanceVehicleTotal: 2000,
+      advanceVehicleTotal: 1900,
     },
   ]);
   expect(getAdvanceVerificationDateRange(trips, '2026-09', uploads)).toEqual({
