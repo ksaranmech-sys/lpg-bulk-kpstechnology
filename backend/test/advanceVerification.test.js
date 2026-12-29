@@ -236,7 +236,7 @@ test('parses selectable-text PDF full and numeric vehicle suffixes before amount
   }]);
 });
 
-test('parses bank statement PDFs with wrapped narrations, keeping withdrawals with a full vehicle number', async () => {
+test('parses bank statement PDFs with wrapped narrations, matching full numbers and 4-digit suffixes', async () => {
   const statementLines = [
     'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
     '01/12/26 UPI-SARAVANAN 0000113050510449 01/12/26 8,000.00 53,871.60',
@@ -259,6 +259,8 @@ test('parses bank statement PDFs with wrapped narrations, keeping withdrawals wi
   assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'KA01AH6269'), [
     { date: new Date('2026-12-01T00:00:00.000Z'), amount: 4000, vehicleNumber: 'TN28BJ6378' },
     { date: new Date('2026-12-02T00:00:00.000Z'), amount: 6000, vehicleNumber: 'KA01AH6269' },
+    { date: new Date('2026-12-04T00:00:00.000Z'), amount: 1000, vehicleNumber: '6304', lastFourOnly: true },
+    { date: new Date('2026-12-05T00:00:00.000Z'), amount: 1000, vehicleNumber: '0893', lastFourOnly: true },
   ]);
 
   const unreconciledLines = statementLines.map((line) => line.replace('4,000.00 49,871.60', '4,500.00 49,871.60'));
@@ -268,7 +270,7 @@ test('parses bank statement PDFs with wrapped narrations, keeping withdrawals wi
   );
 });
 
-test('keeps bank withdrawals labelled ADVANCE with only a 4-digit suffix, excluding salary and oil debits', async () => {
+test('keeps bank withdrawals with only a 4-digit vehicle suffix, matched on last four digits', async () => {
   const statementLines = [
     'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
     '01/12/26 NEFT-3821-6304 ADVANCE 01/12/26 4,000.00 41,871.60',
@@ -280,6 +282,8 @@ test('keeps bank withdrawals labelled ADVANCE with only a 4-digit suffix, exclud
   ];
   assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'TN28BL6304'), [
     { date: new Date('2026-12-01T00:00:00.000Z'), amount: 4000, vehicleNumber: '6304', lastFourOnly: true },
+    { date: new Date('2026-12-02T00:00:00.000Z'), amount: 1000, vehicleNumber: '6304', lastFourOnly: true },
+    { date: new Date('2026-12-03T00:00:00.000Z'), amount: 1000, vehicleNumber: '6304', lastFourOnly: true },
   ]);
 });
 

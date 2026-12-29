@@ -522,10 +522,10 @@ const BANK_TRANSACTION_START_PATTERN = /^(\d{2}\/\d{2}\/\d{2})\s/;
 const BANK_AMOUNT_PATTERN = /(\d{2}\/\d{2}\/\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
 const BANK_STATEMENT_BREAK_PATTERN = /^(?:Page No\b|STATEMENT SUMMARY)/i;
 // A bank narration names the vehicle by its full registration (e.g. TN28BJ6378).
-// A bare 4-digit suffix counts only when the narration labels it as an advance (e.g. "6304 ADVANCE").
-// Salary, oil and tyre narrations carry the suffix without that label, so they stay excluded.
+// Otherwise a 4-digit vehicle suffix (e.g. "6304 ADVANCE", "SALARY 6304") is used and
+// matched on its last four digits only.
 function findBankVehicleIdentifier(narration) {
-  return getVehicleNumber(narration) || findAdvanceLabelSuffix(narration);
+  return getVehicleNumber(narration) || findVehicleSuffix(narration);
 }
 
 // Bank statement PDFs wrap each transaction over several lines, so a transaction
