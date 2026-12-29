@@ -67,8 +67,24 @@ export function buildAdvanceVerificationRows(
   const previousTurnDatesByTrip = previousLoadTurnDates(trips);
   const countedStatementRecords = new Set();
 
-  // Every advance for this vehicle (matched by last 4 digits) across the whole statement.
-  const vehicleAdvanceTotal = records.reduce((sum, record) => sum + (Number(record.amount) || 0), 0);
+  const statementDates = records.map((record) => dateKey(record.date)).filter((date) => date != null);
+  const earliestStatementDate = statementDates.length ? Math.min(...statementDates) : null;
+  const latestStatementDate = statementDates.length ? Math.max(...statementDates) : null;
+
+  // A trip's total runs from its Load Turn date through the day before its Turn Date
+  // (the next trip's start). Falls back to the latest statement date without a Turn Date.
+  const vehicleAdvanceTotal = (trip) => {
+    const startKey = dateKey(previousTurnDatesByTrip.get(trip._id)) ?? earliestStatementDate;
+    const turnKey = dateKey(trip.turnDate);
+    const endKey = turnKey != null ? turnKey - DAY_MS : latestStatementDate;
+    if (startKey == null || endKey == null) return 0;
+    return records
+      .filter((record) => {
+        const recordDate = dateKey(record.date);
+        return recordDate != null && recordDate >= startKey && recordDate <= endKey;
+      })
+      .reduce((sum, record) => sum + (Number(record.amount) || 0), 0);
+  };
 
   return orderedTrips(trips)
     .filter((trip) => salaryMonthOfTrip(trip) === month)
@@ -107,7 +123,7 @@ export function buildAdvanceVerificationRows(
         unloadingDate: trip.unloadingDate || null,
         advancesAdded,
         advanceFromDocument,
-        advanceVehicleTotal: vehicleAdvanceTotal,
+        advanceVehicleTotal: vehicleAdvanceTotal(trip),
       };
     });
 }
