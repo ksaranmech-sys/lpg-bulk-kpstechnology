@@ -236,6 +236,36 @@ test('parses selectable-text PDF full and numeric vehicle suffixes before amount
   }]);
 });
 
+test('parses bank statement PDFs with wrapped narrations, keeping advance withdrawals only', async () => {
+  const statementLines = [
+    'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
+    '01/12/26 UPI-SARAVANAN 0000113050510449 01/12/26 8,000.00 53,871.60',
+    '01/12/26 IMPS-633564486579-VELMURUGAN',
+    'P-KVBL-XXXX',
+    '0000633564486579 01/12/26 4,000.00 49,871.60',
+    'XXXXXXXX3821-6304 ADVANCE',
+    'Page No .: 1',
+    'Statement of account From : 01/12/2026 To : 28/12/2026',
+    '02/12/26 IMPS-633665133637-ASHOK KUMAR 6269-IDIB-',
+    'XXXXX7544-6269 ADVANCE',
+    '0000633665133637 02/12/26 6,000.00 43,871.60',
+    '03/12/26 ADVANCE REFUND 0000777777777777 03/12/26 1,000.00 44,871.60',
+    'STATEMENT SUMMARY :-',
+    'Opening Balance Dr Count Cr Count Debits Credits Closing Bal',
+    '45,871.60 2 1 10,000.00 1,000.00 44,871.60',
+  ];
+  assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'KA01AH6269'), [
+    { date: new Date('2026-12-01T00:00:00.000Z'), amount: 4000, vehicleNumber: '6304' },
+    { date: new Date('2026-12-02T00:00:00.000Z'), amount: 6000, vehicleNumber: 'KA01AH6269' },
+  ]);
+
+  const unreconciledLines = statementLines.map((line) => line.replace('4,000.00 49,871.60', '4,500.00 49,871.60'));
+  await assert.rejects(
+    parseAdvanceRecords(await pdfBuffer(unreconciledLines), 'pdf', 'KA01AH6269'),
+    /PDF row 3 does not match the statement's running balance/
+  );
+});
+
 test('parses legacy .xls advance statements', async () => {
   const workbook = {
     SheetNames: ['Advance Statement'],

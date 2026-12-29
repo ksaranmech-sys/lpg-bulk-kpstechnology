@@ -514,6 +514,85 @@ function parseHpclFastagPdfRecords(lines) {
   return records;
 }
 
+const BANK_TRANSACTION_START_PATTERN = /^(\d{2}\/\d{2}\/\d{2})\s/;
+const BANK_AMOUNT_PATTERN = /(\d{2}\/\d{2}\/\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
+const BANK_STATEMENT_BREAK_PATTERN = /^(?:Page No\b|STATEMENT SUMMARY)/i;
+
+// Bank statement PDFs wrap each transaction over several lines, so a transaction
+// starts at its dd/mm/yy line and runs until the page footer or statement summary.
+// Each row's direction is taken from the running balance: a withdrawal lowers the
+// balance by the amount and a deposit raises it.
+function parseBankStatementPdfRecords(text, lines, targetVehicleNumber, preserveFullVehicleNumbers) {
+  const openingBalanceMatch = String(text).match(/Opening Balance[^\r\n]*\r?\n\s*([\d,]+\.\d{2})/i);
+  if (!openingBalanceMatch) {
+    throw new Error('The bank statement PDF must include an Opening Balance in its statement summary.');
+  }
+  const toPaise = (value) => Math.round(Number(String(value).replace(/,/g, '')) * 100);
+
+  const transactions = [];
+  let current = null;
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (BANK_STATEMENT_BREAK_PATTERN.test(trimmed)) {
+      current = null;
+      return;
+    }
+    const startMatch = line.match(BANK_TRANSACTION_START_PATTERN);
+    if (startMatch) {
+      current = { lineNumber: index + 1, date: startMatch[1], lines: [] };
+      transactions.push(current);
+    }
+    if (current) current.lines.push(trimmed);
+  });
+
+  let previousBalance = toPaise(openingBalanceMatch[1]);
+  const records = [];
+  const defaultVehicleNumber = preserveFullVehicleNumbers
+    ? getVehicleNumber(targetVehicleNumber) || targetVehicleNumber
+    : getLastFourVehicleDigits(targetVehicleNumber);
+
+  transactions.forEach((transaction) => {
+    const description = `PDF row ${transaction.lineNumber}`;
+    const amountMatch = transaction.lines.map((line) => line.match(BANK_AMOUNT_PATTERN)).find(Boolean);
+    if (!amountMatch) throw new Error(`${description} needs a non-negative Amount value.`);
+
+    // Long digit runs are cheque/IMPS reference numbers, not vehicle or mobile numbers.
+    const narration = transaction.lines
+      .map((line, index) => (index === 0 ? line.replace(BANK_TRANSACTION_START_PATTERN, '') : line))
+      .map((line) => line.replace(BANK_AMOUNT_PATTERN, ''))
+      .join(' ')
+      .replace(/(?<!\d)\d{12,}(?!\d)/g, ' ');
+
+    const amount = parseAmount(amountMatch[2], description);
+    const balance = toPaise(amountMatch[3]);
+    const amountPaise = Math.round(amount * 100);
+    let isWithdrawal;
+    if (previousBalance - amountPaise === balance) {
+      isWithdrawal = true;
+    } else if (previousBalance + amountPaise === balance) {
+      isWithdrawal = false;
+    } else {
+      throw new Error(`${description} does not match the statement's running balance.`);
+    }
+    previousBalance = balance;
+
+    // Bank statements list every debit; only advance withdrawals are kept.
+    if (!isWithdrawal || !/\badvance\b/i.test(narration)) return;
+
+    const rowVehicleNumber = getVehicleIdentifier(narration, targetVehicleNumber, preserveFullVehicleNumbers);
+    const driverMobileNumber = findMobileNumber(narration);
+    records.push({
+      date: parseDate(transaction.date),
+      amount,
+      ...(rowVehicleNumber || !driverMobileNumber
+        ? { vehicleNumber: rowVehicleNumber || defaultVehicleNumber }
+        : {}),
+      ...(driverMobileNumber ? { driverMobileNumber } : {}),
+    });
+  });
+  return records;
+}
+
 async function parsePdfRecords(
   buffer,
   targetVehicleNumber,
@@ -572,6 +651,16 @@ async function parsePdfRecords(
     && normalizedHeaders.includes('closingbalance')
   ) {
     return parseTollReaderPdfRecords(lines);
+  }
+  if (
+    !includeTollHeaders
+    && normalizedHeaders.includes('narration')
+    && normalizedHeaders.includes('withdrawal')
+    && normalizedHeaders.includes('closingbalance')
+  ) {
+    const bankRecords = parseBankStatementPdfRecords(text, lines, targetVehicleNumber, preserveFullVehicleNumbers);
+    if (!bankRecords.length) throw new Error(`No dated ${recordLabel} records were found in the PDF.`);
+    return bankRecords;
   }
   const vehicleHeaderPosition = Math.max(
     normalizedHeaders.indexOf('vehiclenumber'),
