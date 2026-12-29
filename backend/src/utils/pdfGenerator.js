@@ -339,23 +339,29 @@ function buildSalaryCalculationRows(summary, basicSalaryLabel) {
 }
 
 // One row per closed trip in the salary sheet's trip table (also used by the CSV export).
+// Per-trip mileage is km divided by that trip's Diesel(Trip) litres, matching the header averages.
+function perTripMileage(km, litres) {
+  return km != null && Number(litres) > 0 ? `${fmtMoney(Number(km) / Number(litres))} km/L` : '-';
+}
+
 function buildSalaryTripRows(trips) {
   return trips.length ? trips.map((trip, index) => [
     String(index + 1),
     `${trip.loadingLocation || '-'} to ${trip.unloadingLocation || '-'}`,
     fmtDate(trip.unloadingDate),
     trip.isDiverted ? trip.divertUnloadingLocation || '-' : '-',
-    trip.isDiverted ? fmtDate(trip.divertDate) : '-',
-    trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
     trip.tripDieselLitres != null ? `${fmtMoney(trip.tripDieselLitres)} L` : '-',
+    trip.settlement?.totalKm != null ? `${fmtMoney(trip.settlement.totalKm)} km` : '-',
+    perTripMileage(trip.settlement?.totalKm, trip.tripDieselLitres),
     trip.incomeKm != null ? `${fmtMoney(trip.incomeKm)} km` : '-',
+    perTripMileage(trip.incomeKm, trip.tripDieselLitres),
     `${fmtMoney(trip.dieselLitres || 0)} L`,
     Boolean(trip.dieselEntries?.some((entry) => entry.loadingPointTankFill)),
     `Rs ${fmtMoney(trip.dieselTotal || 0)}`,
     `Rs ${fmtMoney(trip.advanceTotal || 0)}`,
     `Rs ${fmtMoney(trip.expenseTotal || 0)}`,
     `Rs ${fmtMoney(trip.balance || 0)}`,
-  ]) : [['-', 'No closed trips for this month', '-', '-', '-', '-', '-', '-', '-', null, '-', '-', '-', '-']];
+  ]) : [['-', 'No closed trips for this month', '-', '-', '-', '-', '-', '-', '-', '-', null, '-', '-', '-', '-']];
 }
 
 function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, summary, trips, subtitle, basicSalaryLabel }) {
@@ -371,7 +377,7 @@ function renderSalarySheet(doc, { title, driverLabel, vehicle, customer, month, 
   const rowHeight = Math.min(22, (remainingHeight - headerHeight) / (tableRows.length + 1));
   renderSalaryTripsTable(
     doc,
-    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Divert Date', 'Odometer KM', 'Diesel(Trip)', 'Trip KM', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
+    ['Trip', 'Route', 'Unloading Date', 'Divert To', 'Diesel(Trip)', 'Odometer KM', 'Odo Mileage', 'Trip KM', 'Trip Mileage', 'Diesel L', 'Tank Fill', 'Diesel Amt', 'Advance', 'Expense', 'Balance'],
     tableRows,
     {},
     { rowHeight, headerHeight, fontSize: Math.min(8, Math.max(5.5, rowHeight * 0.36)) }
@@ -476,14 +482,14 @@ function formatSalaryMileageHeader(trips) {
   const totalTripKm = trips.reduce((sum, trip) => sum + (trip.incomeKm != null ? Number(trip.incomeKm) : 0), 0);
   const totalDieselTripLitres = trips.reduce((sum, trip) => sum + (trip.tripDieselLitres != null ? Number(trip.tripDieselLitres) : 0), 0);
   const perLitre = (km) => (totalDieselTripLitres > 0 ? `${fmtMoney(km / totalDieselTripLitres)} km/L` : '-');
-  return `Odometer Mileage: ${perLitre(totalOdometerKm)}     Trip Mileage: ${perLitre(totalTripKm)}`;
+  return `Avg. Odometer Mileage: ${perLitre(totalOdometerKm)}     Avg. Trip Mileage: ${perLitre(totalTripKm)}`;
 }
 
 function renderSalaryTripsTable(doc, headers, rows, total = {}, options = {}) {
   const x = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const columnRatios = [0.04, 0.125, 0.07, 0.075, 0.055, 0.07, 0.09, 0.075, 0.065, 0.04, 0.09, 0.07, 0.07, 0.065];
-  const numericTrailingCount = 9;
+  const columnRatios = [0.04, 0.095, 0.07, 0.06, 0.09, 0.085, 0.065, 0.065, 0.07, 0.06, 0.04, 0.075, 0.065, 0.06, 0.06];
+  const numericTrailingCount = 11;
   const rowHeight = options.rowHeight || 22;
   const headerHeight = options.headerHeight || 28;
   const fontSize = options.fontSize || 8;
