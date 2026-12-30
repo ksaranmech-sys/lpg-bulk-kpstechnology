@@ -5,6 +5,8 @@ import * as api from '../../api/api';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DashboardDisclosure from './DashboardDisclosure';
 
+const vehicleWithCorporationLabel = (vehicle) => `${vehicle.vehicleNumber || ''} (${vehicle.corporation || 'Unassigned'})`;
+
 export default function SalarySection({ user, customerData, allDriverUsers = [], leaves, leavesLoading }) {
   const [driverSalaries, setDriverSalaries] = useState({});
   const [driverSalariesLoading, setDriverSalariesLoading] = useState(false);
@@ -136,6 +138,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
             <SearchableVehicleSelect
               id="salary-vehicle-filter"
               vehicles={vehiclesInCorporation}
+              getOptionLabel={vehicleWithCorporationLabel}
               value={selectedVehicleId}
               onChange={setSelectedVehicleId}
               allOptionLabel="All vehicles"
