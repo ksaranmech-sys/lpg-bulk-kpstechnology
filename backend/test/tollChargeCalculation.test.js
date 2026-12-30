@@ -97,7 +97,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 8);
+  assert.equal(savedUpload.tollRecordsParserVersion, 9);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -350,7 +350,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 8);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 9);
   assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
   assert.equal(legacyUpload.tollRecords[0].amount, 375);
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
@@ -593,5 +593,40 @@ test('keeps Toll Reader Time when a separate TXN date follows it', async () => {
     amount: 295,
     vehicleNumber: 'TN28BL6304',
     tollPlazaName: 'VANAGARAM TOLL PLAZA',
+  }]);
+});
+
+test('skips CREDIT refund rows in Excel toll statements', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Sheet1');
+  sheet.addRow(['Toll Reader Time', 'Vehicle Number', 'Type', 'Amount']);
+  sheet.addRow(['01-12-2026 00:16:34', 'TN28BJ6378', 'DEBIT', 395]);
+  sheet.addRow(['26-11-2026 16:58:21', 'TN28BJ6378', 'CREDIT', 210]);
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  assert.deepEqual(await parseTollChargeRecords(buffer, 'xlsx'), [{
+    date: new Date('2026-11-30T18:46:34.000Z'),
+    amount: 395,
+    vehicleNumber: 'TN28BJ6378',
+  }]);
+});
+
+test('ignores summary dates when reading the first Toll Reader row time', async () => {
+  const pdf = await pdfBuffer([
+    'Wallet Account Statement',
+    'Debit Count From Date Opening Balance To Date',
+    '295 2026-12-01 00:00:00 11052 2026-12-30 23:59:00',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '01-12-2026',
+    '00:16:34',
+    '01-12-2026',
+    '00:17:10 TN28BJ6378 DEBIT ATHUR TOLL PLAZA 360030 LN006 179606442966244 NETCAC2633500190967340 395 11052 10657',
+  ]);
+
+  assert.deepEqual(await parseTollChargeRecords(pdf, 'pdf'), [{
+    date: new Date('2026-11-30T18:46:34.000Z'),
+    amount: 395,
+    vehicleNumber: 'TN28BJ6378',
+    tollPlazaName: 'ATHUR TOLL PLAZA',
   }]);
 });

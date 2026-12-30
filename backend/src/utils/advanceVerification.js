@@ -163,6 +163,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
     let closingBalanceColumn = 0;
     let tollRouteColumn = 0;
     let tollPlazaColumn = 0;
+    let typeColumn = 0;
     worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
       const header = normalizeHeader(getCellValue(cell));
       if (header === 'closingbalance') closingBalanceColumn = columnNumber;
@@ -196,6 +197,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'dateandtime',
       ].includes(header) || (includeTollHeaders && header === 'txntime')) dateColumn = columnNumber;
       if (includeTollHeaders && ['tollreadertime', 'tollreaderdate'].includes(header)) tollReaderTimeColumn = columnNumber;
+      if (includeTollHeaders && header === 'type') typeColumn = columnNumber;
       if ([
         'amount',
         'advance',
@@ -274,6 +276,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         isBankStatement: Boolean(narrationColumn && debitColumn && closingBalanceColumn),
         tollRouteColumn,
         tollPlazaColumn,
+        typeColumn,
       };
     }
   }
@@ -340,6 +343,8 @@ function parseWorksheetRecords(
     const rowText = narration == null ? '' : String(narration);
     // Non-bank sheets only keep rows whose narration is an advance. Bank statements keep every debit.
     if (header.narrationColumn && !header.isBankStatement && !/\badvance\b/i.test(rowText)) continue;
+    // CREDIT rows are refunds or chargebacks, not tolls; the PDF parser skips them the same way.
+    if (header.typeColumn && /^credit$/i.test(String(getCellValue(row.getCell(header.typeColumn)) ?? '').trim())) continue;
     const tollRouteName = header.tollRouteColumn
       ? String(getCellValue(row.getCell(header.tollRouteColumn)) ?? '').trim()
       : '';
@@ -429,7 +434,9 @@ function parseTollReaderPdfRecords(lines) {
     const dateMatches = [...line.matchAll(datePattern)];
     if (dateMatches.length) {
       finishPendingDebit();
-      if (!/\d{1,2}:\d{2}/.test(tollReaderDateText)) {
+      // Only a line made up of dates starts a Toll Reader date; summary lines such as "From Date 2026-12-01 00:00:00" must not.
+      const isDateOnlyLine = !line.replace(datePattern, '').trim();
+      if (isDateOnlyLine && !/\d{1,2}:\d{2}/.test(tollReaderDateText)) {
         tollReaderDateText = dateMatches[0][0];
         tollReaderDate = parseTollDate(tollReaderDateText);
       }
