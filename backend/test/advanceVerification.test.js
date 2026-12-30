@@ -236,6 +236,23 @@ test('parses selectable-text PDF full and numeric vehicle suffixes before amount
   }]);
 });
 
+test('keeps narration printed after a bank statement page footer with its withdrawal', async () => {
+  const statementLines = [
+    'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',
+    '01/12/26 UPI-MAYAKANNAN 0000842682733502 01/12/26 8,000.00 52,000.00',
+    'Page No .: 6',
+    'MR. K SARAVANAN',
+    '-- 6 of 12 --',
+    'IB0001715-842682733502-6269 VALVE FIX',
+    'STATEMENT SUMMARY :-',
+    'Opening Balance Dr Count Cr Count Debits Credits Closing Bal',
+    '60,000.00 1 0 8,000.00 0.00 52,000.00',
+  ];
+  assert.deepEqual(await parseAdvanceRecords(await pdfBuffer(statementLines), 'pdf', 'KA01AH6269'), [
+    { date: new Date('2026-12-01T00:00:00.000Z'), amount: 8000, vehicleNumber: '6269', lastFourOnly: true },
+  ]);
+});
+
 test('parses bank statement PDFs with wrapped narrations, matching full numbers and 4-digit suffixes', async () => {
   const statementLines = [
     'Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance',

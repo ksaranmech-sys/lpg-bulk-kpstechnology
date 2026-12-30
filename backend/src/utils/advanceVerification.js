@@ -525,7 +525,9 @@ function parseHpclFastagPdfRecords(lines) {
 
 const BANK_TRANSACTION_START_PATTERN = /^(\d{2}\/\d{2}\/\d{2})\s/;
 const BANK_AMOUNT_PATTERN = /(\d{2}\/\d{2}\/\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
-const BANK_STATEMENT_BREAK_PATTERN = /^(?:Page No\b|STATEMENT SUMMARY)/i;
+const BANK_STATEMENT_END_PATTERN = /^STATEMENT SUMMARY/i;
+const BANK_PAGE_HEADER_PATTERN = /^Page No\b/i;
+const BANK_PAGE_FOOTER_PATTERN = /^-- \d+ of \d+ --$/;
 // A bank narration names the vehicle by its full registration (e.g. TN28BJ6378).
 // Otherwise a 4-digit vehicle suffix (e.g. "6304 ADVANCE", "SALARY 6304") is used and
 // matched on its last four digits only.
@@ -534,7 +536,8 @@ function findBankVehicleIdentifier(narration) {
 }
 
 // Bank statement PDFs wrap each transaction over several lines, so a transaction
-// starts at its dd/mm/yy line and runs until the page footer or statement summary.
+// starts at its dd/mm/yy line and runs until the next transaction or the statement summary.
+// Page headers are skipped; narration printed after a page footer still belongs to the transaction above.
 // Each row's direction is taken from the running balance: a withdrawal lowers the
 // balance by the amount and a deposit raises it.
 function parseBankStatementPdfRecords(text, lines) {
@@ -546,16 +549,31 @@ function parseBankStatementPdfRecords(text, lines) {
 
   const transactions = [];
   let current = null;
+  let inPageHeader = false;
   lines.forEach((line, index) => {
     const trimmed = line.trim();
-    if (BANK_STATEMENT_BREAK_PATTERN.test(trimmed)) {
-      current = null;
-      return;
-    }
     const startMatch = line.match(BANK_TRANSACTION_START_PATTERN);
     if (startMatch) {
+      inPageHeader = false;
       current = { lineNumber: index + 1, date: startMatch[1], lines: [] };
       transactions.push(current);
+      current.lines.push(trimmed);
+      return;
+    }
+    if (BANK_STATEMENT_END_PATTERN.test(trimmed)) {
+      current = null;
+      inPageHeader = false;
+      return;
+    }
+    if (BANK_PAGE_HEADER_PATTERN.test(trimmed)) {
+      inPageHeader = true;
+      return;
+    }
+    // A page header block is skipped up to its footer. Narration printed after the footer
+    // still belongs to the transaction above it, which may have started on the previous page.
+    if (inPageHeader) {
+      if (BANK_PAGE_FOOTER_PATTERN.test(trimmed)) inPageHeader = false;
+      return;
     }
     if (current) current.lines.push(trimmed);
   });
