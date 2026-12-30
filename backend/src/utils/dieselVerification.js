@@ -367,7 +367,11 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
   const defRecords = [];
   const defAmountRecords = [];
 
+  // The vehicle number is printed on its own line above the date and product, so carry the latest one forward.
+  let lastVehicleNumber = '';
   lines.forEach((line, index) => {
+    const lineVehicleNumber = getVehicleNumber(line.text);
+    if (lineVehicleNumber) lastVehicleNumber = lineVehicleNumber;
     if (/\boffline\b/i.test(line.text)) return;
     const dateMatch = datePattern.exec(line.text);
     datePattern.lastIndex = 0;
@@ -382,7 +386,7 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
     const transactionText = transactionLines.map((entry) => entry.text).join(' ');
     const isDef = isDefProduct(transactionText);
     const isDiesel = isDieselProduct(transactionText);
-    const vehicleNumber = getVehicleNumber(line.text) || defaultVehicleNumber;
+    const vehicleNumber = lineVehicleNumber || lastVehicleNumber || defaultVehicleNumber;
     let litresText;
     let targetRecords;
     let label;

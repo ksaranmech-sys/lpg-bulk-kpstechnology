@@ -96,6 +96,23 @@ test('parses multi-line PDF diesel transactions for all vehicles in the statemen
   ]);
 });
 
+test('assigns each PDF transaction to the vehicle printed on its own row above the date', async () => {
+  const buffer = await pdfBuffer([
+    'Transaction Date Vehicle No Diesel Quantity',
+    '1 4000604916 SRI C S AGENCIES 7135016158340017 TN28BJ6378 1422926247',
+    '29/12/2026 07:49:18 - 349840 Online',
+    "Sale 'DIESEL, CCMS 100.97 200.30",
+    '4 4000686307 RAJESH PANDI DURAI 7135016158340025 TN28BL6304 1422771931',
+    '28/12/2026 15:16:58 - 300625257 Online',
+    "Sale 'DIESEL, CCMS 100.40 252.00",
+  ]);
+
+  assert.deepEqual(await parseDieselRecords(buffer, 'pdf', 'TN28BJ6378'), [
+    { date: new Date('2026-12-29T00:00:00.000Z'), litres: 200.3, vehicleNumber: 'TN28BJ6378' },
+    { date: new Date('2026-12-28T00:00:00.000Z'), litres: 252, vehicleNumber: 'TN28BL6304' },
+  ]);
+});
+
 test('parses vehicle-specific spreadsheet records and assigns rows without a vehicle to upload selection', async () => {
   const buffer = await workbookBuffer([
     ['Date', 'Diesel Quantity', 'Vehicle No'],
