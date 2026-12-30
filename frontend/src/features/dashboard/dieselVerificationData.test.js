@@ -55,7 +55,31 @@ test('builds monthly trip rows using the statement start date through the day be
   });
 });
 
-test('uses salary-month trips rather than grouping verification by loading month', () => {
+test('cuts each trip off before the next start and keeps the running latest trip open', () => {
+  const trips = [{
+    _id: 'first-trip',
+    status: 'closed',
+    loadingDate: '2026-12-18T00:00:00.000Z',
+    turnDate: '2026-12-21T00:00:00.000Z',
+  }, {
+    _id: 'running-trip',
+    status: 'open',
+    loadingDate: '2026-12-22T00:00:00.000Z',
+  }];
+  const rows = buildDieselVerificationRows(trips, '2026-12', [{
+    dieselRecords: [
+      { date: '2026-12-19T00:00:00.000Z', litres: 10 },
+      { date: '2026-12-21T00:00:00.000Z', litres: 20 },
+      { date: '2026-12-29T00:00:00.000Z', litres: 30 },
+    ],
+    defAmountRecords: [{ date: '2026-12-29T00:00:00.000Z', amount: 500 }],
+  }]);
+
+  expect(rows.map((row) => row.dieselFromDocument)).toEqual([10, 50]);
+  expect(rows[1].defAmountFromDocument).toBe(500);
+});
+
+test('lists trips by their latest date month, including running trips', () => {
   const rows = buildDieselVerificationRows([
     {
       _id: 'closed-in-selected-month',
@@ -65,7 +89,7 @@ test('uses salary-month trips rather than grouping verification by loading month
       dieselEntries: [{ volumeLitres: 10 }],
     },
     {
-      _id: 'not-yet-salary-ready',
+      _id: 'running-trip',
       status: 'open',
       loadingDate: '2026-10-05T00:00:00.000Z',
       loadingLocation: 'Open trip',
@@ -79,7 +103,7 @@ test('uses salary-month trips rather than grouping verification by loading month
     },
   ], '2026-10', []);
 
-  expect(rows.map((row) => row.id)).toEqual(['closed-in-selected-month']);
+  expect(rows.map((row) => row.id)).toEqual(['closed-in-selected-month', 'running-trip']);
 });
 
 test('shows diesel entry totals before a trip settlement is available', () => {
@@ -156,6 +180,9 @@ test('matches uploaded diesel from the previous load turn through the day before
     loadingDate: '2026-09-10T18:45:00.000Z',
     turnDate: '2026-09-12T03:15:00.000Z',
     unloadingDate: '2026-09-12T03:15:00.000Z',
+  }, {
+    _id: 'next-trip',
+    loadingDate: '2026-10-01T00:00:00.000Z',
   }], '2026-09', [{
     dieselRecords: [
       { date: '2026-09-09T02:00:00.000Z', litres: 100 },
@@ -178,6 +205,9 @@ test('counts each statement date in only one trip row while summing same-day fil
     _id: 'second-trip',
     loadingDate: '2026-09-11T00:00:00.000Z',
     turnDate: '2026-09-12T00:00:00.000Z',
+  }, {
+    _id: 'next-trip',
+    loadingDate: '2026-10-01T00:00:00.000Z',
   }], '2026-09', [{
     dieselRecords: [
       { date: '2026-09-09T00:00:00.000Z', litres: 4 },
@@ -293,6 +323,9 @@ test('finds the previous trip by loading date even when trips were created out o
     createdAt: '2026-10-05T00:00:00.000Z',
     loadingDate: '2026-09-20T00:00:00.000Z',
     turnDate: '2026-09-28T00:00:00.000Z',
+  }, {
+    _id: 'next-trip',
+    loadingDate: '2026-11-01T00:00:00.000Z',
   }];
   const uploads = [{
     dieselRecords: [
@@ -317,6 +350,9 @@ test('uses the earliest uploaded document date through the day before the curren
     _id: 'first-trip',
     loadingDate: '2026-10-01T00:00:00.000Z',
     turnDate: '2026-10-10T00:00:00.000Z',
+  }, {
+    _id: 'next-trip',
+    loadingDate: '2026-11-01T00:00:00.000Z',
   }];
 
   expect(getDieselVerificationDateRange(trips, '2026-10', uploads)).toEqual({

@@ -1,9 +1,9 @@
 import {
-  buildTripVerificationIntervals,
+  buildTripFuelIntervals,
   dateKey,
+  latestMonthOfTrip,
   orderedTrips,
   previousLoadTurnDates,
-  salaryMonthOfTrip,
 } from './tripVerificationIntervals.js';
 
 function dateValue(value) {
@@ -26,7 +26,7 @@ export function getDieselVerificationDateRange(trips, month, uploads = [], vehic
   const dieselRecords = recordsForVehicle(uploads, vehicleNumber);
   const defRecords = recordsForVehicle(uploads, vehicleNumber, 'defRecords');
   const defAmountRecords = recordsForVehicle(uploads, vehicleNumber, 'defAmountRecords');
-  const intervals = buildTripVerificationIntervals(
+  const intervals = buildTripFuelIntervals(
     trips,
     month,
     [...dieselRecords, ...defRecords, ...defAmountRecords]
@@ -44,10 +44,10 @@ export function buildDieselVerificationRows(trips, month, uploads, vehicleNumber
   const dieselRecords = recordsForVehicle(uploads, vehicleNumber);
   const defAmountRecords = recordsForVehicle(uploads, vehicleNumber, 'defAmountRecords');
   const intervalsByTrip = new Map(
-    buildTripVerificationIntervals(trips, month, dieselRecords).map((interval) => [interval.trip._id, interval])
+    buildTripFuelIntervals(trips, month, dieselRecords).map((interval) => [interval.trip._id, interval])
   );
   const defAmountIntervalsByTrip = new Map(
-    buildTripVerificationIntervals(trips, month, defAmountRecords)
+    buildTripFuelIntervals(trips, month, defAmountRecords)
       .map((interval) => [interval.trip._id, interval])
   );
   const ordered = orderedTrips(trips);
@@ -56,7 +56,7 @@ export function buildDieselVerificationRows(trips, month, uploads, vehicleNumber
   const countedDefAmountStatementDates = new Set();
 
   return ordered
-    .filter((trip) => salaryMonthOfTrip(trip) === month)
+    .filter((trip) => latestMonthOfTrip(trip) === month)
     .map((trip) => {
       const interval = intervalsByTrip.get(trip._id);
       const matchingRecords = interval

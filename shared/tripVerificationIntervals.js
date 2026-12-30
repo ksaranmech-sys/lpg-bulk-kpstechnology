@@ -22,16 +22,21 @@ function tripClosedDate(trip) {
     || validDate(trip.loadingDate);
 }
 
-export function salaryMonthOfTrip(trip) {
-  const salaryDate = [
+// Also covers running trips, which have no salary month yet.
+export function latestMonthOfTrip(trip) {
+  const latestDate = [
     tripClosedDate(trip),
     validDate(trip.loadingDate),
     validDate(trip.unloadingDate),
     validDate(trip.unTurnDate),
     validDate(trip.turnDate),
   ].filter(Boolean).reduce((latest, date) => (!latest || date > latest ? date : latest), null);
+  return latestDate ? monthOf(latestDate) : '';
+}
+
+export function salaryMonthOfTrip(trip) {
   const isReady = ['pending_close', 'closed'].includes(trip.status) || Boolean(validDate(trip.turnDate));
-  return isReady && salaryDate ? monthOf(salaryDate) : '';
+  return isReady ? latestMonthOfTrip(trip) : '';
 }
 
 export function dateKey(value) {
@@ -55,6 +60,31 @@ export function previousLoadTurnDates(trips) {
     trip._id,
     index > 0 ? sortedTrips[index - 1].turnDate || null : null,
   ]));
+}
+
+// A trip owns fuel from its start until the day before the next trip starts.
+// The latest trip has no next trip, so it takes everything filled so far.
+export function buildTripFuelIntervals(trips, month, records) {
+  const sortedTrips = orderedTrips(trips);
+  const statementDates = records.map((record) => dateKey(record.date))
+    .filter((date) => date != null);
+
+  return sortedTrips
+    .map((trip, index) => {
+      if (latestMonthOfTrip(trip) !== month) return null;
+      const previousTurnDate = index === 0
+        ? (statementDates.length ? Math.min(...statementDates) : null)
+        : dateKey(sortedTrips[index - 1].turnDate) ?? dateKey(trip.loadingDate);
+      const nextTrip = sortedTrips[index + 1];
+      const nextStartDate = dateKey(trip.turnDate) ?? dateKey(nextTrip?.loadingDate);
+      const dayBeforeNextStart = nextStartDate == null ? null : nextStartDate - DAY_MS;
+      const includedDates = (nextTrip ? [dayBeforeNextStart] : [dayBeforeNextStart, ...statementDates])
+        .filter((date) => date != null);
+      const lastIncludedDate = includedDates.length ? Math.max(...includedDates) : null;
+      if (previousTurnDate == null || lastIncludedDate == null || lastIncludedDate < previousTurnDate) return null;
+      return { trip, previousTurnDate, lastIncludedDate };
+    })
+    .filter(Boolean);
 }
 
 export function buildTripVerificationIntervals(trips, month, records) {
