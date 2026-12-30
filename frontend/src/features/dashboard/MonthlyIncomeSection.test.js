@@ -137,16 +137,15 @@ test('shows the current month by default, split by vehicle corporation then rout
   // main split by vehicle corporation (BPC first alphabetically), sub split by route state
   const corporations = Array.from(container.querySelectorAll('[data-testid^="income-corporation-"]'));
   expect(corporations.map((el) => el.getAttribute('data-testid'))).toEqual(['income-corporation-BPC', 'income-corporation-IOC']);
-  expect(corporations.every((el) => el.tagName === 'DETAILS' && !el.open)).toBe(true);
+  expect(corporations.every((el) => el.tagName === 'DETAILS' && el.open)).toBe(true);
   const disclosures = Array.from(container.querySelectorAll('.monthly-income-section details'));
   expect(disclosures.length).toBeGreaterThan(corporations.length);
-  expect(disclosures.every((el) => !el.open)).toBe(true);
+  expect(disclosures.filter((el) => !corporations.includes(el)).every((el) => !el.open)).toBe(true);
   await expandDisclosure(report);
   expect(corporations[0].querySelector('h4').textContent).toContain('BPC');
   expect(corporations[0].querySelector('h4').textContent).toContain('up to the 5th of the next month');
   expect(corporations[1].querySelector('h4').textContent).toContain('calendar month');
   expect(corporations[1].querySelector('h4').textContent).toContain('billed per half month');
-  await click(corporations[0].querySelector('summary'));
   expect(corporations[0].open).toBe(true);
   const bpcPeriod = corporations[0].querySelector('[data-testid^="income-period-"]');
   expect(bpcPeriod.open).toBe(false);

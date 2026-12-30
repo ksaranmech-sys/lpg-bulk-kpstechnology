@@ -2205,16 +2205,7 @@ tbody tr:hover { background: #f7fbfa; }
 }
 
 .monthly-income-section details > summary::after {
-  content: '▼';
-  flex: 0 0 auto;
-  margin-left: auto;
-  color: #176f78;
-  font-size: 11px;
-  transition: transform 0.15s ease;
-}
-
-.monthly-income-section details[open] > summary::after {
-  transform: rotate(180deg);
+  display: none;
 }
 
 .monthly-income-section details > summary > h4,

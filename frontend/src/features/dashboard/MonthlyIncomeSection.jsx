@@ -481,7 +481,7 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
   const cutoff = group.cutoffDay > 0 ? `cut-off: up to the ${group.cutoffDay}th of the next month` : 'cut-off: calendar month';
   const billing = group.halfMonth ? 'billed per half month' : 'billed once a month';
   return (
-    <details className="income-corporation" style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`} data-print-empty={group.totals.trips === 0 ? 'true' : undefined}>
+    <details className="income-corporation" open style={{ marginTop: 20 }} data-testid={`income-corporation-${group.vehicleCorporation}`} data-print-empty={group.totals.trips === 0 ? 'true' : undefined}>
       <summary>
         <h4 style={{ margin: 0, fontSize: 15, paddingBottom: 4, borderBottom: '2px solid #1f4d2b' }}>
           {group.vehicleCorporation}
