@@ -45,7 +45,6 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
     .sort((a, b) => corporationOfVehicle(a.vehicle).localeCompare(corporationOfVehicle(b.vehicle))
       || vehicleNumberOf(a).localeCompare(vehicleNumberOf(b), undefined, { numeric: true })
       || String(a.displayName || a.name || '').localeCompare(String(b.displayName || b.name || '')));
-      || String(a.displayName || a.name || '').localeCompare(String(b.displayName || b.name || '')));
   const salaryDriverIds = salaryDrivers.map((driver) => driver.id || driver._id).join(',');
 
   useEffect(() => {
