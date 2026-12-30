@@ -148,15 +148,38 @@ test('parses withdrawal and debit values from statements, preferring them over o
   assert.deepEqual(await parseAdvanceRecords(bankStatement, 'xlsx', 'KA01AH6269'), [{
     date: new Date('2026-10-01T00:00:00.000Z'),
     amount: 4000,
-    vehicleNumber: 'KA01AH6269',
+    vehicleNumber: '6269',
+    lastFourOnly: true,
   }, {
     date: new Date('2026-10-02T00:00:00.000Z'),
     amount: 2000,
     vehicleNumber: '1234',
+    lastFourOnly: true,
     driverMobileNumber: '9876543210',
   }, {
     date: new Date('2026-10-04T00:00:00.000Z'),
     amount: 500,
+    vehicleNumber: '6269',
+    lastFourOnly: true,
+  }]);
+});
+
+test('keeps bank debits without the word advance and leaves unnamed debits unassigned', async () => {
+  const bankStatement = await workbookBuffer([
+    ['Date', 'Narration', 'Chq./Ref.No.', 'Value Dt', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance'],
+    ['14/12/2026', 'UPI-SENTHIL-KPS 6269 VALVE SER', '00001', '14/12/2026', 5000, '', 1000],
+    ['15/12/2026', 'UPI-PAYMENT FROM PHONE', '00002', '15/12/2026', 300, '', 700],
+    ['16/12/2026', 'IMPS-123-NAME-KA01AH6269', '00003', '16/12/2026', 1000, '', -300],
+  ]);
+
+  assert.deepEqual(await parseAdvanceRecords(bankStatement, 'xlsx', 'KA01AH6269'), [{
+    date: new Date('2026-12-14T00:00:00.000Z'),
+    amount: 5000,
+    vehicleNumber: '6269',
+    lastFourOnly: true,
+  }, {
+    date: new Date('2026-12-16T00:00:00.000Z'),
+    amount: 1000,
     vehicleNumber: 'KA01AH6269',
   }]);
 });

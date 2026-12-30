@@ -160,10 +160,12 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
     let vehicleColumn = 0;
     let driverMobileColumn = 0;
     let narrationColumn = 0;
+    let closingBalanceColumn = 0;
     let tollRouteColumn = 0;
     let tollPlazaColumn = 0;
     worksheet.getRow(rowNumber).eachCell({ includeEmpty: false }, (cell, columnNumber) => {
       const header = normalizeHeader(getCellValue(cell));
+      if (header === 'closingbalance') closingBalanceColumn = columnNumber;
       if (includeTollHeaders && [
         'tollroute',
         'tollroutename',
@@ -269,6 +271,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         vehicleColumn,
         driverMobileColumn,
         narrationColumn,
+        isBankStatement: Boolean(narrationColumn && debitColumn && closingBalanceColumn),
         tollRouteColumn,
         tollPlazaColumn,
       };
@@ -335,8 +338,8 @@ function parseWorksheetRecords(
       ? getCellValue(row.getCell(header.narrationColumn))
       : '';
     const rowText = narration == null ? '' : String(narration);
-    // Bank statements list every debit; only rows whose narration is an advance are kept.
-    if (header.narrationColumn && !/\badvance\b/i.test(rowText)) continue;
+    // Non-bank sheets only keep rows whose narration is an advance. Bank statements keep every debit.
+    if (header.narrationColumn && !header.isBankStatement && !/\badvance\b/i.test(rowText)) continue;
     const tollRouteName = header.tollRouteColumn
       ? String(getCellValue(row.getCell(header.tollRouteColumn)) ?? '').trim()
       : '';
@@ -355,6 +358,8 @@ function parseWorksheetRecords(
       : '') || findMobileNumber(rowText);
     if ((dateValue == null || dateValue === '') && (amountValue == null || amountValue === '')) continue;
     if (header.debitColumn && (amountValue == null || String(amountValue).trim() === '')) continue;
+    // Bank debits are kept only when their narration names a vehicle; unassigned debits are not counted.
+    if (header.isBankStatement && !rowVehicleNumber) continue;
 
     const date = includeTollHeaders
       ? parseTollDate(dateValue, dateCell.numFmt)
@@ -363,16 +368,22 @@ function parseWorksheetRecords(
     if (amountValue == null || String(amountValue).trim() === '') {
       throw new Error(`Row ${rowNumber} in "${worksheet.name}" needs a non-negative Amount value.`);
     }
+    const narrationVehicleNumber = header.isBankStatement ? getVehicleNumber(rowText) : '';
     records.push({
       date,
       amount: parseAmount(amountValue, `Row ${rowNumber} in "${worksheet.name}"`),
-      ...(rowVehicleNumber || !driverMobileNumber
+      ...(header.isBankStatement
         ? {
-          vehicleNumber: rowVehicleNumber || (preserveFullVehicleNumbers
-            ? getVehicleNumber(targetVehicleNumber) || targetVehicleNumber
-            : getLastFourVehicleDigits(targetVehicleNumber)),
+          vehicleNumber: narrationVehicleNumber || getLastFourVehicleDigits(rowVehicleNumber),
+          ...(narrationVehicleNumber ? {} : { lastFourOnly: true }),
         }
-        : {}),
+        : rowVehicleNumber || !driverMobileNumber
+          ? {
+            vehicleNumber: rowVehicleNumber || (preserveFullVehicleNumbers
+              ? getVehicleNumber(targetVehicleNumber) || targetVehicleNumber
+              : getLastFourVehicleDigits(targetVehicleNumber)),
+          }
+          : {}),
       ...(driverMobileNumber ? { driverMobileNumber } : {}),
       ...(tollRouteName ? { tollRouteName } : {}),
       ...(tollPlazaName ? { tollPlazaName } : {}),
