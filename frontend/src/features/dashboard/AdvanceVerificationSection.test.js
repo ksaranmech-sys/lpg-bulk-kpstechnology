@@ -211,7 +211,7 @@ test('restores a completed advance calculation after remounting', async () => {
       uploads: [{
         _id: 'advance-persisted-upload',
         originalName: 'advance.csv',
-        advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, amount: 875 }],
+        advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, vehicleNumber: 'KA01AB1234', amount: 875 }],
       }],
     },
   });

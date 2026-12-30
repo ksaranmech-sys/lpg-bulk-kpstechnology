@@ -18,21 +18,26 @@ function normalizeMobileNumber(value) {
   return digits.length >= 10 ? digits.slice(-10) : '';
 }
 
+// Total matches the last four digits of the vehicle number; Bank requires the complete number.
+// Rows with neither a vehicle nor a driver mobile are not assigned to any vehicle.
 function recordsForVehicle(uploads, vehicleNumber, driverMobileNumber) {
-  const targetVehicleSuffix = normalizeVehicleNumber(vehicleNumber).slice(-4);
+  const targetVehicleNumber = normalizeVehicleNumber(vehicleNumber);
+  const targetVehicleSuffix = targetVehicleNumber.slice(-4);
   const targetMobileNumber = normalizeMobileNumber(driverMobileNumber);
-  return uploads.flatMap((upload) => (upload.advanceRecords || [])
-    .filter((record) => {
-      const recordVehicleNumber = normalizeVehicleNumber(
-        record.vehicleNumber || (!record.driverMobileNumber ? upload.defaultVehicleNumber : '')
-      );
-      const recordMobileNumber = normalizeMobileNumber(record.driverMobileNumber);
-      const recordMatchesTarget = Boolean(targetVehicleSuffix)
-        && recordVehicleNumber.slice(-4) === targetVehicleSuffix;
-      return (!recordVehicleNumber && !recordMobileNumber)
-        || recordMatchesTarget
-        || (targetMobileNumber && recordMobileNumber === targetMobileNumber);
-    }));
+  const totalRecords = [];
+  const bankRecords = new Set();
+  uploads.forEach((upload) => (upload.advanceRecords || []).forEach((record) => {
+    const recordVehicleNumber = normalizeVehicleNumber(
+      record.vehicleNumber || (!record.driverMobileNumber ? upload.defaultVehicleNumber : '')
+    );
+    const recordMobileNumber = normalizeMobileNumber(record.driverMobileNumber);
+    const mobileMatches = Boolean(targetMobileNumber) && recordMobileNumber === targetMobileNumber;
+    const lastFourMatches = Boolean(targetVehicleSuffix) && recordVehicleNumber.slice(-4) === targetVehicleSuffix;
+    const completeNumberMatches = Boolean(targetVehicleNumber) && recordVehicleNumber === targetVehicleNumber;
+    if (lastFourMatches || mobileMatches) totalRecords.push(record);
+    if (completeNumberMatches || mobileMatches) bankRecords.add(record);
+  }));
+  return { totalRecords, bankRecords };
 }
 
 export function getAdvanceVerificationDateRange(
@@ -42,8 +47,8 @@ export function getAdvanceVerificationDateRange(
   vehicleNumber = '',
   driverMobileNumber = ''
 ) {
-  const records = recordsForVehicle(uploads, vehicleNumber, driverMobileNumber);
-  const intervals = buildTripVerificationIntervals(trips, month, records);
+  const { totalRecords } = recordsForVehicle(uploads, vehicleNumber, driverMobileNumber);
+  const intervals = buildTripVerificationIntervals(trips, month, totalRecords);
   if (!intervals.length) return null;
   const fromDate = Math.min(...intervals.map((interval) => interval.previousTurnDate));
   const toDate = Math.max(...intervals.map((interval) => interval.lastIncludedDate));
@@ -60,7 +65,7 @@ export function buildAdvanceVerificationRows(
   vehicleNumber = '',
   driverMobileNumber = ''
 ) {
-  const records = recordsForVehicle(uploads, vehicleNumber, driverMobileNumber);
+  const { totalRecords: records, bankRecords } = recordsForVehicle(uploads, vehicleNumber, driverMobileNumber);
   const intervalsByTrip = new Map(
     buildTripVerificationIntervals(trips, month, records).map((interval) => [interval.trip._id, interval])
   );
@@ -98,8 +103,9 @@ export function buildAdvanceVerificationRows(
             || recordDate < interval.previousTurnDate
             || recordDate > interval.lastIncludedDate
             || countedStatementRecords.has(record)
-            // Bank column needs the full registration; label-only 4-digit rows only feed the Total.
+            // Bank column needs the complete registration; label-only 4-digit rows only feed the Total.
             || record.lastFourOnly
+            || !bankRecords.has(record)
           ) return false;
           return true;
         })

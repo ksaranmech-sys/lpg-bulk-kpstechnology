@@ -20,6 +20,7 @@ test('compares trip advances from the previous load turn through the day before 
     driverAdvances: [{ amount: 2000 }],
   }];
   const uploads = [{
+    defaultVehicleNumber: 'KA01AB1234',
     advanceRecords: [
       { date: '2026-08-31T00:00:00.000Z', amount: 80 },
       { date: '2026-09-09T00:00:00.000Z', amount: 400 },
@@ -29,7 +30,7 @@ test('compares trip advances from the previous load turn through the day before 
     ],
   }];
 
-  expect(buildAdvanceVerificationRows(trips, '2026-09', uploads)).toEqual([
+  expect(buildAdvanceVerificationRows(trips, '2026-09', uploads, 'KA01AB1234')).toEqual([
     {
       id: 'trip-1',
       previousLoadTurnDate: null,
@@ -51,7 +52,7 @@ test('compares trip advances from the previous load turn through the day before 
       advanceVehicleTotal: 1900,
     },
   ]);
-  expect(getAdvanceVerificationDateRange(trips, '2026-09', uploads)).toEqual({
+  expect(getAdvanceVerificationDateRange(trips, '2026-09', uploads, 'KA01AB1234')).toEqual({
     fromDate: '2026-08-31',
     toDate: '2026-09-18',
   });
@@ -139,9 +140,30 @@ test('filters statement rows by vehicle and leaves unmatched trips visible', () 
 
   expect(buildAdvanceVerificationRows(trips, '2026-10', uploads, 'KA01AH6269')[0]).toMatchObject({
     advancesAdded: null,
-    advanceFromDocument: 100,
+    advanceFromDocument: 0,
+    advanceVehicleTotal: 100,
   });
   expect(buildAdvanceVerificationRows(trips, '2026-10', uploads, 'KA02AB1234')[0].advanceFromDocument).toBe(200);
+});
+
+test('bank column needs the complete vehicle number while the total uses the last four digits', () => {
+  const trips = [{
+    _id: 'trip-1',
+    loadingDate: '2026-10-01T00:00:00.000Z',
+    turnDate: '2026-10-10T00:00:00.000Z',
+  }];
+  const uploads = [{
+    advanceRecords: [
+      { date: '2026-10-02T00:00:00.000Z', amount: 100, vehicleNumber: 'KA01AH6269' },
+      { date: '2026-10-03T00:00:00.000Z', amount: 300, vehicleNumber: 'KA02XY6269' },
+      { date: '2026-10-04T00:00:00.000Z', amount: 500 },
+    ],
+  }];
+
+  expect(buildAdvanceVerificationRows(trips, '2026-10', uploads, 'KA01AH6269')[0]).toMatchObject({
+    advanceFromDocument: 100,
+    advanceVehicleTotal: 400,
+  });
 });
 
 test('matches statement rows by driver mobile without assigning them to the upload vehicle', () => {
