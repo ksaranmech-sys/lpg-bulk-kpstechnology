@@ -97,7 +97,7 @@ test('saves uploaded toll statements and parsed records for later calculation', 
   assert.equal(savedUpload.vehicle, vehicleId);
   assert.equal(savedUpload.month, '2026-11');
   assert.deepEqual(savedUpload.fileData, buffer);
-  assert.equal(savedUpload.tollRecordsParserVersion, 9);
+  assert.equal(savedUpload.tollRecordsParserVersion, 10);
   assert.deepEqual(savedUpload.tollRecords, [
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 120.5, vehicleNumber: 'KA01AB1234' },
     { date: new Date('2026-11-10T00:00:00.000Z'), amount: 25.25, vehicleNumber: 'KA01AB1234' },
@@ -350,7 +350,7 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   }, res);
 
   assert.equal(res.statusCode, 200);
-  assert.equal(legacyUpload.tollRecordsParserVersion, 9);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 10);
   assert.equal(legacyUpload.tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
   assert.equal(legacyUpload.tollRecords[0].amount, 375);
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
@@ -608,6 +608,21 @@ test('skips CREDIT refund rows in Excel toll statements', async () => {
     date: new Date('2026-11-30T18:46:34.000Z'),
     amount: 395,
     vehicleNumber: 'TN28BJ6378',
+  }]);
+});
+
+test('reads the toll plaza from the otherPartyName column in Excel toll statements', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Sheet1');
+  sheet.addRow(['tollReaderDate', 'truckNo', 'type', 'otherPartyName', 'amount']);
+  sheet.addRow(['2026-12-01T00:16:34.000Z', 'TN28BJ6378', 'DEBIT', 'ATHUR TOLL PLAZA', 395]);
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  assert.deepEqual(await parseTollChargeRecords(buffer, 'xlsx'), [{
+    date: new Date('2026-12-01T00:16:34.000Z'),
+    amount: 395,
+    vehicleNumber: 'TN28BJ6378',
+    tollPlazaName: 'ATHUR TOLL PLAZA',
   }]);
 });
 

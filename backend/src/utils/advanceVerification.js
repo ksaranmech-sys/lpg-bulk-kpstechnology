@@ -179,6 +179,7 @@ function findHeader(worksheet, { includeTollHeaders = false } = {}) {
         'plaza',
         'plazaname',
         'tollname',
+        'otherpartyname',
         'readername',
         'sitename',
         'locationname',
