@@ -386,16 +386,23 @@ async function parsePdfFuelRecords(buffer, targetVehicleNumber) {
     let litresText;
     let targetRecords;
     let label;
+    let defAmountRead = false;
     if ((isDef || (hasDefAmountHeader && !hasProductHeader)) && (hasAmountHeader || hasDefAmountHeader)) {
       const amountText = pdfColumnNumber(transactionLines, amountColumn);
       if (amountText != null) {
         const amountRecord = fuelAmountRecord(date, amountText, vehicleNumber, index + 1);
-        if (amountRecord) defAmountRecords.push(amountRecord);
+        if (amountRecord) {
+          defAmountRecords.push(amountRecord);
+          defAmountRead = true;
+        }
       }
     }
     if (isDef) {
       if (hasDefHeader || (hasProductHeader && hasQuantityHeader)) {
-        litresText = transactionText.match(defPattern)?.[1];
+        // When the row carries a rupee amount, the first number after DEF is that amount, not litres.
+        litresText = defAmountRead
+          ? (quantityColumn ? pdfColumnNumber(transactionLines, quantityColumn) : null)
+          : transactionText.match(defPattern)?.[1];
         targetRecords = defRecords;
         label = 'DEF';
       }

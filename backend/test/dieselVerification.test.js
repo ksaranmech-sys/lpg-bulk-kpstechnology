@@ -256,6 +256,19 @@ test('parses DEF amounts from selectable-text PDF transactions', async () => {
   ]);
 });
 
+test('does not treat a DEF rupee amount as litres when the quantity is blank', async () => {
+  const buffer = await pdfTableBuffer([
+    ['Transaction Date', 'Product', 'Quantity (L)', 'Amount (Rs.)', 'Vehicle No'],
+    ['21/12/2026', 'DEF', '-', '2,000.60', 'KA01AH6269'],
+  ]);
+
+  const records = await parseFuelRecords(buffer, 'pdf');
+  assert.deepEqual(records.defRecords, []);
+  assert.deepEqual(records.defAmountRecords, [
+    { date: new Date('2026-12-21T00:00:00.000Z'), amount: 2000.6, vehicleNumber: 'KA01AH6269' },
+  ]);
+});
+
 test('parses vendor CSV transaction date and diesel quantity headers while ignoring time', async () => {
   const csv = 'Transaction Date,Diesel Quantity (L)\r\n10-Nov-2026 14:30,18.75\r\n';
   const records = await parseDieselRecords(Buffer.from(csv), 'csv');
