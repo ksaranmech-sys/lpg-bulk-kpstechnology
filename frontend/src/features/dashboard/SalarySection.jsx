@@ -199,8 +199,11 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                       <strong>Driver Name:</strong>{' '}
                       <Link to={`/drivers/${user.customer}/${driverId}`}>{driver.displayName || driver.name || 'Unnamed driver'}</Link>
                     </div>
-                    <div><strong>Vehicle Number:</strong> {vehicleNumber}</div>
-                    <div><strong>Corporation:</strong> {corporation}</div>
+                    <div>
+                      <strong>Vehicle Number:</strong> {vehicleNumber}
+                      <br />
+                      <strong>Corporation:</strong> {corporation}
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span><strong>Driver Mobile Number:</strong> {driver.mobileNumber || 'No phone'}</span>
                       <button
@@ -258,8 +261,11 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                         <strong>Temporary Driver:</strong>{' '}
                         <Link to={`/drivers/${user.customer}/${driverId}`}>{salary.temporaryDriver.name || 'Temporary driver'}</Link>
                       </div>
-                      <div><strong>Vehicle Number:</strong> {vehicleNumber}</div>
-                      <div><strong>Corporation:</strong> {corporation}</div>
+                      <div>
+                        <strong>Vehicle Number:</strong> {vehicleNumber}
+                        <br />
+                        <strong>Corporation:</strong> {corporation}
+                      </div>
                       <div>
                         <strong>Covering:</strong>{' '}
                         {new Date(salary.temporaryDriver.joiningDate).toLocaleDateString('en-IN')} - {salary.temporaryDriver.returningDate ? new Date(salary.temporaryDriver.returningDate).toLocaleDateString('en-IN') : 'Ongoing'}
