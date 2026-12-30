@@ -33,6 +33,8 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   });
   const corporationOfVehicle = (vehicleId) => salaryVehicles
     .find((vehicle) => String(vehicle._id) === String(vehicleId || ''))?.corporation || 'Unassigned';
+  const vehicleNumberOf = (driver) => salaryVehicles
+    .find((vehicle) => String(vehicle._id) === String(driver.vehicle || ''))?.vehicleNumber || '';
   const corporations = [...new Set(salaryVehicles.map((vehicle) => vehicle.corporation || 'Unassigned'))].sort();
   const vehiclesInCorporation = selectedCorporation
     ? salaryVehicles.filter((vehicle) => (vehicle.corporation || 'Unassigned') === selectedCorporation)
@@ -40,7 +42,10 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   const visibleSalaryDrivers = salaryDrivers
     .filter((driver) => !selectedCorporation || corporationOfVehicle(driver.vehicle) === selectedCorporation)
     .filter((driver) => !selectedVehicleId || String(driver.vehicle || '') === selectedVehicleId)
-    .sort((a, b) => corporationOfVehicle(a.vehicle).localeCompare(corporationOfVehicle(b.vehicle)));
+    .sort((a, b) => corporationOfVehicle(a.vehicle).localeCompare(corporationOfVehicle(b.vehicle))
+      || vehicleNumberOf(a).localeCompare(vehicleNumberOf(b), undefined, { numeric: true })
+      || String(a.displayName || a.name || '').localeCompare(String(b.displayName || b.name || '')));
+      || String(a.displayName || a.name || '').localeCompare(String(b.displayName || b.name || '')));
   const salaryDriverIds = salaryDrivers.map((driver) => driver.id || driver._id).join(',');
 
   useEffect(() => {
