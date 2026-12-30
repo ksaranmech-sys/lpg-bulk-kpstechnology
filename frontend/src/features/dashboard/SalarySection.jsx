@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
@@ -10,6 +10,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
   const [driverSalariesLoading, setDriverSalariesLoading] = useState(false);
   const [salaryMonth, setSalaryMonth] = useState(currentMonth);
   const [showArchivedSalary, setShowArchivedSalary] = useState(false);
+  const [selectedCorporation, setSelectedCorporation] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [allPdfsDownloading, setAllPdfsDownloading] = useState(false);
   const salaryVehicles = customerData?.vehicles || [];
@@ -28,9 +29,16 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
 
     return (!joiningDate || joiningDate <= monthEnd) && (!resigningDate || resigningDate >= monthStart);
   });
-  const visibleSalaryDrivers = selectedVehicleId
-    ? salaryDrivers.filter((driver) => String(driver.vehicle || '') === selectedVehicleId)
-    : salaryDrivers;
+  const corporationOfVehicle = (vehicleId) => salaryVehicles
+    .find((vehicle) => String(vehicle._id) === String(vehicleId || ''))?.corporation || 'Unassigned';
+  const corporations = [...new Set(salaryVehicles.map((vehicle) => vehicle.corporation || 'Unassigned'))].sort();
+  const vehiclesInCorporation = selectedCorporation
+    ? salaryVehicles.filter((vehicle) => (vehicle.corporation || 'Unassigned') === selectedCorporation)
+    : salaryVehicles;
+  const visibleSalaryDrivers = salaryDrivers
+    .filter((driver) => !selectedCorporation || corporationOfVehicle(driver.vehicle) === selectedCorporation)
+    .filter((driver) => !selectedVehicleId || String(driver.vehicle || '') === selectedVehicleId)
+    .sort((a, b) => corporationOfVehicle(a.vehicle).localeCompare(corporationOfVehicle(b.vehicle)));
   const salaryDriverIds = salaryDrivers.map((driver) => driver.id || driver._id).join(',');
 
   useEffect(() => {
@@ -105,11 +113,29 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
       </p>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         {salaryVehicles.length > 0 && (
+          <div className="field" style={{ maxWidth: 260, flex: '1 1 200px' }}>
+            <label htmlFor="salary-corporation-filter">Select Corporation</label>
+            <select
+              id="salary-corporation-filter"
+              value={selectedCorporation}
+              onChange={(event) => {
+                setSelectedCorporation(event.target.value);
+                setSelectedVehicleId('');
+              }}
+            >
+              <option value="">All corporations</option>
+              {corporations.map((corporation) => (
+                <option key={corporation} value={corporation}>{corporation}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {salaryVehicles.length > 0 && (
           <div className="field" style={{ maxWidth: 420, flex: '1 1 260px' }}>
             <label htmlFor="salary-vehicle-filter">Select Vehicle</label>
             <SearchableVehicleSelect
               id="salary-vehicle-filter"
-              vehicles={salaryVehicles}
+              vehicles={vehiclesInCorporation}
               value={selectedVehicleId}
               onChange={setSelectedVehicleId}
               allOptionLabel="All vehicles"
@@ -135,8 +161,11 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
         <p>No drivers active during this month for the selected vehicle.</p>
       ) : (
         <div style={{ display: 'grid', gap: 20 }}>
-          {visibleSalaryDrivers.map((driver) => {
+          {visibleSalaryDrivers.map((driver, index) => {
             const driverId = driver.id || driver._id;
+            const corporation = corporationOfVehicle(driver.vehicle);
+            const showCorporationHeading = index === 0
+              || corporationOfVehicle(visibleSalaryDrivers[index - 1].vehicle) !== corporation;
             const salary = driverSalaries[driverId];
             const leavesTaken = leaves.reduce((totalDays, leave) => {
               if (String(leave.driver?._id || leave.driver?.id || leave.driver) !== String(driverId)) return totalDays;
@@ -153,7 +182,13 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
             }, 0);
             const vehicleNumber = customerData?.vehicles?.find((vehicle) => String(vehicle._id) === String(driver.vehicle))?.vehicleNumber || 'Unassigned';
             return (
-              <div key={driverId} style={{ overflowX: 'auto' }}>
+              <Fragment key={driverId}>
+                {showCorporationHeading && (
+                  <h4 style={{ margin: '4px 0 -8px', color: '#0f5d6b', fontSize: 15 }}>
+                    Corporation: {corporation} ({visibleSalaryDrivers.filter((item) => corporationOfVehicle(item.vehicle) === corporation).length} driver(s))
+                  </h4>
+                )}
+              <div style={{ overflowX: 'auto' }}>
                 <div className="salary-summary-block">
                   <div className="salary-summary-identity">
                     <div><strong>Customer Name:</strong> {customerData?.customer?.companyName || '-'}</div>
@@ -162,6 +197,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                       <Link to={`/drivers/${user.customer}/${driverId}`}>{driver.displayName || driver.name || 'Unnamed driver'}</Link>
                     </div>
                     <div><strong>Vehicle Number:</strong> {vehicleNumber}</div>
+                    <div><strong>Corporation:</strong> {corporation}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span><strong>Driver Mobile Number:</strong> {driver.mobileNumber || 'No phone'}</span>
                       <button
@@ -220,6 +256,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                         <Link to={`/drivers/${user.customer}/${driverId}`}>{salary.temporaryDriver.name || 'Temporary driver'}</Link>
                       </div>
                       <div><strong>Vehicle Number:</strong> {vehicleNumber}</div>
+                      <div><strong>Corporation:</strong> {corporation}</div>
                       <div>
                         <strong>Covering:</strong>{' '}
                         {new Date(salary.temporaryDriver.joiningDate).toLocaleDateString('en-IN')} - {salary.temporaryDriver.returningDate ? new Date(salary.temporaryDriver.returningDate).toLocaleDateString('en-IN') : 'Ongoing'}
@@ -252,6 +289,7 @@ export default function SalarySection({ user, customerData, allDriverUsers = [],
                   </div>
                 )}
               </div>
+              </Fragment>
             );
           })}
         </div>
