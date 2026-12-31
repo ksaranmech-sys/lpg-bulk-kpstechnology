@@ -116,6 +116,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
   const [uploads, setUploads] = useState([]);
   const [tollRoutes, setTollRoutes] = useState([]);
   const [documentRecords, setDocumentRecords] = useState(null);
+  const [unparsedTollRows, setUnparsedTollRows] = useState([]);
   const [trips, setTrips] = useState([]);
   const [uploadsLoading, setUploadsLoading] = useState(false);
   const [tripsLoading, setTripsLoading] = useState(false);
@@ -284,6 +285,7 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
     setCalculationError('');
     setMessage('');
     setDocumentRecords(null);
+    setUnparsedTollRows([]);
     setTripsLoading(true);
     setCalculating(true);
     const [year, monthNumber] = month.split('-').map(Number);
@@ -299,9 +301,13 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
       if (!Array.isArray(previousMonthUploads)) {
         throw new Error('The previous month toll statements could not be loaded.');
       }
+      const calculationUploads = [...previousMonthUploads, ...uploads];
       setTrips(tripsResponse.data.trips || []);
       setTollRoutes(routesResponse?.data?.routes || []);
-      setDocumentRecords(tollRecordsFromUploads([...previousMonthUploads, ...uploads]));
+      setDocumentRecords(tollRecordsFromUploads(calculationUploads));
+      setUnparsedTollRows(calculationUploads.flatMap((upload) => (
+        (upload.unparsedRows || []).map((row) => ({ ...row, fileName: upload.originalName }))
+      )));
     } catch (requestError) {
       if (requestId === tripsRequestIdRef.current) {
         setCalculationError(errorMessage(
@@ -500,6 +506,18 @@ export default function TollChargeCalculationSection({ vehicles, selectedVehicle
           </div>
       </div>
       <div className="toll-calculation-results" role="status" aria-live="polite">
+          {documentRecords && unparsedTollRows.length > 0 && (
+            <div className="toll-unparsed-notice" style={{ color: '#8a5a00', marginBottom: 12 }}>
+              <strong>{unparsedTollRows.length} toll row(s) could not be dated and are not in this comparison:</strong>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+                {unparsedTollRows.map((row) => (
+                  <li key={`${row.fileName}-${row.lineNumber}`}>
+                    {row.fileName}, PDF row {row.lineNumber}: {row.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {calculationError ? (
             <p className="error-text" role="alert">{calculationError}</p>
           ) : calculating ? (

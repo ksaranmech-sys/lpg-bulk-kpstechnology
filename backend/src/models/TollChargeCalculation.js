@@ -11,6 +11,15 @@ const tollRecordSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const tollUnparsedRowSchema = new mongoose.Schema(
+  {
+    lineNumber: { type: Number, required: true },
+    text: { type: String, default: '' },
+    reason: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const tollChargeCalculationSchema = new mongoose.Schema(
   {
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
@@ -29,6 +38,7 @@ const tollChargeCalculationSchema = new mongoose.Schema(
     },
     fileData: { type: Buffer, required: true, select: false },
     tollRecords: { type: [tollRecordSchema], default: [] },
+    unparsedRows: { type: [tollUnparsedRowSchema], default: [] },
     tollRecordsParserVersion: { type: Number, default: 0 },
     fileHash: { type: String, default: null, index: true },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

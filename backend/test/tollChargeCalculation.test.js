@@ -356,6 +356,79 @@ test('reparses saved Toll Reader statements after the parser version changes', a
   assert.equal(res.body.uploads[0].tollRecords[0].date.toISOString(), '2026-11-12T19:30:07.000Z');
 });
 
+test('keeps stored records when a legacy toll statement cannot be reparsed', async (t) => {
+  const originals = { find: TollChargeCalculation.find, findById: Vehicle.findById };
+  const vehicleId = '507f1f77bcf86cd799439011';
+  const customerId = '507f1f77bcf86cd799439012';
+  const fileData = await pdfBuffer(['Unrelated statement with no toll rows']);
+  const legacyUpload = {
+    _id: 'unparseable-upload',
+    customer: customerId,
+    vehicle: { vehicleNumber: 'TN88L9439' },
+    month: '2026-11',
+    originalName: 'old-tolls.pdf',
+    fileData,
+    tollRecords: [{ date: new Date('2026-11-13T00:00:00.000Z'), amount: 375 }],
+    tollRecordsParserVersion: 3,
+    async save() {},
+    toObject() {
+      return {
+        _id: this._id,
+        customer: this.customer,
+        vehicle: this.vehicle,
+        month: this.month,
+        originalName: this.originalName,
+        fileData: this.fileData,
+        tollRecords: this.tollRecords,
+        tollRecordsParserVersion: this.tollRecordsParserVersion,
+      };
+    },
+  };
+  TollChargeCalculation.find = (filter) => {
+    if (filter.$or) return { select: async () => [legacyUpload] };
+    return {
+      populate() { return this; },
+      sort: async () => [legacyUpload],
+    };
+  };
+  Vehicle.findById = () => ({
+    select: async () => ({ _id: vehicleId, customer: customerId, vehicleNumber: 'TN88L9439' }),
+  });
+  t.after(() => {
+    TollChargeCalculation.find = originals.find;
+    Vehicle.findById = originals.findById;
+  });
+
+  const res = response();
+  await listTollChargeUploads({
+    query: { vehicleId, month: '2026-11' },
+    user: { role: 'super_admin' },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(legacyUpload.tollRecordsParserVersion, 3);
+  assert.equal(res.body.uploads[0].tollRecords[0].amount, 375);
+});
+
+test('skips Toll Reader PDF rows without a time and reports them', async () => {
+  const fileData = await pdfBuffer([
+    'Wallet Account Statement',
+    'Toll Reader Time TXN Time Vehicle No Type Amount Opening Balance Closing Balance',
+    '13-11-2026 13-11-2026',
+    'TN88L9439 DEBIT NATHAKKARAI PLAZA 058002 Lane5 179453162216648 375 6783 6408',
+    '01:00:07 01:10:09',
+    'TN88L9439 DEBIT NATHAKKARAI PLAZA 058002 Lane5 179453162216649 375 6408 6033',
+  ]);
+  const unparsedRows = [];
+  const records = await parseTollChargeRecords(fileData, 'pdf', unparsedRows);
+
+  assert.equal(records.length, 1);
+  assert.equal(records[0].amount, 375);
+  assert.equal(unparsedRows.length, 1);
+  assert.equal(unparsedRows[0].reason, 'Missing Toll Reader Time');
+  assert.match(unparsedRows[0].text, /179453162216649/);
+});
+
 test('downloads a saved toll statement with safe attachment headers', async (t) => {
   const originalFindById = TollChargeCalculation.findById;
   const fileData = Buffer.from('saved toll statement');

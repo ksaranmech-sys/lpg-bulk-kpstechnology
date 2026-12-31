@@ -398,7 +398,7 @@ function parseWorksheetRecords(
   return { foundHeaders: true, records };
 }
 
-function parseTollReaderPdfRecords(lines) {
+function parseTollReaderPdfRecords(lines, unparsedRows = []) {
   const datePattern = /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ]\d{2,4})\b(?:[ T]\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)?/gi;
   const timePattern = /(?<!\d)\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?!\d)/gi;
   const numberPattern = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
@@ -459,7 +459,10 @@ function parseTollReaderPdfRecords(lines) {
     if (/\bDEBIT\b/i.test(line) && getVehicleNumber(line)) {
       if (pendingDebit) finishPendingDebit();
       if (!tollReaderDate) {
-        throw new Error(`Toll Reader PDF row ${index + 1} needs a Toll Reader Time.`);
+        // Without a Toll Reader time the row cannot be dated, so it is kept aside for the user instead of failing the statement.
+        if (pendingDebit) finishPendingDebit();
+        unparsedRows.push({ lineNumber: index + 1, text: line.trim(), reason: 'Missing Toll Reader Time' });
+        return;
       }
       pendingDebit = {
         date: tollReaderDate,
@@ -644,7 +647,7 @@ function parseBankStatementPdfRecords(text, lines) {
 async function parsePdfRecords(
   buffer,
   targetVehicleNumber,
-  { preserveFullVehicleNumbers = false, recordLabel = 'advance', includeTollHeaders = false } = {}
+  { preserveFullVehicleNumbers = false, recordLabel = 'advance', includeTollHeaders = false, unparsedRows = [] } = {}
 ) {
   const parser = new PDFParse({ data: buffer });
   let text;
@@ -698,7 +701,7 @@ async function parsePdfRecords(
     && normalizedHeaders.includes('openingbalance')
     && normalizedHeaders.includes('closingbalance')
   ) {
-    return parseTollReaderPdfRecords(lines);
+    return parseTollReaderPdfRecords(lines, unparsedRows);
   }
   if (
     !includeTollHeaders
@@ -811,9 +814,9 @@ async function parseStatementRecords(
   buffer,
   format = 'xlsx',
   targetVehicleNumber = '',
-  { preserveFullVehicleNumbers = false, recordLabel = 'statement', includeTollHeaders = false } = {}
+  { preserveFullVehicleNumbers = false, recordLabel = 'statement', includeTollHeaders = false, unparsedRows = [] } = {}
 ) {
-  const options = { preserveFullVehicleNumbers, recordLabel, includeTollHeaders };
+  const options = { preserveFullVehicleNumbers, recordLabel, includeTollHeaders, unparsedRows };
   const dateColumnName = includeTollHeaders
     ? 'a Date, Toll Reader Time, or Txn Time column'
     : 'a Date column';
@@ -862,11 +865,13 @@ function parseAdvanceRecords(buffer, format = 'xlsx', targetVehicleNumber = '') 
   });
 }
 
-function parseTollChargeRecords(buffer, format = 'xlsx') {
+// unparsedRows (optional) collects PDF rows that could not be dated and were skipped.
+function parseTollChargeRecords(buffer, format = 'xlsx', unparsedRows = []) {
   return parseStatementRecords(buffer, format, '', {
     preserveFullVehicleNumbers: true,
     recordLabel: 'toll',
     includeTollHeaders: true,
+    unparsedRows,
   });
 }
 

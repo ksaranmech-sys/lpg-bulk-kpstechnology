@@ -75,18 +75,30 @@ async function reparseLegacyTollUploads({ customer, month }) {
   }).select('+fileData');
 
   for (const upload of legacyUploads) {
-    const fileFormat = getFileFormat({
-      originalname: upload.originalName,
-      buffer: upload.fileData,
-    });
-    if (!fileFormat) {
-      throw new Error(`Saved toll statement "${upload.originalName}" cannot be reparsed.`);
-    }
+    // A stale statement the current parser rejects keeps its stored records and stays on its
+    // old version, so one bad file cannot fail the listing (and the calculation that loads it).
+    try {
+      const fileFormat = getFileFormat({
+        originalname: upload.originalName,
+        buffer: upload.fileData,
+      });
+      if (!fileFormat) {
+        throw new Error(`Saved toll statement "${upload.originalName}" cannot be reparsed.`);
+      }
 
-    const records = await parseTollChargeRecords(upload.fileData, fileFormat.format);
-    upload.tollRecords = storedTollRecords(records);
-    upload.tollRecordsParserVersion = TOLL_RECORDS_PARSER_VERSION;
-    await upload.save();
+      const unparsedRows = [];
+      const records = await parseTollChargeRecords(upload.fileData, fileFormat.format, unparsedRows);
+      upload.tollRecords = storedTollRecords(records);
+      upload.unparsedRows = unparsedRows;
+      upload.tollRecordsParserVersion = TOLL_RECORDS_PARSER_VERSION;
+      await upload.save();
+    } catch (reparseError) {
+      console.warn('[toll-charges] Could not reparse saved toll statement:', {
+        uploadId: String(upload._id),
+        originalName: upload.originalName,
+        message: reparseError.message,
+      });
+    }
   }
 }
 
@@ -164,9 +176,10 @@ async function createTollChargeUpload(req, res) {
     return res.status(409).json({ error: 'This exact toll statement file has already been uploaded for this customer.' });
   }
 
+  const unparsedRows = [];
   let records;
   try {
-    records = await parseTollChargeRecords(req.file.buffer, fileFormat.format);
+    records = await parseTollChargeRecords(req.file.buffer, fileFormat.format, unparsedRows);
   } catch (parseError) {
     return res.status(400).json({ error: parseError.message || 'The toll statement could not be read' });
   }
@@ -179,6 +192,7 @@ async function createTollChargeUpload(req, res) {
     contentType: fileFormat.contentType,
     fileData: req.file.buffer,
     tollRecords: storedTollRecords(records),
+    unparsedRows,
     tollRecordsParserVersion: TOLL_RECORDS_PARSER_VERSION,
     fileHash,
     uploadedBy: req.user.id,
