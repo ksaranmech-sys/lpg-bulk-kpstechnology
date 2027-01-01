@@ -97,7 +97,7 @@ async function setInputValue(input, value) {
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  jest.useFakeTimers().setSystemTime(new Date('2026-10-04T10:00:00'));
+  jest.useFakeTimers().setSystemTime(new Date('2026-10-15T10:00:00'));
   jest.clearAllMocks();
 });
 
@@ -460,6 +460,17 @@ test('per-table Edit and Print affect only that table', async () => {
   expect(document.querySelector('[data-landscape-print]')).toBeNull();
 
   window.print = originalPrint;
+  await unmount();
+});
+
+test('defaults to the previous month on or before the 10th', async () => {
+  jest.setSystemTime(new Date('2026-10-04T10:00:00'));
+  api.getCustomerMonthlyIncome.mockImplementation((_, month) => Promise.resolve(response(month, [])));
+
+  const { container, unmount } = await mount(<MemoryRouter><MonthlyIncomeSection customerId="c1" /></MemoryRouter>);
+
+  expect(api.getCustomerMonthlyIncome).toHaveBeenCalledWith('c1', '2026-09');
+  expect(container.querySelector('h3').textContent).toContain('Monthly Income (September 2026)');
   await unmount();
 });
 

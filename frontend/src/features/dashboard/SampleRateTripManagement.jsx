@@ -4,6 +4,7 @@ import DashboardDisclosure from './DashboardDisclosure';
 import RateManagement from './RateManagement';
 import RateKmTable from './RateKmTable';
 import { getRecentMonths, monthLabel, requestError } from './verificationFormat';
+import { defaultReportMonth } from '@kps/shared';
 
 // Sample types listed under the Sample title, each showing its latest uploaded file.
 const SAMPLE_ROW_TYPES = ['Trip Create Sample', 'Rate Management sample', 'KM Table sample'];
@@ -36,7 +37,7 @@ export default function SampleRateTripManagement({ customers = [], user, onRateA
   const [tripUploadError, setTripUploadError] = useState('');
   const [statementUploadVersion, setStatementUploadVersion] = useState(0);
   const selectableMonths = useMemo(() => getRecentMonths(new Date(), 4), []);
-  const [month, setMonth] = useState(selectableMonths[0]);
+  const [month, setMonth] = useState(() => defaultReportMonth());
   const [showTripArchive, setShowTripArchive] = useState(false);
   const [tripArchiveGroups, setTripArchiveGroups] = useState([]);
   const [tripArchiveLoading, setTripArchiveLoading] = useState(false);

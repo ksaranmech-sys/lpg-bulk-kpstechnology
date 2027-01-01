@@ -201,6 +201,57 @@ test('includes the previous month statement for a trip that started last month',
   }
 });
 
+test('calculates from previous and next month statements when this month has none', async () => {
+  localStorage.clear();
+  window.IS_REACT_ACT_ENVIRONMENT = true;
+  const date = new Date();
+  const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const nextDate = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  const next = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+  api.listAdvanceVerifications.mockImplementation(({ month: requestedMonth }) => Promise.resolve({
+    data: {
+      uploads: requestedMonth === next ? [{
+        _id: 'advance-next-upload',
+        originalName: 'advance-next.csv',
+        advanceRecords: [{ date: `${month}-02T00:00:00.000Z`, vehicleNumber: 'KA01AB1234', amount: 700 }],
+      }] : [],
+    },
+  }));
+  api.listTripsForVehicle.mockResolvedValue({
+    data: {
+      trips: [{
+        _id: 'next-statement-trip',
+        loadingDate: `${month}-01T00:00:00.000Z`,
+        unloadingDate: `${month}-04T00:00:00.000Z`,
+        turnDate: `${month}-05T00:00:00.000Z`,
+        driverAdvances: [{ amount: 700 }],
+      }],
+    },
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(
+      <AdvanceVerificationSection
+        vehicles={[{ _id: 'vehicle-next', vehicleNumber: 'KA01AB1234' }]}
+        loading={false}
+        selectedVehicleId="vehicle-next"
+        month={month}
+      />
+    ));
+    const calculateButton = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Calculate Advance Verification');
+    expect(calculateButton.disabled).toBe(false);
+    await act(async () => calculateButton.click());
+    expect(api.listAdvanceVerifications).toHaveBeenCalledWith({ vehicleId: 'vehicle-next', month: next });
+    expect(container.textContent).toContain('₹700');
+  } finally {
+    await act(async () => root.unmount());
+    delete window.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
 test('restores a completed advance calculation after remounting', async () => {
   localStorage.clear();
   window.IS_REACT_ACT_ENVIRONMENT = true;

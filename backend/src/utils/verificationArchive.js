@@ -55,10 +55,14 @@ function monthLabel(month) {
   });
 }
 
-function previousMonth(month) {
+function shiftMonth(month, offset) {
   const [year, monthNumber] = month.split('-').map(Number);
-  const date = new Date(Date.UTC(year, monthNumber - 2, 1));
+  const date = new Date(Date.UTC(year, monthNumber - 1 + offset, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function previousMonth(month) {
+  return shiftMonth(month, -1);
 }
 
 function getScheduledArchiveAt(month) {
@@ -357,12 +361,14 @@ async function buildMonthlyVerificationArchiveReport(customerId, month, generate
 
   await reprocessLegacyUploads(customerId, month);
   const tollMonths = [...new Set([previousMonth(month), month])];
+  // Advance statements may sit in the neighbouring months; trip matching is date-based.
+  const advanceMonths = [previousMonth(month), month, shiftMonth(month, 1)];
   const [dieselUploads, advanceUploads, tollUploads] = await Promise.all([
     DieselVerification.find({ customer: customerId, month })
       .populate('vehicle', 'vehicleNumber')
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
-    AdvanceVerification.find({ customer: customerId, month })
+    AdvanceVerification.find({ customer: customerId, month: { $in: advanceMonths } })
       .populate('vehicle', 'vehicleNumber')
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
@@ -421,7 +427,7 @@ async function buildMonthlyVerificationArchiveReport(customerId, month, generate
     };
   });
   const hasData = dieselUploads.length > 0
-    || advanceUploads.length > 0
+    || advanceUploads.some((upload) => upload.month === month)
     || tollUploads.some((upload) => upload.month === month)
     || vehicleReports.some((vehicle) => (
       vehicle.dieselRows.length > 0

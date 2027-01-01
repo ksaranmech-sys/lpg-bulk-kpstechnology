@@ -23,6 +23,11 @@ export function previousMonth(today = new Date()) {
   return monthKey(new Date(today.getFullYear(), today.getMonth() - 1, 1));
 }
 
+// Reports open on the previous month until the 10th, while last month's statements are still being uploaded.
+export function defaultReportMonth(today = new Date()) {
+  return today.getDate() <= 10 ? previousMonth(today) : currentMonth(today);
+}
+
 // Salary for a month can be calculated from the 5th of the following month
 // (keep in sync with backend salary.js SALARY_AVAILABLE_DAY).
 export function latestCalculableMonth(today = new Date()) {

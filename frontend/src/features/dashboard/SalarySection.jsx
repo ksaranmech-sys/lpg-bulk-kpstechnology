@@ -1,6 +1,6 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
+import { currentMonth, defaultReportMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import SearchableVehicleSelect from '../../components/SearchableVehicleSelect';
 import DashboardDisclosure from './DashboardDisclosure';
@@ -10,7 +10,7 @@ const vehicleWithCorporationLabel = (vehicle) => `${vehicle.vehicleNumber || ''}
 export default function SalarySection({ user, customerData, allDriverUsers = [], leaves, leavesLoading }) {
   const [driverSalaries, setDriverSalaries] = useState({});
   const [driverSalariesLoading, setDriverSalariesLoading] = useState(false);
-  const [salaryMonth, setSalaryMonth] = useState(currentMonth);
+  const [salaryMonth, setSalaryMonth] = useState(defaultReportMonth);
   const [showArchivedSalary, setShowArchivedSalary] = useState(false);
   const [selectedCorporation, setSelectedCorporation] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState('');

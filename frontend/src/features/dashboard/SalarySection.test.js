@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import SalarySection from './SalarySection';
-import { currentMonth } from '@kps/shared';
+import { defaultReportMonth } from '@kps/shared';
 import * as api from '../../api/api';
 
 jest.mock('../../api/api', () => ({
@@ -17,7 +17,7 @@ test('salary PDF icon sits beside the driver mobile number and opens the regular
   api.getDriverMonthlySummaryUrl.mockResolvedValue('https://example.test/salary.pdf');
   const popup = { location: { href: '' }, close: jest.fn() };
   const openSpy = jest.spyOn(window, 'open').mockReturnValue(popup);
-  const salaryMonth = currentMonth();
+  const salaryMonth = defaultReportMonth();
 
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -66,8 +66,8 @@ test('download all PDFs saves every listed driver salary sheet as one combined f
           user={{ role: 'customer_admin', customer: 'customer-1' }}
           customerData={{ customer: { companyName: 'KPS Transports' }, vehicles: [] }}
           allDriverUsers={[
-            { id: 'driver-a', name: 'Driver A', joiningDate: `${currentMonth()}-01` },
-            { id: 'driver-b', name: 'Driver B', joiningDate: `${currentMonth()}-01` },
+            { id: 'driver-a', name: 'Driver A', joiningDate: `${defaultReportMonth()}-01` },
+            { id: 'driver-b', name: 'Driver B', joiningDate: `${defaultReportMonth()}-01` },
           ]}
           leaves={[]}
           leavesLoading={false}
@@ -84,7 +84,7 @@ test('download all PDFs saves every listed driver salary sheet as one combined f
   expect(api.downloadMonthlySummariesPdf).toHaveBeenCalledTimes(1);
   expect(api.downloadMonthlySummariesPdf).toHaveBeenCalledWith('customer-1', {
     userIds: ['driver-a', 'driver-b'],
-    month: currentMonth(),
+    month: defaultReportMonth(),
     firstPageOnly: true,
   });
   expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -98,7 +98,7 @@ test('shows only drivers whose active dates overlap the selected salary month', 
   global.IS_REACT_ACT_ENVIRONMENT = true;
   api.getDriverMonthlySalary.mockResolvedValue({ data: { isProvisional: true } });
 
-  const salaryMonth = currentMonth();
+  const salaryMonth = defaultReportMonth();
   const monthStart = new Date(`${salaryMonth}-01T00:00:00`);
   const previousMonthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth(), 0);
   const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);

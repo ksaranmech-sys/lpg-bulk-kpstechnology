@@ -8,6 +8,7 @@ import TollRouteUpload from './TollRouteUpload';
 import DashboardDisclosure from './DashboardDisclosure';
 import { getDashboardSelectionStorageKey } from './verificationStorage';
 import { getCustomerId, getRecentMonths, monthLabel, requestError } from './verificationFormat';
+import { defaultReportMonth } from '@kps/shared';
 
 function downloadPdf(blob, fileName) {
   const url = URL.createObjectURL(blob);
@@ -23,7 +24,7 @@ function downloadPdf(blob, fileName) {
 export default function VerificationCombinedSection({ vehicles, loading }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const selectableMonths = useMemo(() => getRecentMonths(new Date(), 4), []);
-  const [month, setMonth] = useState(selectableMonths[0]);
+  const [month, setMonth] = useState(() => defaultReportMonth());
   const [archives, setArchives] = useState([]);
   const [archivesLoading, setArchivesLoading] = useState(false);
   const [savingArchive, setSavingArchive] = useState(false);

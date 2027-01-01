@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { currentMonth, previousMonth, formatMonthLabel, formatDateLong } from '@kps/shared';
+import { currentMonth, defaultReportMonth, previousMonth, formatMonthLabel, formatDateLong } from '@kps/shared';
 import * as api from '../../api/api';
 import DashboardDisclosure from './DashboardDisclosure';
 import { downloadElementExcel } from './SectionReport';
@@ -515,8 +515,8 @@ function CorporationBlock({ group, monthLabel, drafts, editing, saving, onDraftC
 // click away and older months are "archived" behind a month picker.
 export default function MonthlyIncomeSection({ customerId, className = '' }) {
   const recentMonthKeys = recentMonths();
-  const [currentMonthKey] = recentMonthKeys;
-  const [month, setMonth] = useState(currentMonthKey);
+  const defaultMonthKey = defaultReportMonth();
+  const [month, setMonth] = useState(defaultMonthKey);
   const [showArchive, setShowArchive] = useState(false);
   const [income, setIncome] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -1082,7 +1082,7 @@ export default function MonthlyIncomeSection({ customerId, className = '' }) {
           className="salary-archive-link"
           onClick={() => {
             setShowArchive((current) => !current);
-            if (showArchive && isArchivedMonth) setMonth(currentMonthKey);
+            if (showArchive && isArchivedMonth) setMonth(defaultMonthKey);
           }}
           disabled={editing || saving}
         >

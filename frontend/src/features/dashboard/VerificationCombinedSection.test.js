@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as api from '../../api/api';
-import { currentMonth, previousMonth } from '@kps/shared';
+import { currentMonth, defaultReportMonth, previousMonth } from '@kps/shared';
 import VerificationCombinedSection from './VerificationCombinedSection';
 import { getDashboardSelectionStorageKey } from './verificationStorage';
 
@@ -131,8 +131,8 @@ test('restores the selected vehicle and offers the current month and the three l
     { _id: 'vehicle-2', vehicleNumber: 'KA02CD5678', customer: { _id: 'customer-1' } },
   ];
   const selectionStorageKey = getDashboardSelectionStorageKey(vehicles);
-  const month = currentMonth(new Date());
-  const currentMonthKey = month;
+  const month = defaultReportMonth(new Date());
+  const currentMonthKey = currentMonth(new Date());
   api.listVerificationArchives.mockResolvedValue({
     data: {
       archives: [{

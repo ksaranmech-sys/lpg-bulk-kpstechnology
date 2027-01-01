@@ -22,6 +22,25 @@ function previousMonthKey(key) {
   return previousMonth(new Date(year, monthNumber - 1, 1));
 }
 
+function nextMonthKey(key) {
+  const [year, monthNumber] = key.split('-').map(Number);
+  const date = new Date(Date.UTC(year, monthNumber, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+// A trip's advances can be filed in the previous or next month's statement, so all three are loaded.
+function loadStatementsAround(vehicleId, month) {
+  return Promise.all([
+    api.listAdvanceVerifications({ vehicleId, month }),
+    api.listAdvanceVerifications({ vehicleId, month: previousMonthKey(month) }),
+    api.listAdvanceVerifications({ vehicleId, month: nextMonthKey(month) }),
+  ]).then(([current, previous, next]) => ({
+    monthUploads: current.data.uploads || [],
+    previousUploads: previous.data.uploads || [],
+    nextUploads: next.data.uploads || [],
+  }));
+}
+
 function errorMessage(error, fallback) {
   return error.response?.data?.error || fallback;
 }
@@ -44,6 +63,7 @@ export default function AdvanceVerificationSection({
   const [file, setFile] = useState(null);
   const [uploads, setUploads] = useState([]);
   const [previousMonthUploads, setPreviousMonthUploads] = useState([]);
+  const [nextMonthUploads, setNextMonthUploads] = useState([]);
   const [selectedUploadId, setSelectedUploadId] = useState('');
   const [calculatedUploadId, setCalculatedUploadId] = useState('');
   const [trips, setTrips] = useState([]);
@@ -121,6 +141,7 @@ export default function AdvanceVerificationSection({
     if (!vehicleId || !month) {
       setUploads([]);
       setPreviousMonthUploads([]);
+      setNextMonthUploads([]);
       setSelectedUploadId('');
       setCalculatedUploadId('');
       setTrips([]);
@@ -131,6 +152,7 @@ export default function AdvanceVerificationSection({
     let requestInFlight = false;
     setUploads([]);
     setPreviousMonthUploads([]);
+    setNextMonthUploads([]);
     setSelectedUploadId('');
     setCalculatedUploadId('');
     setTrips([]);
@@ -144,16 +166,15 @@ export default function AdvanceVerificationSection({
       }
 
       try {
-        const [uploadResponse, previousUploadResponse, tripResponse] = await Promise.all([
-          api.listAdvanceVerifications({ vehicleId, month }),
-          api.listAdvanceVerifications({ vehicleId, month: previousMonthKey(month) }),
+        const [statements, tripResponse] = await Promise.all([
+          loadStatementsAround(vehicleId, month),
           api.listTripsForVehicle(vehicleId),
         ]);
-        const monthUploads = uploadResponse.data.uploads || [];
-        const lastMonthUploads = previousUploadResponse.data.uploads || [];
+        const { monthUploads, previousUploads, nextUploads } = statements;
         if (active) {
           setUploads(monthUploads);
-          setPreviousMonthUploads(lastMonthUploads);
+          setPreviousMonthUploads(previousUploads);
+          setNextMonthUploads(nextUploads);
           if (initialLoad) {
             const savedState = readCalculationState('advance', vehicleId, month);
             const savedUploadExists = monthUploads.some(
@@ -162,7 +183,7 @@ export default function AdvanceVerificationSection({
             const nextUploadId = savedUploadExists
               ? savedState.selectedUploadId
               : String(monthUploads[0]?._id || '');
-            const nextUploadsKey = getUploadsKey([...lastMonthUploads, ...monthUploads]);
+            const nextUploadsKey = getUploadsKey([...previousUploads, ...monthUploads, ...nextUploads]);
             const nextCalculatedKey = savedState.calculatedUploadId === nextUploadsKey ? nextUploadsKey : '';
             setSelectedUploadId(nextUploadId);
             setCalculatedUploadId(nextCalculatedKey);
@@ -200,13 +221,12 @@ export default function AdvanceVerificationSection({
     };
   }, [vehicleId, month]);
 
-  const selectedUpload = uploads.find((upload) => String(upload._id) === String(selectedUploadId));
   const calculationUploads = useMemo(
-    () => [...previousMonthUploads, ...uploads],
-    [previousMonthUploads, uploads]
+    () => [...previousMonthUploads, ...uploads, ...nextMonthUploads],
+    [previousMonthUploads, uploads, nextMonthUploads]
   );
   const uploadsKey = getUploadsKey(calculationUploads);
-  const calculationReady = uploads.length > 0 && String(calculatedUploadId) === uploadsKey;
+  const calculationReady = calculationUploads.length > 0 && String(calculatedUploadId) === uploadsKey;
   const rows = useMemo(
     () => calculationReady
       ? buildAdvanceVerificationRows(
@@ -272,28 +292,27 @@ export default function AdvanceVerificationSection({
   }
 
   async function calculateAllUploads() {
-    if (!uploads.length) return;
+    if (!calculationUploads.length) return;
 
     setDataLoading(true);
     setError('');
     setMessage('');
     try {
-      const [uploadResponse, previousUploadResponse, tripResponse] = await Promise.all([
-        api.listAdvanceVerifications({ vehicleId, month }),
-        api.listAdvanceVerifications({ vehicleId, month: previousMonthKey(month) }),
+      const [statements, tripResponse] = await Promise.all([
+        loadStatementsAround(vehicleId, month),
         api.listTripsForVehicle(vehicleId),
       ]);
-      const monthUploads = uploadResponse.data.uploads || [];
-      const lastMonthUploads = previousUploadResponse.data.uploads || [];
-      const freshCalculationUploads = [...lastMonthUploads, ...monthUploads];
+      const { monthUploads, previousUploads, nextUploads } = statements;
+      const freshCalculationUploads = [...previousUploads, ...monthUploads, ...nextUploads];
 
       if (freshCalculationUploads.some((upload) => !Array.isArray(upload.advanceRecords))) {
         setError('One or more advance statements do not contain transaction records.');
         return;
       }
-      if (!monthUploads.length) {
+      if (!freshCalculationUploads.length) {
         setUploads([]);
         setPreviousMonthUploads([]);
+        setNextMonthUploads([]);
         setSelectedUploadId('');
         setCalculatedUploadId('');
         saveUploadCalculationState('advance', vehicleId, month, '');
@@ -302,14 +321,15 @@ export default function AdvanceVerificationSection({
       }
 
       setUploads(monthUploads);
-      setPreviousMonthUploads(lastMonthUploads);
+      setPreviousMonthUploads(previousUploads);
+      setNextMonthUploads(nextUploads);
       setTrips(tripResponse.data.trips || []);
 
       const retainedUploadId = monthUploads.some(
         (upload) => String(upload._id) === String(selectedUploadId)
       )
         ? String(selectedUploadId)
-        : String(monthUploads[0]._id);
+        : String(monthUploads[0]?._id || '');
       const freshUploadsKey = getUploadsKey(freshCalculationUploads);
       setSelectedUploadId(retainedUploadId);
       setCalculatedUploadId(freshUploadsKey);
@@ -496,12 +516,12 @@ export default function AdvanceVerificationSection({
               className="btn btn-primary"
               style={{ flex: 'none' }}
               onClick={calculateAllUploads}
-              disabled={!uploads.length || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
+              disabled={!calculationUploads.length || dataLoading || Boolean(downloadingId) || Boolean(deletingId)}
             >
               Calculate Advance Verification
             </button>
           </div>
-          {dataLoading ? <p>Loading trips and statements...</p> : !selectedUpload ? (
+          {dataLoading ? <p>Loading trips and statements...</p> : calculationUploads.length === 0 ? (
             <p style={{ color: '#666' }}>Upload or select an advance statement to calculate this comparison.</p>
           ) : !calculationReady ? (
             <p style={{ color: '#666' }}>Calculate the advance verification to use all saved statements.</p>
