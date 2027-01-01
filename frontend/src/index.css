@@ -2272,6 +2272,11 @@ tbody tr:hover { background: #f7fbfa; }
   table-layout: auto !important;
 }
 
+.monthly-income-section table.income-totals-table td:first-child {
+  min-width: 190px;
+  white-space: normal;
+}
+
 .monthly-income-section table.trip-km-table th,
 .monthly-income-section table.trip-km-table td {
   padding: 8px 9px !important;
