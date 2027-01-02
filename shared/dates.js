@@ -35,6 +35,11 @@ export function latestCalculableMonth(today = new Date()) {
   return monthKey(new Date(today.getFullYear(), today.getMonth() - monthsBack, 1));
 }
 
+// Salary view opens on the previous month up to the 6th (provisional until the 5th), then switches to the current month.
+export function defaultSalaryMonth(today = new Date()) {
+  return today.getDate() <= 6 ? previousMonth(today) : currentMonth(today);
+}
+
 export function isCurrentOrPreviousMonth(key, today = new Date()) {
   return key === currentMonth(today) || key === previousMonth(today);
 }

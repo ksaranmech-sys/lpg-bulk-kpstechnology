@@ -225,8 +225,11 @@ export function createEndpoints(api) {
     // Direct URL for the salary PDF, carrying a 2-minute scoped token so it can open in a new tab.
     // `which` is 'regular' (the driver's own PDF) or 'temporary' (the temporary driver's PDF).
     // `firstPageOnly` limits the PDF to the salary calculation page (no per-trip pages).
-    getDriverMonthlySummaryUrl: async (customerId, driverId, month, which = 'regular', firstPageOnly = false) => {
-      const scope = firstPageOnly ? { firstPageOnly: 'true' } : {};
+    getDriverMonthlySummaryUrl: async (customerId, driverId, month, which = 'regular', firstPageOnly = false, preview = false) => {
+      const scope = {
+        ...(firstPageOnly ? { firstPageOnly: 'true' } : {}),
+        ...(preview ? { preview: 'true' } : {}),
+      };
       const res = await api.post(`/customers/${customerId}/users/${driverId}/monthly-summary/token`, null, { params: { month, driver: which, ...scope } });
       const query = new URLSearchParams({ month, driver: which, ...scope, token: res.data.token });
       return `${api.defaults.baseURL}/customers/${customerId}/users/${driverId}/monthly-summary?${query}`;

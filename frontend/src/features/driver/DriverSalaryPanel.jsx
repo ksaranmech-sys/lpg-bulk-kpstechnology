@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { currentMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
+import { currentMonth, defaultSalaryMonth, latestCalculableMonth, formatMonthLabel } from '@kps/shared';
 import * as api from '../../api/api';
 import SalaryTripsTable from './SalaryTripsTable';
 import SalarySummaryTable from './SalarySummaryTable';
 import { notifyVehicleDataChanged } from '../../utils/vehicleDataRefresh';
 
 export default function DriverSalaryPanel({ customerId, driverId, data, driver, vehicle, setError }) {
-  const [salaryMonth, setSalaryMonth] = useState(currentMonth);
+  const [salaryMonth, setSalaryMonth] = useState(defaultSalaryMonth);
   const [salary, setSalary] = useState(null);
   const [salaryError, setSalaryError] = useState('');
   const [showArchivedSalary, setShowArchivedSalary] = useState(false);
@@ -19,7 +19,7 @@ export default function DriverSalaryPanel({ customerId, driverId, data, driver, 
     if (!driver) return;
     setSalaryError('');
     api
-      .getDriverMonthlySalary(customerId, driverId, salaryMonth)
+      .getDriverMonthlySalary(customerId, driverId, salaryMonth, true)
       .then((res) => setSalary(res.data))
       .catch((err) => {
         setSalary(null);
@@ -62,7 +62,7 @@ export default function DriverSalaryPanel({ customerId, driverId, data, driver, 
     try {
       // Open the server URL directly (with a short-lived token) so the PDF viewer's Save
       // suggests the Content-Disposition filename - blob URLs always save as a random UUID.
-      const url = await api.getDriverMonthlySummaryUrl(customerId, driverId, month, which);
+      const url = await api.getDriverMonthlySummaryUrl(customerId, driverId, month, which, false, true);
       if (printWindow) printWindow.location.href = url;
       else window.location.href = url;
     } catch (err) {
@@ -106,7 +106,9 @@ export default function DriverSalaryPanel({ customerId, driverId, data, driver, 
         <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
           {salaryMonth === currentMonth()
             ? 'Current month is live and calculated through today. Previous months are finalized from the 5th of the following month.'
-            : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
+            : salary?.isProvisional
+              ? `${formatMonthLabel(salaryMonth)} is provisional until the 5th of the following month; final salary is available from the 5th.`
+              : `Salary for a month is calculated from the 5th of the following month (latest finalized: ${formatMonthLabel(latestCalculableMonth())}).`}
         </p>
         {salaryError ? <p className="error-text" style={{ margin: 0 }}>{salaryError}</p>
           : !salary ? <p style={{ margin: 0 }}>Loading salary calculation...</p> : (

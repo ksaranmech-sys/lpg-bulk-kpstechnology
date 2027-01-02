@@ -42,7 +42,7 @@ function getFirstPageOnly(req) {
 async function createDriverMonthlySummaryToken(req, res) {
   const { customerId, userId } = req.params;
   const month = req.query.month || getLatestCalculableSalaryMonth();
-  const monthError = validateSalaryMonth(month);
+  const monthError = validateSalaryMonth(month, new Date(), req.query.preview === 'true');
   if (monthError) return res.status(400).json({ error: monthError });
   const token = signPdfToken(req.user, { customerId, userId, month, which: getPdfTarget(req), firstPageOnly: getFirstPageOnly(req) });
   res.json({ token });
@@ -54,7 +54,7 @@ async function downloadDriverMonthlySummary(req, res) {
   const month = req.query.month || getLatestCalculableSalaryMonth();
   const which = getPdfTarget(req);
   const firstPageOnly = getFirstPageOnly(req);
-  const monthError = validateSalaryMonth(month);
+  const monthError = validateSalaryMonth(month, new Date(), req.query.preview === 'true');
   if (monthError) return res.status(400).json({ error: monthError });
   if (req.user.scope && (req.user.customerId !== customerId || req.user.userId !== userId || req.user.month !== month || (req.user.which || 'regular') !== which || Boolean(req.user.firstPageOnly) !== firstPageOnly)) {
     return res.status(403).json({ error: 'Token is not valid for this report' });
